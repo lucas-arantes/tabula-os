@@ -1,3 +1,5 @@
-#!/bin/sh
-set -e
+#!/bin/bash
+# Keeps a copy of the output in build.log without hiding live-build's exit
+# status behind the pipe.
+set -eo pipefail
 lb build noauto "${@}" 2>&1 | tee build.log

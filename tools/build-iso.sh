@@ -22,7 +22,9 @@ if ! on_trixie && [ -z "${TABULA_IN_CONTAINER:-}" ]; then
         echo "error: this needs Debian 13, or podman/docker to run a Debian container" >&2
         exit 1
     fi
-    exec "$engine" run --rm --privileged -v "$ROOT:/src:z" -w /src \
+    # Host networking: rootful container bridges often cannot reach the
+    # network through the host firewall, and the build needs only downloads.
+    exec "$engine" run --rm --privileged --network host -v "$ROOT:/src:z" -w /src \
         -e TABULA_IN_CONTAINER=1 -e TABULA_ISO_WORK=/src/build/iso \
         "$IMAGE" /src/tools/build-iso.sh "$@"
 fi
@@ -37,10 +39,11 @@ if ! ls "$OUT"/debs/*.deb >/dev/null 2>&1; then
     exit 1
 fi
 
-if ! command -v lb >/dev/null 2>&1; then
+if ! command -v lb >/dev/null 2>&1 || ! command -v apt-ftparchive >/dev/null 2>&1; then
     export DEBIAN_FRONTEND=noninteractive
     apt-get update -qq
-    apt-get install -y -qq --no-install-recommends live-build >/dev/null
+    # apt-utils indexes our own .deb files (config/packages.chroot).
+    apt-get install -y -qq --no-install-recommends live-build apt-utils >/dev/null
 fi
 
 # Keep live-build's package cache between builds; replace everything else.
@@ -54,11 +57,19 @@ mkdir -p config/packages.chroot
 cp "$OUT"/debs/*.deb config/packages.chroot/
 
 lb config
-lb build
+if ! lb build; then
+    echo "error: live-build failed; see build/iso/build.log" >&2
+    exit 1
+fi
 
 iso=
-for f in "$WORK"/*.iso; do iso=$f; done
-[ -n "$iso" ] || { echo "error: live-build made no ISO; see $WORK/build.log" >&2; exit 1; }
+for f in "$WORK"/*.iso; do
+    [ -e "$f" ] && iso=$f
+done
+if [ -z "$iso" ]; then
+    echo "error: live-build made no ISO; see build/iso/build.log" >&2
+    exit 1
+fi
 mkdir -p "$OUT"
 mv "$iso" "$OUT/"
 (cd "$OUT" && sha256sum ./*.iso > SHA256SUMS)
