@@ -1,0 +1,4 @@
+# Tabula: keep GCompris offline for every user (see the helper for details).
+if [ -x /usr/libexec/tabula-infantil/gcompris-offline ]; then
+    /usr/libexec/tabula-infantil/gcompris-offline
+fi

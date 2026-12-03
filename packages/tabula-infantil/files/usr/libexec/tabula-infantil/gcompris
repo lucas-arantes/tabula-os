@@ -1,3 +1,4 @@
 #!/bin/sh
-# GCompris for the Infantil session: full screen.
+# GCompris for the Infantil session: full screen and offline.
+/usr/libexec/tabula-infantil/gcompris-offline
 exec /usr/games/gcompris-qt --fullscreen "$@"

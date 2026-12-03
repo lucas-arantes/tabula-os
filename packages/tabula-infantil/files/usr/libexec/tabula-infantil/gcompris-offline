@@ -1,0 +1,17 @@
+#!/bin/sh
+# Keeps GCompris offline for the current user. Left to its defaults, GCompris
+# downloads music and voices from cdn.kde.org on every start after the first.
+# Runs at login (Xsession.d) and from the Infantil GCompris wrapper; changes
+# nothing if the user already has a value for the setting.
+conf="${XDG_CONFIG_HOME:-$HOME/.config}/gcompris/gcompris-qt.conf"
+if [ ! -f "$conf" ]; then
+    mkdir -p "$(dirname "$conf")" || exit 0
+    printf '[%%General]\nenableAutomaticDownloads=false\n' > "$conf"
+elif ! grep -q '^enableAutomaticDownloads=' "$conf"; then
+    if grep -q '^\[%General\]' "$conf"; then
+        sed -i '/^\[%General\]/a enableAutomaticDownloads=false' "$conf"
+    else
+        printf '\n[%%General]\nenableAutomaticDownloads=false\n' >> "$conf"
+    fi
+fi
+exit 0
