@@ -1,0 +1,33 @@
+Source: tabula-instalador
+Section: utils
+Priority: optional
+Maintainer: Projeto Tabula <lucas-arantes@users.noreply.github.com>
+Build-Depends: debhelper-compat (= 13)
+Standards-Version: 4.7.2
+Rules-Requires-Root: no
+Homepage: https://github.com/lucas-arantes/tabula-os
+Vcs-Browser: https://github.com/lucas-arantes/tabula-os
+Vcs-Git: https://github.com/lucas-arantes/tabula-os.git
+
+Package: tabula-instalador
+Architecture: all
+Depends: calamares,
+         libglib2.0-bin,
+         os-prober,
+         pkexec,
+         qml6-module-qtquick,
+         rsync,
+         sudo,
+         tabula-infantil,
+         x11-xserver-utils,
+         xdg-user-dirs,
+         ${misc:Depends}
+Conflicts: calamares-settings
+Provides: calamares-settings
+Description: Tabula installer settings and branding for Calamares
+ Tabula is a Debian Pure Blend for Brazilian schools and families.
+ .
+ This package configures the Calamares installer for the Tabula live
+ USB stick: Brazilian defaults, the quick install and install-next-to-
+ Windows options, offline boot loader setup, the children's account, and
+ desktop icons to install Tabula or try the kid mode in the live session.

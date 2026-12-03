@@ -1,0 +1,35 @@
+Source: tabula-infantil
+Section: misc
+Priority: optional
+Maintainer: Projeto Tabula <lucas-arantes@users.noreply.github.com>
+Build-Depends: debhelper-compat (= 13)
+Standards-Version: 4.7.2
+Rules-Requires-Root: no
+Homepage: https://github.com/lucas-arantes/tabula-os
+Vcs-Browser: https://github.com/lucas-arantes/tabula-os
+Vcs-Git: https://github.com/lucas-arantes/tabula-os.git
+
+Package: tabula-infantil
+Architecture: all
+Depends: accountsservice,
+         adduser,
+         fonts-sil-andika,
+         gcompris-qt,
+         lightdm,
+         mate-polkit,
+         tabula-base,
+         tabula-lancador,
+         tuxpaint,
+         tuxpaint-stamps-default,
+         xdg-user-dirs,
+         xfwm4,
+         ${misc:Depends}
+Description: Tabula profile for early childhood education (Educação Infantil)
+ Tabula is a Debian Pure Blend for Brazilian schools and families.
+ .
+ This package adds the Infantil session: children see only the full-screen
+ kid launcher with big tiles for GCompris and Tux Paint, with no panel,
+ desktop or settings. Drawings and other work are saved in "Meus Trabalhos".
+ .
+ Run tabula-infantil-criar-conta as root to create the children's account
+ and log it in automatically when the computer starts.

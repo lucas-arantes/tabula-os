@@ -1,0 +1,6 @@
+---
+type:       "job"
+name:       "tabula-sources-media"
+interface:  "process"
+command:    "/usr/share/calamares/helpers/tabula-sources-media"
+timeout:    600

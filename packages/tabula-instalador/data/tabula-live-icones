@@ -1,0 +1,21 @@
+#!/bin/sh
+# Live session only: puts "Instalar o Tabula" and "Experimentar o modo
+# Infantil" on the desktop, marked as trusted so Xfce opens them directly.
+grep -qw 'boot=live' /proc/cmdline || exit 0
+
+xdg-user-dirs-update >/dev/null 2>&1 || true
+desktop=$(xdg-user-dir DESKTOP)
+mkdir -p "$desktop"
+
+for name in tabula-instalar tabula-experimentar-infantil; do
+    src="/usr/share/applications/$name.desktop"
+    dst="$desktop/$name.desktop"
+    [ -f "$src" ] || continue
+    cp "$src" "$dst"
+    sed -i '/^NoDisplay=/d' "$dst"
+    chmod +x "$dst"
+    gio set --type=string "$dst" metadata::trusted true 2>/dev/null || true
+    gio set --type=string "$dst" metadata::xfce-exe-checksum \
+        "$(sha256sum "$dst" | cut -d' ' -f1)" 2>/dev/null || true
+    touch "$dst"
+done

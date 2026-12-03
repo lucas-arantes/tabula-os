@@ -1,0 +1,14 @@
+# Shared by the Tabula Calamares helpers. Calamares runs these on the live
+# system (not in the target chroot), so each one finds the target itself.
+RELEASE=trixie
+
+# The target root: where Calamares mounted /proc for the new system.
+target_root() {
+    mount | awk '$3 ~ /calamares/ && $3 ~ /\/proc$/ { sub(/\/proc$/, "", $3); print $3; exit }'
+}
+
+CHROOT=$(target_root)
+if [ -z "$CHROOT" ] || [ ! -d "$CHROOT/etc" ]; then
+    echo "Tabula: could not find the system being installed" >&2
+    exit 1
+fi

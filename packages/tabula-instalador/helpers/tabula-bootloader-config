@@ -1,0 +1,21 @@
+#!/bin/sh
+# Installs the right boot loader package for this computer from the USB
+# stick: GRUB for UEFI (with Secure Boot support) or GRUB for older BIOS PCs.
+set -e
+. /usr/share/calamares/helpers/tabula-common
+
+export DEBIAN_FRONTEND=noninteractive
+if [ -d /sys/firmware/efi/efivars ]; then
+    echo "Tabula: installing GRUB for UEFI"
+    chroot "$CHROOT" apt-get -y install grub-efi-amd64 grub-efi-amd64-signed shim-signed
+else
+    echo "Tabula: installing GRUB for BIOS"
+    chroot "$CHROOT" apt-get -y install grub-pc
+fi
+
+# Find Windows and other systems, so "Ao lado do Windows" offers both at boot.
+if grep -q '^#GRUB_DISABLE_OS_PROBER=false' "$CHROOT/etc/default/grub"; then
+    sed -i 's/^#GRUB_DISABLE_OS_PROBER=false/GRUB_DISABLE_OS_PROBER=false/' "$CHROOT/etc/default/grub"
+elif ! grep -q '^GRUB_DISABLE_OS_PROBER=' "$CHROOT/etc/default/grub"; then
+    echo 'GRUB_DISABLE_OS_PROBER=false' >> "$CHROOT/etc/default/grub"
+fi

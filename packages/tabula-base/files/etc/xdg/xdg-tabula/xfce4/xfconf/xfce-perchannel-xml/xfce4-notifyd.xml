@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Tabula: notifications in the bottom-right corner, above the clock. -->
+<channel name="xfce4-notifyd" version="1.0">
+  <property name="notify-location" type="uint" value="3"/>
+  <property name="do-fadeout" type="bool" value="true"/>
+</channel>

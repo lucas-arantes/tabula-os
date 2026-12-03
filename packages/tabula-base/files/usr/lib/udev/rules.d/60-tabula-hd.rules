@@ -1,0 +1,2 @@
+# Tabula: BFQ keeps the desktop responsive on spinning hard drives.
+ACTION=="add|change", KERNEL=="sd[a-z]*|hd[a-z]*", ATTR{queue/rotational}=="1", ATTR{queue/scheduler}="bfq"

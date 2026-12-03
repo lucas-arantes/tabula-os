@@ -1,0 +1,3 @@
+#!/bin/sh
+# GCompris for the Infantil session: full screen.
+exec gcompris-qt --fullscreen "$@"

@@ -1,0 +1,22 @@
+#!/bin/sh
+# Points the new system at the Debian archive for updates.
+set -e
+. /usr/share/calamares/helpers/tabula-common
+
+cat > "$CHROOT/etc/apt/sources.list" <<SOURCES
+# Tabula: Debian's sources are in /etc/apt/sources.list.d/debian.sources.
+SOURCES
+
+cat > "$CHROOT/etc/apt/sources.list.d/debian.sources" <<SOURCES
+Types: deb
+URIs: http://deb.debian.org/debian
+Suites: $RELEASE $RELEASE-updates
+Components: main contrib non-free-firmware
+Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg
+
+Types: deb
+URIs: http://security.debian.org/debian-security
+Suites: $RELEASE-security
+Components: main contrib non-free-firmware
+Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg
+SOURCES

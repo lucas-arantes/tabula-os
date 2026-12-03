@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Tabula Infantil
+Comment=Big tiles for young children, with no access to settings
+Comment[pt_BR]=Ícones grandes para crianças pequenas, sem acesso às configurações
+Exec=/usr/libexec/tabula-infantil/sessao
+DesktopNames=Tabula

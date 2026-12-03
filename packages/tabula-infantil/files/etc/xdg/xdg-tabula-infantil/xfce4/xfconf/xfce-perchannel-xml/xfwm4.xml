@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Tabula Infantil: only a close button, so no window can be minimized out of
+     reach (there is no panel to bring it back). No compositing, to save memory. -->
+<channel name="xfwm4" version="1.0">
+  <property name="general" type="empty">
+    <property name="button_layout" type="string" value="|C"/>
+    <property name="use_compositing" type="bool" value="false"/>
+    <property name="workspace_count" type="int" value="1"/>
+    <property name="title_font" type="string" value="Andika Bold 12"/>
+  </property>
+</channel>

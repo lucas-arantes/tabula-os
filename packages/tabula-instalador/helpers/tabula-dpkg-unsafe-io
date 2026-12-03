@@ -1,0 +1,12 @@
+#!/bin/sh
+# Speeds up package operations during installation (dpkg skips fsync).
+# "-u" undoes it before the installer finishes.
+set -e
+. /usr/share/calamares/helpers/tabula-common
+
+if [ "${1:-}" = "-u" ]; then
+    rm -f "$CHROOT/etc/dpkg/dpkg.cfg.d/calamares-force-unsafe-io"
+    sync
+    exit 0
+fi
+echo "force-unsafe-io" > "$CHROOT/etc/dpkg/dpkg.cfg.d/calamares-force-unsafe-io"

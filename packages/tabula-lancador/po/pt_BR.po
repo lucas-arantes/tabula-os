@@ -1,0 +1,30 @@
+# Brazilian Portuguese translation of the Tabula kid launcher.
+# Copyright (C) 2026 Tabula contributors
+# This file is distributed under the same license as the tabula-lancador package.
+msgid ""
+msgstr ""
+"Project-Id-Version: tabula-lancador 0.1.0\n"
+"Report-Msgid-Bugs-To: https://github.com/lucas-arantes/tabula-os/issues\n"
+"PO-Revision-Date: 2026-12-03 16:30-0300\n"
+"Last-Translator: Tabula contributors\n"
+"Language-Team: Portuguese (Brazil)\n"
+"Language: pt_BR\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n > 1);\n"
+
+msgid "Tabula Kids"
+msgstr "Tabula Infantil"
+
+msgid "EXIT"
+msgstr "SAIR"
+
+msgid "Exit (needs an adult's password)"
+msgstr "Sair (pede a senha de um adulto)"
+
+msgid "No apps yet. Ask an adult to choose them in the school settings."
+msgstr "Ainda não há aplicativos aqui. Peça a um adulto para escolher quais aparecem."
+
+msgid "Could not open {app}. Ask an adult for help."
+msgstr "Não deu para abrir {app}. Chame um adulto para ajudar."

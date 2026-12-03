@@ -1,0 +1,9 @@
+#!/bin/sh
+# With "tabula.sessao=infantil" on the kernel command line, log in
+# automatically to the Infantil session instead of the desktop. Used by the
+# automated VM boot tests.
+sessao=$(sed -n 's/.*tabula\.sessao=\([a-z-]*\).*/\1/p' /proc/cmdline)
+[ "$sessao" = infantil ] || exit 0
+mkdir -p /etc/lightdm/lightdm.conf.d
+printf '[Seat:*]\nautologin-session=tabula-infantil\n' \
+    > /etc/lightdm/lightdm.conf.d/99-tabula-autoteste.conf

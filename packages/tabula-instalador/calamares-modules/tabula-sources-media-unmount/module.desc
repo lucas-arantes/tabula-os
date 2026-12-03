@@ -1,0 +1,6 @@
+---
+type:       "job"
+name:       "tabula-sources-media-unmount"
+interface:  "process"
+command:    "/usr/share/calamares/helpers/tabula-sources-media -u"
+timeout:    600

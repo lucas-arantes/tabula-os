@@ -1,0 +1,37 @@
+#!/bin/sh
+# The Infantil session: a window manager and the full-screen kid launcher,
+# with no panel, desktop, settings daemon or autostarted apps.
+set -u
+
+export XDG_CONFIG_DIRS="/etc/xdg/xdg-tabula-infantil:/etc/xdg/xdg-tabula:/etc/xdg"
+export XDG_CURRENT_DESKTOP=Tabula
+
+xdg-user-dirs-update >/dev/null 2>&1 || true
+mkdir -p "$HOME/Meus Trabalhos"
+
+xfwm4 --compositor=off &
+wm=$!
+/usr/libexec/polkit-mate-authentication-agent-1 &
+agent=$!
+
+# The launcher exits with 0 only when an adult chose to leave. If it crashes,
+# start it again, but give up after 5 crashes in a minute so a broken system
+# falls back to the login screen instead of looping forever.
+crashes=0
+window_start=$(date +%s)
+while :; do
+    if tabula-lancador; then
+        break
+    fi
+    now=$(date +%s)
+    if [ $((now - window_start)) -gt 60 ]; then
+        crashes=0
+        window_start=$now
+    fi
+    crashes=$((crashes + 1))
+    [ "$crashes" -ge 5 ] && break
+    sleep 1
+done
+
+kill "$agent" "$wm" 2>/dev/null
+wait

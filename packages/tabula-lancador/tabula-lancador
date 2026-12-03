@@ -1,0 +1,8 @@
+#!/usr/bin/python3
+"""Tabula kid launcher."""
+
+import sys
+
+from tabula_lancador.main import main
+
+sys.exit(main())

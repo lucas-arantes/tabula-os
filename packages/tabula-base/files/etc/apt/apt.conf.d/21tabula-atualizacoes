@@ -1,0 +1,7 @@
+// Tabula: install security updates automatically every day.
+// Feature changes to Tabula itself only ship in the January break.
+APT::Periodic::Update-Package-Lists "1";
+APT::Periodic::Unattended-Upgrade "1";
+APT::Periodic::AutocleanInterval "7";
+Unattended-Upgrade::Automatic-Reboot "false";
+Unattended-Upgrade::Remove-Unused-Kernel-Packages "true";

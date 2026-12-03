@@ -1,0 +1,11 @@
+# Used only for development tools (pytest; ruff reads ../../ruff.toml). The Debian package
+# installs the module directly into /usr/share/tabula-lancador.
+[project]
+name = "tabula-lancador"
+version = "0.1.0"
+description = "Tabula kid launcher"
+license = "GPL-3.0-or-later"
+requires-python = ">=3.11"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Install Tabula
+Name[pt_BR]=Instalar o Tabula
+Comment=Install Tabula on this computer
+Comment[pt_BR]=Instalar o Tabula neste computador
+Exec=tabula-instalar
+Icon=system-software-install
+Terminal=false
+Categories=System;
+StartupWMClass=calamares
+StartupNotify=true

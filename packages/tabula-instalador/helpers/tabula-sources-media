@@ -1,0 +1,33 @@
+#!/bin/sh
+# Makes the packages stored on the USB stick (boot loaders) available to apt
+# inside the new system, so installing works without internet.
+# "-u" removes them again.
+set -e
+. /usr/share/calamares/helpers/tabula-common
+
+MEDIUM=
+for path in /run/live/medium /run/initramfs/live; do
+    if mountpoint -q "$path"; then
+        MEDIUM=$path
+    fi
+done
+if [ -z "$MEDIUM" ]; then
+    echo "Tabula: the USB stick is not mounted" >&2
+    exit 1
+fi
+
+if [ "${1:-}" = "-u" ]; then
+    umount "$CHROOT$MEDIUM" || true
+    rm -f "$CHROOT/etc/apt/sources.list.d/tabula-pendrive.list"
+    rmdir "$CHROOT$MEDIUM" "$CHROOT/run/live" 2>/dev/null || true
+    exit 0
+fi
+
+rm -f "$CHROOT/etc/apt/sources.list.d/base.list"
+mkdir -p "$CHROOT$MEDIUM"
+mount --bind "$MEDIUM" "$CHROOT$MEDIUM"
+echo "deb [trusted=yes] file:$MEDIUM $RELEASE main" > "$CHROOT/etc/apt/sources.list.d/tabula-pendrive.list"
+# Only the USB stick: the computer may be offline.
+chroot "$CHROOT" apt-get update \
+    -o Dir::Etc::sourcelist=sources.list.d/tabula-pendrive.list \
+    -o Dir::Etc::sourceparts=- -o APT::Get::List-Cleanup=0

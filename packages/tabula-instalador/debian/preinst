@@ -1,0 +1,13 @@
+#!/bin/sh
+set -e
+
+# Hide Calamares' own menu entry; "Instalar o Tabula" replaces it.
+case "$1" in
+    install|upgrade)
+        dpkg-divert --quiet --package tabula-instalador \
+            --divert /usr/share/applications/calamares.desktop.orig \
+            --rename /usr/share/applications/calamares.desktop
+        ;;
+esac
+
+#DEBHELPER#

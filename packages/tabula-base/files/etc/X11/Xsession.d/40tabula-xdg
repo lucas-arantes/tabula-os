@@ -1,0 +1,10 @@
+# Tabula: put Tabula's default settings (/etc/xdg/xdg-tabula) ahead of the
+# upstream defaults, the same way Xubuntu does. Sessions that set their own
+# XDG_CONFIG_DIRS (such as the Infantil session) override this later.
+case ":${XDG_CONFIG_DIRS:-}:" in
+    *:/etc/xdg/xdg-tabula:*) ;;
+    *)
+        XDG_CONFIG_DIRS="/etc/xdg/xdg-tabula:${XDG_CONFIG_DIRS:-/etc/xdg}"
+        export XDG_CONFIG_DIRS
+        ;;
+esac

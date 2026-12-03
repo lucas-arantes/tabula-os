@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Tux Paint
+Comment=Drawing for children
+Comment[pt_BR]=Desenho para crianças
+Exec=/usr/libexec/tabula-infantil/tuxpaint
+TryExec=tuxpaint
+Icon=tuxpaint
+NoDisplay=true
+Categories=Education;Game;KidsGame;

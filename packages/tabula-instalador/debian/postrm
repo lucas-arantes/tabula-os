@@ -1,0 +1,11 @@
+#!/bin/sh
+set -e
+
+case "$1" in
+    remove|purge|abort-install|disappear)
+        dpkg-divert --quiet --package tabula-instalador --rename \
+            --remove /usr/share/applications/calamares.desktop
+        ;;
+esac
+
+#DEBHELPER#

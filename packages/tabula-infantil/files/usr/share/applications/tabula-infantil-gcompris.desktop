@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=GCompris
+Comment=Educational activities for children aged 2 to 10
+Comment[pt_BR]=Atividades educativas para crianças de 2 a 10 anos
+Exec=/usr/libexec/tabula-infantil/gcompris
+TryExec=gcompris-qt
+Icon=gcompris-qt
+NoDisplay=true
+Categories=Education;Game;KidsGame;

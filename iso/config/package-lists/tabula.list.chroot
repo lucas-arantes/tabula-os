@@ -1,0 +1,24 @@
+# Tabula packages (built from packages/ and copied into config/packages.chroot)
+tabula-base
+tabula-lancador
+tabula-infantil
+tabula-instalador
+
+# Live system
+live-boot
+live-config
+live-config-systemd
+user-setup
+sudo
+
+# Hardware support for older school PCs
+xserver-xorg-video-all
+xserver-xorg-input-all
+intel-microcode
+amd64-microcode
+
+# Brazilian Portuguese
+locales
+keyboard-configuration
+console-setup
+hunspell-pt-br

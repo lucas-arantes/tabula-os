@@ -1,0 +1,11 @@
+[Unit]
+Description=Tabula boot test session choice
+ConditionKernelCommandLine=tabula.sessao
+Before=display-manager.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/tabula-base/autoteste-sessao
+
+[Install]
+WantedBy=graphical.target

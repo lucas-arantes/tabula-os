@@ -1,0 +1,6 @@
+#!/bin/sh
+# Tux Paint for the Infantil session: full screen, saving drawings in
+# "Meus Trabalhos" so they survive the lab reset planned for later versions.
+dir="$HOME/Meus Trabalhos/Desenhos"
+mkdir -p "$dir"
+exec tuxpaint --fullscreen --native --savedir "$dir" "$@"

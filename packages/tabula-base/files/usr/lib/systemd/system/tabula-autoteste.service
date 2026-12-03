@@ -1,0 +1,11 @@
+[Unit]
+Description=Tabula boot test report on the serial console
+ConditionKernelCommandLine=tabula.autoteste
+After=display-manager.service
+
+[Service]
+Type=simple
+ExecStart=/usr/libexec/tabula-base/autoteste
+
+[Install]
+WantedBy=graphical.target

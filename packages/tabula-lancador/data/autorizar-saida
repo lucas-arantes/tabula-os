@@ -1,0 +1,5 @@
+#!/bin/sh
+# Runs through pkexec when an adult wants to leave the kid launcher. Polkit
+# has already checked the adult's password by the time this runs, so there
+# is nothing left to do.
+exit 0

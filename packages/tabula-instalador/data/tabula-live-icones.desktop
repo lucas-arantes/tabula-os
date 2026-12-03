@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Tabula live desktop icons
+Exec=/usr/libexec/tabula-instalador/tabula-live-icones
+NoDisplay=true
+X-XFCE-Autostart-Override=true

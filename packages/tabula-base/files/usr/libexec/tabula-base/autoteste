@@ -1,0 +1,37 @@
+#!/bin/sh
+# Prints a short health report to the serial console. Runs only when the
+# kernel command line has "tabula.autoteste" (automated VM boot tests, or
+# checking a real computer with a serial cable). Every line starts with
+# TABULA-AUTOTESTE so the test runner can grep for it.
+out=/dev/ttyS0
+[ -w "$out" ] || out=/dev/console
+say() { echo "TABULA-AUTOTESTE $*" > "$out"; }
+
+sessao=$(sed -n 's/.*tabula\.sessao=\([a-z-]*\).*/\1/p' /proc/cmdline)
+case "$sessao" in
+    infantil) alvo=tabula-lancador ;;
+    *) sessao=adulto; alvo=xfce4-panel ;;
+esac
+say "inicio sessao=$sessao alvo=$alvo"
+
+espera=0
+while ! pgrep -f "$alvo" >/dev/null 2>&1; do
+    if [ "$espera" -ge 600 ]; then
+        say "falha motivo=tempo-esgotado alvo=$alvo"
+        exit 1
+    fi
+    sleep 5
+    espera=$((espera + 5))
+done
+# Let the session settle before measuring memory.
+sleep 30
+
+say "sessao-ok alvo=$alvo segundos=$espera"
+free -m | awk '/^Mem:/  { print "memoria total=" $2 " usada=" $3 " disponivel=" $7 }
+               /^Swap:/ { print "swap total=" $2 " usada=" $3 }' |
+    while read -r linha; do say "$linha"; done
+ps -eo rss=,comm= --sort=-rss | head -n 8 |
+    while read -r rss comando; do say "processo rss-kb=$rss nome=$comando"; done
+systemctl --failed --no-legend --plain 2>/dev/null |
+    while read -r unidade _; do say "unidade-falhou $unidade"; done
+say "fim"

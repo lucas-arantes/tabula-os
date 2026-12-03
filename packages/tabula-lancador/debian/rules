@@ -1,0 +1,34 @@
+#!/usr/bin/make -f
+
+PKG := debian/tabula-lancador
+SHARE := $(PKG)/usr/share/tabula-lancador
+
+%:
+	dh $@ --with python3
+
+override_dh_auto_build:
+	mkdir -p build/mo
+	msgfmt --check -o build/mo/pt_BR.mo po/pt_BR.po
+
+override_dh_auto_test:
+ifeq (,$(filter nocheck,$(DEB_BUILD_OPTIONS)))
+	python3 -m pytest -q -p no:cacheprovider tests
+endif
+
+override_dh_auto_install:
+	install -d $(SHARE)
+	cp -r tabula_lancador $(SHARE)/
+	find $(SHARE) -name __pycache__ -prune -exec rm -rf {} +
+	install -m 755 tabula-lancador $(SHARE)/tabula-lancador
+	install -m 644 data/style.css $(SHARE)/style.css
+	install -D -m 755 data/autorizar-saida $(PKG)/usr/libexec/tabula-lancador/autorizar-saida
+	install -D -m 644 data/polkit/io.github.lucas_arantes.tabula.lancador.policy \
+		$(PKG)/usr/share/polkit-1/actions/io.github.lucas_arantes.tabula.lancador.policy
+	install -D -m 644 build/mo/pt_BR.mo $(PKG)/usr/share/locale/pt_BR/LC_MESSAGES/tabula-lancador.mo
+
+override_dh_python3:
+	dh_python3 /usr/share/tabula-lancador
+
+override_dh_auto_clean:
+	rm -rf build
+	find . -name __pycache__ -prune -exec rm -rf {} +
