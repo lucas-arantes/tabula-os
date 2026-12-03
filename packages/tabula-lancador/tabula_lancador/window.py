@@ -115,7 +115,7 @@ class LauncherWindow(Gtk.ApplicationWindow):
         return not self.exit_allowed
 
     def _on_tile_clicked(self, _button: Gtk.Button, app: App) -> None:
-        pid = self._runner.pid(app.desktop_id)
+        pid = self._runner.running_pid(app)
         if pid is not None:
             raise_window_of(pid, Gtk.get_current_event_time())
             return

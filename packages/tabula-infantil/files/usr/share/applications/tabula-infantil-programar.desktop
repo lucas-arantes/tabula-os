@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=GCompris: programming maze
+Name[pt_BR]=GCompris: labirinto de programação
+Comment=Put arrows in order to guide Tux out of the maze
+Comment[pt_BR]=Coloque as setas em ordem para levar o Tux até a saída
+Exec=/usr/libexec/tabula-infantil/gcompris --launch programmingMaze
+TryExec=/usr/games/gcompris-qt
+Icon=applications-development
+NoDisplay=true
+Categories=Education;Game;KidsGame;

@@ -17,13 +17,19 @@ log = logging.getLogger(__name__)
 class AppRunner:
     def __init__(self, on_exit: Callable[[str], None]):
         self._on_exit = on_exit
-        self._running: dict[str, int] = {}
+        # desktop id -> (pid, program). Two tiles can run the same program, for
+        # example GCompris and GCompris opened straight into one activity.
+        self._running: dict[str, tuple[int, str]] = {}
 
-    def pid(self, desktop_id: str) -> int | None:
-        return self._running.get(desktop_id)
+    def running_pid(self, app: App) -> int | None:
+        """The pid of this app, or of another tile running the same program."""
+        for desktop_id, (pid, program) in self._running.items():
+            if desktop_id == app.desktop_id or program == app.argv[0]:
+                return pid
+        return None
 
     def launch(self, app: App) -> bool:
-        if app.desktop_id in self._running:
+        if self.running_pid(app) is not None:
             return True
         flags = GLib.SpawnFlags.SEARCH_PATH | GLib.SpawnFlags.DO_NOT_REAP_CHILD
         try:
@@ -32,7 +38,7 @@ class AppRunner:
             log.error("could not start %s: %s", app.desktop_id, err.message)
             return False
         pid = int(pid)
-        self._running[app.desktop_id] = pid
+        self._running[app.desktop_id] = (pid, app.argv[0])
         GLib.child_watch_add(GLib.PRIORITY_DEFAULT, pid, self._exited, app.desktop_id)
         return True
 
@@ -42,7 +48,7 @@ class AppRunner:
         self._on_exit(desktop_id)
 
     def stop_all(self) -> None:
-        for pid in self._running.values():
+        for pid, _program in self._running.values():
             try:
                 os.kill(pid, signal.SIGTERM)
             except ProcessLookupError:
