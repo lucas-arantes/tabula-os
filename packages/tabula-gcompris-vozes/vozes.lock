@@ -1,0 +1,5 @@
+# GCompris data files bundled in this package, pinned by checksum.
+# Format: <folder under data3/> <file> <sha256> <md5 from KDE's Contents index>
+# To update: pick the new file name from https://cdn.kde.org/gcompris/data3/<folder>/Contents,
+# download it, and replace the line with its sha256 and md5.
+voices-ogg voices-pt_BR-2026-07-28-15-07-14.rcc 5b7bb75203f77712930b03c6967d72734e7f9a45ffc6a4a63d818e0230b759b6 3628ac26c332cf8649c8ad0e9d697afa

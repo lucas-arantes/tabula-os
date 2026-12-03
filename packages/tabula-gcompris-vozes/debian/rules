@@ -1,0 +1,16 @@
+#!/usr/bin/make -f
+
+DEST := debian/tabula-gcompris-vozes/usr/share/gcompris-qt/rcc
+
+%:
+	dh $@
+
+override_dh_auto_build:
+	./obter-dados
+
+override_dh_auto_install:
+	install -d $(DEST)
+	cp -r build/data3 $(DEST)/
+
+override_dh_auto_clean:
+	rm -rf build

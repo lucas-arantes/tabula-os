@@ -1,0 +1,24 @@
+Source: tabula-gcompris-vozes
+Section: games
+Priority: optional
+Maintainer: Projeto Tabula <lucas-arantes@users.noreply.github.com>
+Build-Depends: ca-certificates,
+               curl,
+               debhelper-compat (= 13)
+Standards-Version: 4.7.2
+Rules-Requires-Root: no
+Homepage: https://github.com/lucas-arantes/tabula-os
+Vcs-Browser: https://github.com/lucas-arantes/tabula-os
+Vcs-Git: https://github.com/lucas-arantes/tabula-os.git
+
+Package: tabula-gcompris-vozes
+Architecture: all
+Depends: gcompris-qt,
+         ${misc:Depends}
+Description: Brazilian Portuguese voices for GCompris, installed offline
+ GCompris reads letters, numbers, words and instructions aloud, which
+ matters for children who cannot read yet. Debian's gcompris-qt-data does
+ not include the voices; GCompris would download them from KDE's servers.
+ .
+ This package installs the Brazilian Portuguese voice recordings where
+ GCompris finds them without a network connection.

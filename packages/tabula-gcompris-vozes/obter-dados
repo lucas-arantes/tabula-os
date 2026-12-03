@@ -1,0 +1,23 @@
+#!/bin/sh
+# Downloads the GCompris data files listed in vozes.lock into build/data3/,
+# checks each one against its pinned sha256, and writes the Contents index
+# GCompris reads to find them. Set TABULA_GCOMPRIS_CACHE to a folder that
+# already holds the files to build without internet.
+set -eu
+
+SERVER=https://cdn.kde.org/gcompris/data3
+OUT=build/data3
+
+rm -rf "$OUT"
+grep -v '^#' vozes.lock | while read -r folder file sha256 md5; do
+    [ -n "$folder" ] || continue
+    mkdir -p "$OUT/$folder"
+    dest="$OUT/$folder/$file"
+    if [ -n "${TABULA_GCOMPRIS_CACHE:-}" ] && [ -f "$TABULA_GCOMPRIS_CACHE/$file" ]; then
+        cp "$TABULA_GCOMPRIS_CACHE/$file" "$dest"
+    else
+        curl -fsSL --retry 3 -o "$dest" "$SERVER/$folder/$file"
+    fi
+    echo "$sha256  $dest" | sha256sum -c --quiet -
+    printf '%s  %s\n' "$md5" "$file" >> "$OUT/$folder/Contents"
+done

@@ -1,0 +1,5 @@
+tabula-gcompris-vozes (0.1~dev1) trixie; urgency=medium
+
+  * Initial version: pt-BR voices from GCompris data (2026-07-28).
+
+ -- Projeto Tabula <lucas-arantes@users.noreply.github.com>  Thu, 03 Dec 2026 18:30:00 -0300
