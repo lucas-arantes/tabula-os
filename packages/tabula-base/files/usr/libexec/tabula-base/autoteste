@@ -3,6 +3,9 @@
 # kernel command line has "tabula.autoteste" (automated VM boot tests, or
 # checking a real computer with a serial cable). Every line starts with
 # TABULA-AUTOTESTE so the test runner can grep for it.
+# Untranslated output from free and ps, so the lines below always match.
+export LC_ALL=C
+
 out=/dev/ttyS0
 [ -w "$out" ] || out=/dev/console
 say() { echo "TABULA-AUTOTESTE $*" > "$out"; }
