@@ -23,7 +23,7 @@ lb config noauto \
     --win32-loader false \
     --zsync false \
     --checksums sha256 \
-    --image-name tabula-0.1-amd64 \
+    --image-name tabula-0.1 \
     --iso-application "Tabula" \
     --iso-publisher "Projeto Tabula" \
     --iso-volume "Tabula 0.1 amd64" \
