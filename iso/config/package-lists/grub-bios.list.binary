@@ -1,6 +1,5 @@
 # Stored on the USB stick so the installer can set up the boot loader
 # without internet (see tabula-bootloader-config in tabula-instalador).
+# BIOS and UEFI GRUB conflict with each other, and live-build downloads each
+# list file in its own apt run, so they live in separate lists.
 grub-pc
-grub-efi-amd64
-grub-efi-amd64-signed
-shim-signed

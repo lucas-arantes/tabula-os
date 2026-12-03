@@ -1,0 +1,4 @@
+# UEFI boot loader, with Secure Boot support. See grub-bios.list.binary.
+grub-efi-amd64
+grub-efi-amd64-signed
+shim-signed
