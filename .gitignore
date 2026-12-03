@@ -1,0 +1,37 @@
+# Build output
+/out/
+/build/
+*.deb
+*.buildinfo
+*.changes
+*.iso
+packages/*/debian/.debhelper/
+packages/*/debian/debhelper-build-stamp
+packages/*/debian/files
+packages/*/debian/*.substvars
+packages/*/debian/*.debhelper.log
+packages/*/debian/*/
+!packages/*/debian/source/
+!packages/*/debian/tests/
+
+# live-build working tree
+iso/.build/
+iso/binary/
+iso/cache/
+iso/chroot/
+iso/local/
+iso/config/packages.chroot/
+iso/*.log
+iso/*.contents
+iso/*.files
+iso/*.packages
+iso/*.hybrid.iso
+iso/*.zsync
+
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.venv/
+*.mo
