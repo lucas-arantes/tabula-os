@@ -1,0 +1,315 @@
+# Tabula design tokens.
+#
+# This file is the single source of truth for colors, type, spacing, radius,
+# shadows and motion. A generator (design/gen_tokens.py, planned) turns
+# it into SCSS variables for the GTK/xfwm4 theme, Calamares QSS, launcher CSS
+# and Plymouth colors. Edit values here, never in the generated files.
+#
+# Schema
+# ------
+# - Two levels only: a group name, then flat `key: value` pairs. No deeper
+#   nesting, no lists, except in the `checks` group at the end.
+# - Keys are lowercase kebab-case. The generator emits `<group>-<key>`, for
+#   example `$light-bg` in SCSS and `--light-bg` in CSS.
+# - Colors are quoted strings, either "#RRGGBB" or "#RRGGBBAA" (alpha last).
+#   Qt wants #AARRGGBB, so the QSS generator reorders alpha; never write the
+#   Qt order here.
+# - A value may reference another token as "{group.key}". The target must be
+#   a literal value, never another reference, and of the same kind (color,
+#   size, number). Entries in `checks` may name tokens that are references.
+# - Sizes are plain integers in CSS pixels at 96 dpi. Font sizes in GTK and
+#   xfconf are points: pt = px * 0.75 (13 px = 10 pt, the Xfce default).
+# - `light` and `dark` must define exactly the same keys. The theme switches
+#   by swapping one group for the other.
+# - `checks` lists text/background pairs with the minimum WCAG 2.x contrast
+#   ratio each one must reach. `gen_tokens.py --check` fails the build when
+#   a pair drops below its minimum.
+
+meta:
+  name: "Tabula"
+  version: "0.1"
+  license: "CC-BY-SA-4.0"
+
+# Core palette. These values are fixed; the other colors are derived from them.
+core:
+  lousa: "#2F3E4E"        # brand slate. Panels, sidebars, primary buttons.
+  giz: "#E8A33D"          # chalk accent. Fill only, with dark text on it.
+                          # Never as text or thin lines on light surfaces (1.96:1 on Papel).
+  papel: "#F6F4EF"        # paper. Main light background.
+  grafite: "#1C2530"      # graphite. Body text on light, dark-mode window background.
+  lousa-clara: "#425469"  # slate on dark backgrounds (logo, dark-mode raised areas).
+
+# Profile colors. Four steps per profile:
+#   <profile>        fill: tiles, badges, wallpaper hue. Text on it is Grafite.
+#   <profile>-forte  text and icons on light surfaces; white text on it also passes AA.
+#   <profile>-suave  tinted background for cards and banners; Grafite or -forte text on it.
+#   <profile>-escuro text and icons on dark surfaces (dark mode).
+profile:
+  infantil: "#E3A94E"
+  infantil-forte: "#85570F"
+  infantil-suave: "#F6EAD5"
+  infantil-escuro: "#EDBE6E"
+  fundamental: "#52ABA2"
+  fundamental-forte: "#226C65"
+  fundamental-suave: "#DAEEEB"
+  fundamental-escuro: "#74C4BA"
+  medio: "#959DD0"
+  medio-forte: "#4A549A"
+  medio-suave: "#E1E3F2"
+  medio-escuro: "#AEB4E2"
+  professor: "#76AB73"
+  professor-forte: "#3A6B37"
+  professor-suave: "#DFECDD"
+  professor-escuro: "#93C690"
+  familia: "#6EA6CF"
+  familia-forte: "#2A6691"
+  familia-suave: "#DDEAF4"
+  familia-escuro: "#92BDDB"
+
+# Light theme (default).
+light:
+  bg: "{core.papel}"            # desktop surfaces, sidebars, launcher background
+  window: "#FBFAF7"             # window background
+  view: "#FFFFFF"               # entries, lists, text views
+  titlebar: "#EFECE6"           # xfwm4 title bar, headerbars, toolbars
+  hover: "#ECE9E2"
+  pressed: "#E1DDD4"
+  border: "#D6D1C7"             # separators, card outlines (decorative)
+  border-control: "#848C96"     # entry/checkbox outline; needs 3:1 on view and window
+  text: "{core.grafite}"
+  text-secondary: "#45525F"
+  text-muted: "#5E6975"         # captions, placeholders; still AA on every surface
+  text-disabled: "#9AA1A9"      # exempt from contrast rules (WCAG 1.4.3)
+  accent: "{core.lousa}"        # primary buttons, checked switches and radios
+  on-accent: "{core.papel}"
+  highlight: "{core.giz}"       # active task, current step, selection marker (fill)
+  on-highlight: "{core.grafite}"
+  selection: "#F4DBAE"          # selected text and rows (Giz tint)
+  on-selection: "{core.grafite}"
+  link: "#2A64A0"
+  focus: "#2F6FC0"              # focus ring, 2 px with 2 px offset
+  panel: "{core.lousa}"         # Xfce bottom panel
+  on-panel: "{core.papel}"
+  panel-hover: "#3B4C5F"
+  success: "#2A7046"
+  success-suave: "#DCEFE2"
+  warning: "#8D5400"
+  warning-suave: "#FAEBCB"
+  error: "#B42318"
+  error-suave: "#FADCD9"
+  info: "#2A64A0"
+  info-suave: "#DCE7F4"
+  scrim: "#1C253066"            # behind modal dialogs
+
+# Dark theme. Same keys as `light`.
+dark:
+  bg: "#151C24"
+  window: "{core.grafite}"
+  view: "#222C38"
+  titlebar: "#18202A"
+  hover: "#2A3542"
+  pressed: "#323F4E"
+  border: "#344150"
+  border-control: "#7A8592"
+  text: "#EEEBE4"
+  text-secondary: "#C3C9D0"
+  text-muted: "#9AA4AF"
+  text-disabled: "#5F6B78"
+  accent: "#9DB4CC"             # Lousa lifted so it reads on Grafite
+  on-accent: "{core.grafite}"
+  highlight: "{core.giz}"
+  on-highlight: "{core.grafite}"
+  selection: "#5A4626"
+  on-selection: "#F7EBD6"
+  link: "#8DB8E8"
+  focus: "{core.giz}"           # Giz is safe on dark surfaces (7.2:1 on Grafite)
+  panel: "#121820"
+  on-panel: "#EEEBE4"
+  panel-hover: "#253040"
+  success: "#74C995"
+  success-suave: "#1E3A2A"
+  warning: "#F0B95A"
+  warning-suave: "#3E3019"
+  error: "#F2948B"
+  error-suave: "#43221F"
+  info: "#8DB8E8"
+  info-suave: "#1D3149"
+  scrim: "#0A0E1399"
+
+font:
+  ui: "Inter"                   # SIL OFL 1.1, Debian: fonts-inter
+  ui-fallback: "sans-serif"
+  kids: "Andika"                # SIL OFL 1.1, Debian: fonts-sil-andika
+  kids-fallback: "sans-serif"
+  mono: "DejaVu Sans Mono"      # Bitstream Vera license (free), Debian: fonts-dejavu-core
+  mono-fallback: "monospace"
+
+# Type scale. Each role has -size, -line (line height) and -weight.
+# Kids roles are always set in CAIXA ALTA (text-transform: uppercase) and
+# carry -tracking in thousandths of an em.
+type:
+  caption-size: 12
+  caption-line: 16
+  caption-weight: 400
+  body-size: 13                 # 10 pt, the system font
+  body-line: 20
+  body-weight: 400
+  label-size: 13                # buttons, tabs, menu items
+  label-line: 20
+  label-weight: 500
+  strong-weight: 600
+  title-3-size: 15              # dialog headings, notification titles
+  title-3-line: 22
+  title-3-weight: 600
+  title-2-size: 18              # page headings in settings and the installer
+  title-2-line: 24
+  title-2-weight: 600
+  title-1-size: 24              # installer and greeter headlines
+  title-1-line: 32
+  title-1-weight: 700
+  display-size: 36              # welcome screens only
+  display-line: 44
+  display-weight: 700
+  kids-label-size: 24           # launcher tile labels
+  kids-label-line: 28
+  kids-label-weight: 700
+  kids-label-tracking: 40
+  kids-title-size: 36
+  kids-title-line: 44
+  kids-title-weight: 700
+  kids-title-tracking: 30
+  kids-button-size: 15          # the small SAIR button
+  kids-button-line: 20
+  kids-button-weight: 700
+  kids-button-tracking: 60
+
+# Spacing steps, 4 px grid.
+space:
+  xxs: 2
+  xs: 4
+  sm: 8
+  md: 12
+  lg: 16
+  xl: 24
+  xxl: 32
+  xxxl: 48
+  huge: 64
+
+radius:
+  xs: 4                         # checkboxes, tags
+  sm: 6                         # buttons, entries, list rows
+  md: 10                        # menus, popovers, notifications, cards
+  lg: 14                        # dialogs, installer panels
+  window: 10                    # xfwm4 top corners
+  tile: 28                      # kid launcher tiles
+  pill: 999
+
+size:
+  control-height: 34            # buttons, entries, combos
+  control-height-large: 44      # installer and greeter buttons
+  panel-height: 44              # Xfce bottom panel
+  titlebar-height: 34
+  icon-sm: 16
+  icon-md: 24
+  icon-lg: 48
+  focus-width: 2
+  focus-offset: 2
+  kids-tile: 216                # tile width and height, 1280x720 and up
+  kids-tile-icon: 112
+  kids-target-min: 64           # smallest clickable area in the kid session
+
+# Shadows: "x y blur spread color". Two layers at most, no large blurs (old GPUs).
+shadow:
+  window: "0 8 24 0 #1C253029"
+  window-edge: "0 1 3 0 #1C25301F"
+  window-inactive: "0 4 12 0 #1C25301A"
+  popover: "0 6 18 0 #1C253024"
+  tile: "0 2 0 0 #1C25301A"     # flat "lifted card" edge under kid tiles
+  dark-window: "0 8 24 0 #00000066"
+
+motion:
+  fast: 120                     # ms. Hover, press.
+  base: 200                     # ms. Menus, popovers, notifications.
+  slow: 320                     # ms. Launcher tile press, Plymouth fades.
+  easing: "cubic-bezier(0.2, 0, 0, 1)"
+
+# Contrast checks: [foreground, background, minimum ratio].
+# 4.5 = WCAG AA body text, 3 = AA large text and UI component outlines,
+# 7 = AAA (required for every Infantil label pair).
+checks:
+  - ["{light.text}", "{light.bg}", 7]
+  - ["{light.text}", "{light.window}", 7]
+  - ["{light.text}", "{light.view}", 7]
+  - ["{light.text}", "{light.titlebar}", 7]
+  - ["{light.text-secondary}", "{light.window}", 4.5]
+  - ["{light.text-muted}", "{light.bg}", 4.5]
+  - ["{light.text-muted}", "{light.titlebar}", 4.5]
+  - ["{light.text-muted}", "{light.view}", 4.5]
+  - ["{light.border-control}", "{light.view}", 3]
+  - ["{light.border-control}", "{light.window}", 3]
+  - ["{light.on-accent}", "{light.accent}", 7]
+  - ["{light.on-highlight}", "{light.highlight}", 7]
+  - ["{light.on-selection}", "{light.selection}", 7]
+  - ["{light.on-panel}", "{light.panel}", 7]
+  - ["{core.giz}", "{light.panel}", 3]
+  - ["{light.link}", "{light.view}", 4.5]
+  - ["{light.focus}", "{light.bg}", 3]
+  - ["{light.focus}", "{light.view}", 3]
+  - ["{light.success}", "{light.success-suave}", 4.5]
+  - ["{light.warning}", "{light.warning-suave}", 4.5]
+  - ["{light.error}", "{light.error-suave}", 4.5]
+  - ["{light.info}", "{light.info-suave}", 4.5]
+  - ["{light.success}", "{light.view}", 4.5]
+  - ["{light.warning}", "{light.view}", 4.5]
+  - ["{light.error}", "{light.view}", 4.5]
+  - ["{dark.text}", "{dark.bg}", 7]
+  - ["{dark.text}", "{dark.window}", 7]
+  - ["{dark.text}", "{dark.view}", 7]
+  - ["{dark.text-secondary}", "{dark.window}", 4.5]
+  - ["{dark.text-muted}", "{dark.window}", 4.5]
+  - ["{dark.text-muted}", "{dark.view}", 4.5]
+  - ["{dark.border-control}", "{dark.view}", 3]
+  - ["{dark.on-accent}", "{dark.accent}", 7]
+  - ["{dark.on-highlight}", "{dark.highlight}", 7]
+  - ["{dark.on-selection}", "{dark.selection}", 7]
+  - ["{dark.on-panel}", "{dark.panel}", 7]
+  - ["{dark.link}", "{dark.view}", 4.5]
+  - ["{dark.focus}", "{dark.window}", 3]
+  - ["{dark.success}", "{dark.window}", 4.5]
+  - ["{dark.warning}", "{dark.window}", 4.5]
+  - ["{dark.error}", "{dark.window}", 4.5]
+  - ["{dark.info}", "{dark.window}", 4.5]
+  - ["{dark.success}", "{dark.success-suave}", 4.5]
+  - ["{dark.warning}", "{dark.warning-suave}", 4.5]
+  - ["{dark.error}", "{dark.error-suave}", 4.5]
+  - ["{dark.info}", "{dark.info-suave}", 4.5]
+  # Infantil (kid launcher): AAA for every label pair.
+  - ["{core.grafite}", "{profile.infantil}", 7]
+  - ["{core.grafite}", "{profile.infantil-suave}", 7]
+  - ["{core.grafite}", "{core.papel}", 7]
+  - ["{core.grafite}", "#FFFFFF", 7]
+  - ["{profile.infantil-forte}", "{core.papel}", 4.5]
+  # Other profiles: AA for text on fills, tints and light surfaces.
+  - ["{core.grafite}", "{profile.fundamental}", 4.5]
+  - ["{core.grafite}", "{profile.medio}", 4.5]
+  - ["{core.grafite}", "{profile.professor}", 4.5]
+  - ["{core.grafite}", "{profile.familia}", 4.5]
+  - ["{profile.fundamental-forte}", "{core.papel}", 4.5]
+  - ["{profile.medio-forte}", "{core.papel}", 4.5]
+  - ["{profile.professor-forte}", "{core.papel}", 4.5]
+  - ["{profile.familia-forte}", "{core.papel}", 4.5]
+  - ["{profile.fundamental-forte}", "{profile.fundamental-suave}", 4.5]
+  - ["{profile.medio-forte}", "{profile.medio-suave}", 4.5]
+  - ["{profile.professor-forte}", "{profile.professor-suave}", 4.5]
+  - ["{profile.familia-forte}", "{profile.familia-suave}", 4.5]
+  - ["{profile.infantil-forte}", "{profile.infantil-suave}", 4.5]
+  - ["#FFFFFF", "{profile.fundamental-forte}", 4.5]
+  - ["#FFFFFF", "{profile.medio-forte}", 4.5]
+  - ["#FFFFFF", "{profile.professor-forte}", 4.5]
+  - ["#FFFFFF", "{profile.familia-forte}", 4.5]
+  - ["#FFFFFF", "{profile.infantil-forte}", 4.5]
+  - ["{profile.infantil-escuro}", "{dark.window}", 4.5]
+  - ["{profile.fundamental-escuro}", "{dark.window}", 4.5]
+  - ["{profile.medio-escuro}", "{dark.window}", 4.5]
+  - ["{profile.professor-escuro}", "{dark.window}", 4.5]
+  - ["{profile.familia-escuro}", "{dark.window}", 4.5]

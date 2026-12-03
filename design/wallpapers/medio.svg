@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" width="1920" height="1080">
+  <title>Papel de parede do Tabula: Médio</title>
+  <defs>
+    <linearGradient id="ground" x1="0" y1="0" x2="0.35" y2="1">
+      <stop offset="0" stop-color="#2E3550"/>
+      <stop offset="1" stop-color="#232A3D"/>
+    </linearGradient>
+    <filter id="dust" x="0" y="0" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="7"/>
+      <feColorMatrix values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 -1.6 1.05"/>
+      <feComposite in2="SourceGraphic" operator="in"/>
+    </filter>
+    <!-- chalk: rough edges plus speckled coverage inside the stroke -->
+    <filter id="chalk" filterUnits="userSpaceOnUse" x="0" y="0" width="1920" height="1080">
+      <feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="3" result="warp"/>
+      <feDisplacementMap in="SourceGraphic" in2="warp" scale="14" xChannelSelector="R" yChannelSelector="G" result="rough"/>
+      <feTurbulence type="fractalNoise" baseFrequency="0.75" numOctaves="2" seed="11" result="grain"/>
+      <feColorMatrix in="grain" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -2.2 1.75" result="holes"/>
+      <feComposite in="rough" in2="holes" operator="in"/>
+    </filter>
+  </defs>
+  <rect width="1920" height="1080" fill="url(#ground)"/>
+  <!-- wide chalk stroke, the logo gesture at wall size -->
+  <path d="M760 1010C1180 1040 1560 860 1770 380" fill="none" stroke="#959DD0" stroke-width="120" stroke-linecap="round" opacity="0.8" filter="url(#chalk)"/>
+  <path d="M1010 1130C1360 1110 1700 930 1900 600" fill="none" stroke="#AEB4E2" stroke-width="36" stroke-linecap="round" opacity="0.4" filter="url(#chalk)"/>
+  <!-- chalk dust -->
+  <rect width="1920" height="1080" fill="#FFFFFF" opacity="0.1" filter="url(#dust)"/>
+</svg>
