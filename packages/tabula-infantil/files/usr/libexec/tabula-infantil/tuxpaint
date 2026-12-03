@@ -3,4 +3,4 @@
 # "Meus Trabalhos" so they survive the lab reset planned for later versions.
 dir="$HOME/Meus Trabalhos/Desenhos"
 mkdir -p "$dir"
-exec tuxpaint --fullscreen --native --savedir "$dir" "$@"
+exec /usr/bin/tuxpaint --fullscreen --native --savedir "$dir" "$@"

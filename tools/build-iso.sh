@@ -56,7 +56,9 @@ cp "$OUT"/debs/*.deb config/packages.chroot/
 lb config
 lb build
 
-iso=$(ls -1t "$WORK"/*.iso | head -n1)
+iso=
+for f in "$WORK"/*.iso; do iso=$f; done
+[ -n "$iso" ] || { echo "error: live-build made no ISO; see $WORK/build.log" >&2; exit 1; }
 mkdir -p "$OUT"
 mv "$iso" "$OUT/"
 (cd "$OUT" && sha256sum ./*.iso > SHA256SUMS)

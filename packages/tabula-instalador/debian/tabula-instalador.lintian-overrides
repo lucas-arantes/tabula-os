@@ -1,0 +1,3 @@
+# calamares.desktop belongs to the calamares package, which this package
+# depends on. The diversion hides it so only "Instalar o Tabula" shows.
+tabula-instalador: diversion-for-unknown-file usr/share/applications/calamares.desktop [preinst:*]

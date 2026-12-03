@@ -1,5 +1,7 @@
 # Shared by the Tabula Calamares helpers. Calamares runs these on the live
 # system (not in the target chroot), so each one finds the target itself.
+# Used by the scripts that source this file.
+# shellcheck disable=SC2034
 RELEASE=trixie
 
 # The target root: where Calamares mounted /proc for the new system.

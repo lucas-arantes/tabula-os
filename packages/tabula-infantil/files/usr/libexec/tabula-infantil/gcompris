@@ -1,3 +1,3 @@
 #!/bin/sh
 # GCompris for the Infantil session: full screen.
-exec gcompris-qt --fullscreen "$@"
+exec /usr/games/gcompris-qt --fullscreen "$@"

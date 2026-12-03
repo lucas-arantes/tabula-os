@@ -2,7 +2,7 @@
 # Checks everything that can be checked without building: shell scripts,
 # Python, XML, desktop files, JSON and YAML. Same checks as CI.
 set -uo pipefail
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/.." || exit 1
 
 failed=0
 step() { echo "==> $*"; }
