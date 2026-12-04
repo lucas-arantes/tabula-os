@@ -8,7 +8,8 @@
    runs unattended and powers off.
 3. Boots the installed disk alone and reads the boot self-test from the
    serial console: the session must start, and the report must show the
-   computer's name, lab mode, the web filter and Veyon as a student PC.
+   computer's name, lab mode, the web filter, Veyon as a student PC and
+   Tabula's package repository.
 
 Needs qemu-system-x86_64, OVMF, xorriso or bsdtar, sfdisk, mkfs.vfat, mtools
 and openssl.
@@ -32,6 +33,8 @@ import boot_test  # noqa: E402
 ROOT = Path(__file__).resolve().parents[2]
 PREPARAR = ROOT / "packages/tabula-professor/files/usr/sbin/tabula-preparar-pendrive"
 TEST_PASSWORD = "tabula-teste"
+# The release line (major.minor) is the suite of Tabula's APT repository.
+LINHA = ".".join((ROOT / "VERSION").read_text().strip().split(".")[:2])
 
 
 def log(message: str) -> None:
@@ -238,6 +241,7 @@ def main() -> int:
         "lab reset on": any(r.startswith("laboratorio criancas") for r in report),
         "web filter on": any(r.startswith("filtro Filtro ligado") and "criancas" in r for r in report),
         "Veyon as student PC": any(r.startswith("veyon Computador de aluno") for r in report),
+        f"follows Tabula's repository, suite {LINHA}": f"repositorio suite={LINHA} chave=sim origem=sim" in report,
     }
     for name, ok in checks.items():
         log(f"{'ok  ' if ok else 'FAIL'} {name}")
