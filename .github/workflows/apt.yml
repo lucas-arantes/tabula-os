@@ -14,6 +14,11 @@ on:
   push:
     tags: ["v*"]
   workflow_dispatch:
+    inputs:
+      indice_vazio:
+        description: "Publish only an empty index for the current release line (creates its suite before the first tag)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -26,6 +31,10 @@ jobs:
   publish:
     runs-on: ubuntu-24.04
     container: debian:trixie
+    # Container jobs run steps with sh unless told otherwise.
+    defaults:
+      run:
+        shell: bash
     steps:
       # actions/checkout cannot fetch from a SHA-256 repository yet.
       - name: Check out
@@ -41,6 +50,7 @@ jobs:
         if: github.ref_type == 'tag'
         run: test "v$(cat VERSION)" = "$GITHUB_REF_NAME"
       - name: Build packages
+        if: ${{ !inputs.indice_vazio }}
         run: TABULA_IN_CONTAINER=1 tools/build-packages.sh
       - name: Publish
         env:
@@ -48,13 +58,23 @@ jobs:
           TABULA_APT_SENHA: ${{ secrets.TABULA_APT_SENHA }}
           TABULA_APT_CHAVE: ${{ vars.TABULA_APT_CHAVE }}
           DEPLOY_KEY: ${{ secrets.TABULA_APT_DEPLOY_KEY }}
+          INDICE_VAZIO: ${{ inputs.indice_vazio }}
         run: |
           for v in SUBCHAVE TABULA_APT_SENHA TABULA_APT_CHAVE DEPLOY_KEY; do
             [ -n "${!v}" ] || { echo "::error::$v is not set (see the top of .github/workflows/apt.yml)"; exit 1; }
           done
-          ls out/debs/tabula-repositorio_*.deb >/dev/null
           apt-get install -y -qq --no-install-recommends \
             apt-utils gpg gpg-agent openssh-client python3 xz-utils >/dev/null
+          if [ "$INDICE_VAZIO" = true ]; then
+            # A new release line's suite must exist before ISOs that use it
+            # are built; its packages come with the first tag.
+            debs=$(mktemp -d)
+            mensagem="Empty index for $(python3 tools/versao.py --linha)"
+          else
+            ls out/debs/tabula-repositorio_*.deb >/dev/null
+            debs=out/debs
+            mensagem="Tabula ${GITHUB_REF_NAME}"
+          fi
           export GNUPGHOME="$RUNNER_TEMP/gnupg"
           mkdir -m 700 "$GNUPGHOME"
           printf '%s\n' "$SUBCHAVE" | gpg --batch --pinentry-mode loopback \
@@ -66,7 +86,7 @@ jobs:
           echo "github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl" \
             > ~/.ssh/known_hosts
           git clone -q git@github.com:lucas-arantes/tabula-apt.git "$RUNNER_TEMP/tabula-apt"
-          tools/publicar-apt.sh "$RUNNER_TEMP/tabula-apt" out/debs
+          tools/publicar-apt.sh "$RUNNER_TEMP/tabula-apt" "$debs"
           cd "$RUNNER_TEMP/tabula-apt"
           git add -A
           if git diff --cached --quiet; then
@@ -75,5 +95,5 @@ jobs:
           fi
           git -c user.name="Lucas Arantes" \
             -c user.email="288634469+lucas-arantes@users.noreply.github.com" \
-            commit -q -m "Tabula ${GITHUB_REF_NAME}"
+            commit -q -m "$mensagem"
           git push -q origin HEAD

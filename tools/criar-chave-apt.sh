@@ -24,8 +24,13 @@ set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 pasta=${1:?uso: tools/criar-chave-apt.sh PASTA}
 if [ -e "$pasta" ] && [ -n "$(ls -A "$pasta" 2>/dev/null)" ]; then
-    echo "erro: $pasta já existe e não está vazia" >&2
-    exit 1
+    # A run cancelled at the passphrase prompt leaves an empty keyring behind;
+    # that folder can be used again. One with a secret key is never touched.
+    if [ -n "$(gpg --homedir "$pasta" --list-secret-keys --with-colons 2>/dev/null)" ]; then
+        echo "erro: $pasta já tem uma chave; escolha outra pasta" >&2
+        exit 1
+    fi
+    gpgconf --homedir "$pasta" --kill gpg-agent 2>/dev/null || true
 fi
 mkdir -p "$pasta"
 chmod 700 "$pasta"

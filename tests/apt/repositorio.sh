@@ -59,6 +59,7 @@ fazer_pacote() {
     rm -rf "$dir"
     mkdir -p "$dir/DEBIAN" "$destino"
     cp -a "$ROOT/packages/tabula-repositorio/files/." "$dir/"
+    mkdir -p "$dir/usr/share/keyrings"
     cp "$work/tabula-arquivo.asc" "$dir/usr/share/keyrings/tabula-arquivo.asc"
     cat > "$dir/DEBIAN/control" <<EOF
 Package: tabula-repositorio
