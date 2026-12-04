@@ -13,10 +13,10 @@ navigation: widget
 strings:
   productName: Tabula
   shortProductName: Tabula
-  version: "0.2.0-alpha.1"
-  shortVersion: "0.2"
-  versionedName: Tabula 0.2.0-alpha.1
-  shortVersionedName: Tabula 0.2
+  version: "0.3.0-alpha.1"
+  shortVersion: "0.3"
+  versionedName: Tabula 0.3.0-alpha.1
+  shortVersionedName: Tabula 0.3
   bootloaderEntryName: Tabula
   productUrl: https://github.com/lucas-arantes/tabula-os
   supportUrl: https://github.com/lucas-arantes/tabula-os/issues

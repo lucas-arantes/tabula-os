@@ -4,7 +4,7 @@
 
 O Tabula é um sistema gratuito para computadores de escolas e famílias brasileiras. Vem todo em português, com aplicativos educativos já instalados, e roda bem nos computadores que a escola já tem, inclusive os que não aceitam o Windows 11.
 
-> **Situação atual:** a primeira versão de testes, 0.2.0-alpha.1, está quase pronta, mas ainda não há arquivo para baixar.
+> **Situação atual:** em desenvolvimento. A versão de testes 0.2.0-alpha.1 está marcada no código, mas ainda não há arquivo para baixar.
 > Ela serve para experimentar em computadores e laboratórios de teste, ainda não para o dia a dia da escola.
 > Veja o que mudou em [CHANGELOG.md](CHANGELOG.md) e como instalar nos [guias](docs/README.md).
 

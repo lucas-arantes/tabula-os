@@ -4,7 +4,7 @@
 
 Tabula is a free, open-source Linux distribution for Brazilian schools and families. It comes in Brazilian Portuguese with educational apps preinstalled, and it is built to run well on school computers that cannot run Windows 11.
 
-> **Status:** the first alpha, 0.2.0-alpha.1, is nearly ready; nothing to download yet.
+> **Status:** in development. The 0.2.0-alpha.1 test version is tagged in the code, but there is no download yet.
 > It is for trying out on test computers and labs, not yet for daily school use.
 
 The main documentation is in Portuguese: see [README.md](README.md).
