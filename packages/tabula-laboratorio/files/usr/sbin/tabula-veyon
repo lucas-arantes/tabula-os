@@ -38,7 +38,9 @@ configurar_comum() {
 }
 
 reiniciar_servico() {
-    if [ -d /run/systemd/system ]; then
+    # Not from an installer's chroot: that would restart the live system's
+    # Veyon. The new system starts it at boot.
+    if [ -d /run/systemd/system ] && ! systemd-detect-virt --quiet --chroot; then
         systemctl restart veyon.service || true
     fi
 }

@@ -144,7 +144,9 @@ for perfil in $( (cat "$ESTADO/contas" 2>/dev/null || true; echo "$contas" | tr 
     criar_conta "$perfil" "$modo"
 done
 ajustar_login_automatico
-# The web filter follows the account list.
-if [ -x /usr/sbin/tabula-filtro-aplicar ]; then
+# The web filter follows the account list. Inside the installer's chroot the
+# rules would land in the running live system instead; the filter service
+# applies them when the new system starts.
+if [ -x /usr/sbin/tabula-filtro-aplicar ] && ! systemd-detect-virt --quiet --chroot; then
     /usr/sbin/tabula-filtro-aplicar || echo "tabula-configurar: não foi possível ligar o filtro de sites" >&2
 fi
