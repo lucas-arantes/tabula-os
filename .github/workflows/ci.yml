@@ -115,6 +115,7 @@ jobs:
           - iso --firmware uefi-sb
           - kernel --session adulto
           - kernel --session infantil
+          - kernel --session fundamental
     steps:
       # actions/checkout cannot fetch from a SHA-256 repository yet.
       - name: Check out

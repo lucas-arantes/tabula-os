@@ -1,9 +1,13 @@
 #!/bin/sh
-# With "tabula.sessao=infantil" on the kernel command line, log in
-# automatically to the Infantil session instead of the desktop. Used by the
-# automated VM boot tests.
-sessao=$(sed -n 's/.*tabula\.sessao=\([a-z-]*\).*/\1/p' /proc/cmdline)
-[ "$sessao" = infantil ] || exit 0
+# With "tabula.sessao=<perfil>" on the kernel command line (infantil,
+# fundamental, medio...), log in automatically to that profile's session
+# instead of the desktop. Used by the automated VM boot tests.
+perfil=$(sed -n 's/.*tabula\.sessao=\([a-z-]*\).*/\1/p' /proc/cmdline)
+conf="/usr/share/tabula/perfis/$perfil.conf"
+[ -n "$perfil" ] && [ -f "$conf" ] || exit 0
+# The profile file sets SESSAO.
+# shellcheck disable=SC1090
+. "$conf"
 mkdir -p /etc/lightdm/lightdm.conf.d
-printf '[Seat:*]\nautologin-session=tabula-infantil\n' \
+printf '[Seat:*]\nautologin-session=%s\n' "$SESSAO" \
     > /etc/lightdm/lightdm.conf.d/99-tabula-autoteste.conf

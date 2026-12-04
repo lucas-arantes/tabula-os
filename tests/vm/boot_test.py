@@ -315,7 +315,9 @@ def main() -> int:
     sub.choices["iso"].add_argument("--firmware", choices=["bios", "uefi", "uefi-sb"], default="bios")
     sub.choices["iso"].add_argument("--min-wait", type=int, default=90, help="seconds before the first screenshot")
     sub.choices["iso"].add_argument("--min-colors", type=int, default=48)
-    sub.choices["kernel"].add_argument("--session", choices=["adulto", "infantil"], default="adulto")
+    sub.choices["kernel"].add_argument(
+        "--session", choices=["adulto", "infantil", "fundamental", "medio"], default="adulto"
+    )
     sub.choices["kernel"].add_argument("--min-available", type=int, default=400, help="MB that must stay free")
     args = parser.parse_args()
 

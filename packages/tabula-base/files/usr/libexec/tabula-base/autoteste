@@ -13,7 +13,8 @@ say() { echo "TABULA-AUTOTESTE $*" > "$out"; }
 sessao=$(sed -n 's/.*tabula\.sessao=\([a-z-]*\).*/\1/p' /proc/cmdline)
 case "$sessao" in
     infantil) alvo=tabula-lancador ;;
-    *) sessao=adulto; alvo=xfce4-panel ;;
+    "") sessao=adulto; alvo=xfce4-panel ;;
+    *) alvo=xfce4-panel ;;
 esac
 say "inicio sessao=$sessao alvo=$alvo"
 
@@ -30,6 +31,11 @@ done
 sleep 30
 
 say "sessao-ok alvo=$alvo segundos=$espera"
+# Which profile's settings the session runs with (proves the right session).
+pid=$(pgrep -o -f "$alvo")
+if [ -n "$pid" ]; then
+    say "ambiente $(tr '\0' '\n' < "/proc/$pid/environ" | grep '^XDG_CONFIG_DIRS=' || echo XDG_CONFIG_DIRS=padrao)"
+fi
 free -m | awk '/^Mem:/  { print "memoria total=" $2 " usada=" $3 " disponivel=" $7 }
                /^Swap:/ { print "swap total=" $2 " usada=" $3 }' |
     while read -r linha; do say "$linha"; done
