@@ -238,27 +238,18 @@ def run_iso(args: argparse.Namespace, workdir: Path) -> bool:
 
 
 def extract_kernel(iso: Path, workdir: Path) -> tuple[Path, Path]:
-    if not shutil.which("xorriso"):
-        raise SystemExit("error: the kernel test needs xorriso")
+    """Copies the live kernel and initrd out of the ISO (xorriso or bsdtar)."""
     kernel, initrd = workdir / "vmlinuz", workdir / "initrd.img"
-    subprocess.run(
-        [
-            "xorriso",
-            "-osirrox",
-            "on",
-            "-indev",
-            str(iso),
-            "-extract",
-            "/live/vmlinuz",
-            str(kernel),
-            "-extract",
-            "/live/initrd.img",
-            str(initrd),
-        ],
-        check=True,
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL,
-    )
+    if shutil.which("xorriso"):
+        cmd = ["xorriso", "-osirrox", "on", "-indev", str(iso)]
+        cmd += ["-extract", "/live/vmlinuz", str(kernel), "-extract", "/live/initrd.img", str(initrd)]
+        subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    elif shutil.which("bsdtar"):
+        subprocess.run(["bsdtar", "-xf", str(iso), "-C", str(workdir), "live/vmlinuz", "live/initrd.img"], check=True)
+        (workdir / "live" / "vmlinuz").rename(kernel)
+        (workdir / "live" / "initrd.img").rename(initrd)
+    else:
+        raise SystemExit("error: the kernel test needs xorriso or bsdtar")
     return kernel, initrd
 
 
