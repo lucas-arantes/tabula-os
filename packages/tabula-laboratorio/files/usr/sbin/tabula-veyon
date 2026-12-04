@@ -1,0 +1,117 @@
+#!/bin/sh
+# Sets up Veyon, which lets the teacher see and help the students' computers
+# in a lab. Two roles:
+#
+#   tabula-veyon professor           this is the teacher's computer: creates
+#                                    the key pair and saves the public key in
+#                                    /var/lib/tabula/veyon/tabula.pem
+#   tabula-veyon aluno CHAVE.pem     this is a student computer: trusts the
+#                                    teacher's public key and starts Veyon
+#   tabula-veyon turma adicionar NOME...   add lab computers to the
+#                                    teacher's list (names like tabula-lab-01)
+#   tabula-veyon turma limpar        empty that list
+#   tabula-veyon estado              show this computer's role
+#
+# Lab computers are reached by name through Avahi (tabula-lab-01.local), so
+# no DNS server is needed.
+set -eu
+
+CHAVE=tabula
+ESTADO=/etc/tabula/veyon
+PUBLICA=/var/lib/tabula/veyon/tabula.pem
+SALA="Laboratório"
+export QT_QPA_PLATFORM=offscreen LANG=C.UTF-8
+
+die() {
+    echo "tabula-veyon: $*" >&2
+    exit 1
+}
+
+cli() {
+    veyon-cli "$@" >/dev/null 2>&1 || die "veyon-cli $* falhou"
+}
+
+configurar_comum() {
+    # Key file authentication, and no tray icon in the students' sessions.
+    cli config set Authentication/Method 1
+    cli config set Service/HideTrayIcon true
+}
+
+reiniciar_servico() {
+    if [ -d /run/systemd/system ]; then
+        systemctl restart veyon.service || true
+    fi
+}
+
+uso() {
+    sed -n '5,17p' "$0" | sed 's/^# \{0,1\}//'
+    exit 2
+}
+
+[ "$(id -u)" -eq 0 ] || die "rode como administrador, por exemplo: sudo $0 ${1:-estado}"
+
+case "${1:-}" in
+    professor)
+        configurar_comum
+        if [ ! -f "/etc/veyon/keys/private/$CHAVE/key" ]; then
+            cli authkeys create "$CHAVE"
+        fi
+        install -d "$(dirname "$PUBLICA")"
+        rm -f "$PUBLICA"
+        cli authkeys export "$CHAVE/public" "$PUBLICA"
+        chmod 0644 "$PUBLICA"
+        rm -f "$ESTADO/aluno"
+        install -d "$ESTADO"
+        touch "$ESTADO/professor"
+        reiniciar_servico
+        echo "Este é o computador do professor. Chave pública para os computadores dos alunos: $PUBLICA"
+        ;;
+    aluno)
+        arquivo=${2:-}
+        [ -f "$arquivo" ] || die "informe o arquivo da chave pública do professor (tabula.pem)"
+        configurar_comum
+        rm -rf "/etc/veyon/keys/public/$CHAVE"
+        cli authkeys import "$CHAVE/public" "$arquivo"
+        rm -f "$ESTADO/professor"
+        install -d "$ESTADO"
+        touch "$ESTADO/aluno"
+        reiniciar_servico
+        echo "Este é um computador de aluno. O professor já pode acompanhá-lo pelo Veyon."
+        ;;
+    turma)
+        case "${2:-}" in
+            adicionar)
+                shift 2
+                [ $# -gt 0 ] || die "informe os nomes dos computadores, por exemplo: tabula-lab-01"
+                if ! veyon-cli networkobjects dump 2>/dev/null | grep -q "$SALA"; then
+                    cli networkobjects add location "$SALA"
+                fi
+                lista=$(veyon-cli networkobjects dump 2>/dev/null || true)
+                novos=0
+                for nome in "$@"; do
+                    if echo "$lista" | grep -q "| $nome "; then
+                        continue
+                    fi
+                    cli networkobjects add computer "$nome" "$nome.local" "" "$SALA"
+                    novos=$((novos + 1))
+                done
+                echo "$novos computador(es) adicionado(s) a \"$SALA\"."
+                ;;
+            limpar)
+                cli networkobjects clear
+                echo "Lista de computadores vazia."
+                ;;
+            *) uso ;;
+        esac
+        ;;
+    estado)
+        if [ -f "$ESTADO/professor" ]; then
+            echo "Computador do professor."
+        elif [ -f "$ESTADO/aluno" ]; then
+            echo "Computador de aluno (Veyon ligado)."
+        else
+            echo "Veyon desligado neste computador."
+        fi
+        ;;
+    *) uso ;;
+esac

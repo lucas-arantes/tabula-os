@@ -11,9 +11,13 @@ Vcs-Git: https://github.com/lucas-arantes/tabula-os.git
 
 Package: tabula-laboratorio
 Architecture: all
-Depends: lightdm,
+Depends: avahi-daemon,
+         libnss-mdns,
+         lightdm,
          rsync,
          tabula-base,
+         veyon-plugins,
+         veyon-service,
          ${misc:Depends}
 Description: Tabula lab mode: shared accounts start clean every time
  Tabula is a Debian Pure Blend for Brazilian schools and families.
@@ -24,3 +28,6 @@ Description: Tabula lab mode: shared accounts start clean every time
  .
  tabula-configurar marks which accounts are reset. The reset happens at
  login, so a session cut short by a power failure is still cleaned up.
+ .
+ tabula-veyon sets up Veyon so the teacher can see and help the students'
+ computers. Veyon's service runs only on computers marked as student PCs.
