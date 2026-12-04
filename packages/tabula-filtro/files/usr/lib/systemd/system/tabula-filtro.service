@@ -1,0 +1,13 @@
+[Unit]
+Description=Tabula filter: send filtered accounts' DNS to the relay
+Wants=tabula-filtro-dns.service
+After=tabula-filtro-dns.service nftables.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/sbin/tabula-filtro-aplicar
+ExecStop=/usr/sbin/tabula-filtro-aplicar --desligar
+
+[Install]
+WantedBy=multi-user.target

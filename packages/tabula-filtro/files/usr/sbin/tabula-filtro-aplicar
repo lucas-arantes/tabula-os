@@ -1,0 +1,76 @@
+#!/bin/sh
+# Sends the DNS queries of the filtered shared accounts to the local relay
+# (tabula-filtro-dns, 127.0.0.1:5354), which forwards them to AdGuard DNS
+# Family. The adult account and the system are not affected.
+#
+# An account is filtered when its profile file sets FILTRO=sim (the default)
+# and tabula-configurar created it. tabula-configurar runs this again whenever
+# accounts change.
+#
+# Usage: tabula-filtro-aplicar [--desligar | --estado]
+set -eu
+
+PERFIS=/usr/share/tabula/perfis
+CONTAS=/etc/tabula/contas
+TABELA=tabula_filtro
+PORTA=5354
+
+desligar() {
+    nft delete table inet "$TABELA" 2>/dev/null || true
+}
+
+uids() {
+    [ -f "$CONTAS" ] || return 0
+    while read -r perfil; do
+        conf="$PERFIS/$perfil.conf"
+        [ -f "$conf" ] || continue
+        (
+            unset USUARIO FILTRO
+            # shellcheck disable=SC1090
+            . "$conf"
+            [ "${FILTRO:-sim}" = sim ] || exit 0
+            getent passwd "$USUARIO" | cut -d: -f3
+        )
+    done < "$CONTAS"
+}
+
+case "${1:-}" in
+    --desligar)
+        desligar
+        exit 0
+        ;;
+    --estado)
+        if nft list table inet "$TABELA" >/dev/null 2>&1; then
+            echo "Filtro ligado para as contas: $(uids | xargs -r -n1 getent passwd | cut -d: -f1 | tr '\n' ' ')"
+        else
+            echo "Filtro desligado."
+        fi
+        exit 0
+        ;;
+    "") ;;
+    *)
+        sed -n '9p' "$0" | sed 's/^# //'
+        exit 2
+        ;;
+esac
+
+[ "$(id -u)" -eq 0 ] || { echo "tabula-filtro-aplicar: rode como administrador" >&2; exit 1; }
+
+lista=$(uids | paste -sd, -)
+desligar
+[ -n "$lista" ] || exit 0
+
+nft -f - <<NFT
+table inet $TABELA {
+    chain dns {
+        type nat hook output priority -100; policy accept;
+        meta skuid { $lista } udp dport 53 redirect to :$PORTA
+        meta skuid { $lista } tcp dport 53 redirect to :$PORTA
+    }
+    chain bloqueio {
+        type filter hook output priority 0; policy accept;
+        # DNS over TLS would go around the filter.
+        meta skuid { $lista } tcp dport 853 reject
+    }
+}
+NFT

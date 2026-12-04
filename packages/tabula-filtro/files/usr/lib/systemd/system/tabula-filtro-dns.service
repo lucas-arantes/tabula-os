@@ -1,0 +1,11 @@
+[Unit]
+Description=Tabula filter: DNS relay to AdGuard DNS Family
+After=network.target
+Before=tabula-filtro.service
+
+[Service]
+ExecStart=/usr/sbin/dnsmasq --keep-in-foreground --conf-file=/etc/tabula/filtro/dnsmasq.conf --user=nobody --group=nogroup --pid-file=/run/tabula-filtro-dns.pid
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target

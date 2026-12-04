@@ -8,8 +8,8 @@
 #   tabula-configurar --listar
 #
 # Each profile package describes its account in /usr/share/tabula/perfis/<perfil>.conf:
-#   USUARIO, NOME_ESCOLA, NOME_CASA, SESSAO and LABORATORIO (sim|nao: reset at
-#   every login in school mode).
+#   USUARIO, NOME_ESCOLA, NOME_CASA, SESSAO, LABORATORIO (sim|nao: reset at
+#   every login in school mode) and FILTRO (sim|nao: web filter, tabula-filtro).
 #
 # Accounts are only ever added; changing the mode updates the names and lab
 # setting of the accounts already created. Automatic login is turned on when the computer
@@ -144,3 +144,7 @@ for perfil in $( (cat "$ESTADO/contas" 2>/dev/null || true; echo "$contas" | tr 
     criar_conta "$perfil" "$modo"
 done
 ajustar_login_automatico
+# The web filter follows the account list.
+if [ -x /usr/sbin/tabula-filtro-aplicar ]; then
+    /usr/sbin/tabula-filtro-aplicar || echo "tabula-configurar: não foi possível ligar o filtro de sites" >&2
+fi

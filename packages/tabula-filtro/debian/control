@@ -1,0 +1,28 @@
+Source: tabula-filtro
+Section: net
+Priority: optional
+Maintainer: Projeto Tabula <lucas-arantes@users.noreply.github.com>
+Build-Depends: debhelper-compat (= 13)
+Standards-Version: 4.7.2
+Rules-Requires-Root: no
+Homepage: https://github.com/lucas-arantes/tabula-os
+Vcs-Browser: https://github.com/lucas-arantes/tabula-os
+Vcs-Git: https://github.com/lucas-arantes/tabula-os.git
+
+Package: tabula-filtro
+Architecture: all
+Depends: dnsmasq-base,
+         nftables,
+         tabula-base,
+         ${misc:Depends}
+Description: Tabula web filter for children's and students' accounts
+ Tabula is a Debian Pure Blend for Brazilian schools and families.
+ .
+ The shared accounts for children and students look up web addresses
+ through AdGuard DNS Family, which blocks adult sites and turns on
+ SafeSearch in Google, Bing and YouTube. The adult account is not filtered.
+ .
+ A local DNS relay (dnsmasq on 127.0.0.1:5354) forwards only to AdGuard,
+ and nftables rules send the filtered accounts' DNS queries to it by user
+ ID. Encrypted DNS (DNS over TLS) is blocked for those accounts so it
+ cannot be used to get around the filter.

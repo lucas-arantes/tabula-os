@@ -4,6 +4,10 @@
     "DisableFirefoxStudies": true,
     "DisablePocket": true,
     "DontCheckDefaultBrowser": true,
+    "DNSOverHTTPS": {
+      "Enabled": false,
+      "Locked": true
+    },
     "OverrideFirstRunPage": "",
     "OverridePostUpdatePage": "",
     "RequestedLocales": ["pt-BR"],
