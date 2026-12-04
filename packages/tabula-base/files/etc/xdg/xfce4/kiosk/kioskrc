@@ -1,0 +1,12 @@
+# Tabula: only administrators (the sudo group) can change the panel and the
+# session. Shared student accounts keep the layout every class expects.
+[xfce4-panel]
+CustomizePanel=%sudo
+
+[xfce4-session]
+CustomizeSplash=%sudo
+CustomizeChooser=%sudo
+CustomizeLogout=%sudo
+CustomizeCompatibility=%sudo
+Shutdown=ALL
+SaveSession=NONE

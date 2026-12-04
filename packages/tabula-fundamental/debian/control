@@ -1,0 +1,30 @@
+Source: tabula-fundamental
+Section: misc
+Priority: optional
+Maintainer: Projeto Tabula <lucas-arantes@users.noreply.github.com>
+Build-Depends: debhelper-compat (= 13)
+Standards-Version: 4.7.2
+Rules-Requires-Root: no
+Homepage: https://github.com/lucas-arantes/tabula-os
+Vcs-Browser: https://github.com/lucas-arantes/tabula-os
+Vcs-Git: https://github.com/lucas-arantes/tabula-os.git
+
+Package: tabula-fundamental
+Architecture: all
+Depends: firefox-esr,
+         gcompris-qt,
+         libreoffice-gtk3,
+         libreoffice-l10n-pt-br,
+         libreoffice-writer,
+         tabula-base,
+         tabula-gcompris-vozes,
+         tuxpaint,
+         tuxtype,
+         ${misc:Depends}
+Description: Tabula profile for children aged 6 to 14 (Ensino Fundamental)
+ Tabula is a Debian Pure Blend for Brazilian schools and families.
+ .
+ This package adds the Fundamental account type: a simple Xfce desktop
+ whose menu shows only the apps for this age group (learning activities,
+ drawing, typing practice, a word processor, the web browser and the file
+ manager). The installer or tabula-configurar creates the shared account.

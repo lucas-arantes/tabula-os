@@ -1,0 +1,22 @@
+<!DOCTYPE Menu PUBLIC "-//freedesktop//DTD Menu 1.0//EN"
+  "http://www.freedesktop.org/standards/menu-spec/1.0/menu.dtd">
+<!-- Tabula Fundamental: the menu shows only the apps for this age group. -->
+<Menu>
+  <Name>Xfce</Name>
+  <DefaultAppDirs/>
+  <DefaultDirectoryDirs/>
+  <Include>
+    <Filename>org.kde.gcompris.desktop</Filename>
+    <Filename>tuxpaint.desktop</Filename>
+    <Filename>tuxtype.desktop</Filename>
+    <Filename>libreoffice-writer.desktop</Filename>
+    <Filename>firefox-esr.desktop</Filename>
+    <Filename>thunar.desktop</Filename>
+    <Filename>org.xfce.ristretto.desktop</Filename>
+    <Filename>vlc.desktop</Filename>
+    <Filename>galculator.desktop</Filename>
+  </Include>
+  <Layout>
+    <Merge type="files"/>
+  </Layout>
+</Menu>

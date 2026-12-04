@@ -1,0 +1,7 @@
+#!/bin/sh
+# The Fundamental session: the Tabula Xfce desktop with this profile's menu
+# and panel, which live in /etc/xdg/xdg-tabula-fundamental.
+XDG_CONFIG_DIRS="/etc/xdg/xdg-tabula-fundamental:/etc/xdg/xdg-tabula:/etc/xdg"
+export XDG_CONFIG_DIRS
+mkdir -p "$HOME/Meus Trabalhos"
+exec startxfce4

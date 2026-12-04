@@ -1,0 +1,29 @@
+Source: tabula-medio
+Section: misc
+Priority: optional
+Maintainer: Projeto Tabula <lucas-arantes@users.noreply.github.com>
+Build-Depends: debhelper-compat (= 13)
+Standards-Version: 4.7.2
+Rules-Requires-Root: no
+Homepage: https://github.com/lucas-arantes/tabula-os
+Vcs-Browser: https://github.com/lucas-arantes/tabula-os
+Vcs-Git: https://github.com/lucas-arantes/tabula-os.git
+
+Package: tabula-medio
+Architecture: all
+Depends: firefox-esr,
+         libreoffice-calc,
+         libreoffice-gtk3,
+         libreoffice-impress,
+         libreoffice-l10n-pt-br,
+         libreoffice-writer,
+         tabula-base,
+         thonny,
+         ${misc:Depends}
+Recommends: stellarium
+Description: Tabula profile for teenagers aged 15 to 17 (Ensino Médio)
+ Tabula is a Debian Pure Blend for Brazilian schools and families.
+ .
+ This package adds the Médio account type: the full Tabula desktop with
+ office apps and Thonny for learning Python. The installer or
+ tabula-configurar creates the shared account.

@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Tabula Fundamental
+Comment=A simple desktop for children aged 6 to 14
+Comment[pt_BR]=Uma área de trabalho simples para crianças de 6 a 14 anos
+Exec=/usr/libexec/tabula-fundamental/sessao
+DesktopNames=XFCE
