@@ -2,6 +2,7 @@
 <!-- Tabula: window buttons on the right, one workspace, snapping, light shadows. -->
 <channel name="xfwm4" version="1.0">
   <property name="general" type="empty">
+    <property name="theme" type="string" value="Tabula"/>
     <property name="button_layout" type="string" value="O|HMC"/>
     <property name="title_alignment" type="string" value="left"/>
     <property name="title_font" type="string" value="Inter Semi-Bold 10"/>

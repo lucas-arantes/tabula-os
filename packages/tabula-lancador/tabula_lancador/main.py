@@ -17,21 +17,30 @@ from gi.repository import Gio, Gtk  # noqa: E402
 
 from . import APP_ID, __version__, apps, config  # noqa: E402
 
-STYLE_PATHS = (
-    Path(os.environ.get("TABULA_LANCADOR_DATADIR", "/usr/share/tabula-lancador")) / "style.css",
-    Path(__file__).resolve().parent.parent / "data" / "style.css",
+DATA_DIRS = (
+    Path(os.environ.get("TABULA_LANCADOR_DATADIR", "/usr/share/tabula-lancador")),
+    Path(__file__).resolve().parent.parent / "data",
 )
+THEME_COLORS = Path(os.environ.get("TABULA_TEMA_CORES", "/usr/share/tabula/tema/cores.css"))
+
+
+def _data_file(name: str) -> Path | None:
+    for directory in DATA_DIRS:
+        if (directory / name).is_file():
+            return directory / name
+    return None
 
 
 def _load_css() -> None:
-    for path in STYLE_PATHS:
-        if path.is_file():
-            provider = Gtk.CssProvider()
-            provider.load_from_path(str(path))
-            Gtk.StyleContext.add_provider_for_screen(
-                Gtk.Window().get_screen(), provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
-            )
-            return
+    """Named colors first (from tabula-tema, or the fallback), then the style."""
+    colors = THEME_COLORS if THEME_COLORS.is_file() else _data_file("cores-padrao.css")
+    style = _data_file("style.css")
+    css = "".join(path.read_text(encoding="utf-8") for path in (colors, style) if path is not None)
+    provider = Gtk.CssProvider()
+    provider.load_from_data(css.encode("utf-8"))
+    Gtk.StyleContext.add_provider_for_screen(
+        Gtk.Window().get_screen(), provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
+    )
 
 
 def main(argv: list[str] | None = None) -> int:

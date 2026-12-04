@@ -20,7 +20,7 @@ override_dh_auto_install:
 	cp -r tabula_lancador $(SHARE)/
 	find $(SHARE) -name __pycache__ -prune -exec rm -rf {} +
 	install -m 755 tabula-lancador $(SHARE)/tabula-lancador
-	install -m 644 data/style.css $(SHARE)/style.css
+	install -m 644 data/style.css data/cores-padrao.css $(SHARE)/
 	install -D -m 755 data/autorizar-saida $(PKG)/usr/libexec/tabula-lancador/autorizar-saida
 	install -D -m 644 data/polkit/io.github.lucas_arantes.tabula.lancador.policy \
 		$(PKG)/usr/share/polkit-1/actions/io.github.lucas_arantes.tabula.lancador.policy

@@ -19,6 +19,7 @@ Depends: calamares,
          rsync,
          sudo,
          tabula-infantil,
+         tabula-tema,
          x11-xserver-utils,
          xdg-user-dirs,
          ${misc:Depends}

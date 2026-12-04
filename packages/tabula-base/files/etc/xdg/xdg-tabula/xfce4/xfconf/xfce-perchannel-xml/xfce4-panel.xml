@@ -28,8 +28,7 @@
     <property name="plugin-1" type="string" value="whiskermenu">
       <property name="button-title" type="string" value="Iniciar"/>
       <property name="show-button-title" type="bool" value="true"/>
-      <property name="show-button-icon" type="bool" value="true"/>
-      <property name="button-icon" type="string" value="start-here"/>
+      <property name="show-button-icon" type="bool" value="false"/>
       <property name="favorites" type="array">
         <value type="string" value="firefox-esr.desktop"/>
         <value type="string" value="thunar.desktop"/>

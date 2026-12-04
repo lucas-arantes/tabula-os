@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- Tabula: icons and fonts. The GTK theme is set by tabula-tema. -->
+<!-- Tabula: theme, icons and fonts. The themes come from tabula-tema. -->
 <channel name="xsettings" version="1.0">
   <property name="Net" type="empty">
-    <property name="IconThemeName" type="string" value="Papirus"/>
+    <property name="ThemeName" type="string" value="Tabula"/>
+    <property name="IconThemeName" type="string" value="Tabula"/>
     <property name="EnableEventSounds" type="bool" value="false"/>
     <property name="EnableInputFeedbackSounds" type="bool" value="false"/>
   </property>

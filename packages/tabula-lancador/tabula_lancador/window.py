@@ -106,7 +106,8 @@ class LauncherWindow(Gtk.ApplicationWindow):
             monitor = display.get_primary_monitor() or display.get_monitor(0)
             if monitor is not None:
                 height = monitor.get_geometry().height
-        return int(min(192, max(96, height * 0.16)))
+        # kids-tile-icon: 112 px; a little smaller on 1024x768 and older screens.
+        return 112 if height >= 720 else 96
 
     # Behaviour
 

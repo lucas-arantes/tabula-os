@@ -1,5 +1,5 @@
-# Tabula installer branding. The logo is a placeholder until the visual
-# identity is approved; colors follow the core palette (Lousa, Giz, Papel).
+# Tabula installer branding. The logo files are links to the ones tabula-tema
+# installs; colors follow the core palette (Lousa sidebar, Giz current step).
 ---
 componentName: tabula
 welcomeStyleCalamares: false
@@ -25,7 +25,7 @@ strings:
 images:
   productLogo: "logo.svg"
   productIcon: "logo.svg"
-  productWelcome: "logo.svg"
+  productWelcome: "lockup.svg"
 
 slideshow: "show.qml"
 slideshowAPI: 2

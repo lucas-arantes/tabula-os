@@ -1,71 +1,83 @@
-/* Tabula kid launcher. Colors are temporary until the design tokens are
- * approved; the token generator will replace this block. */
-@define-color papel #F6F4EF;
-@define-color lousa #2F3E4E;
-@define-color grafite #1C2530;
-@define-color giz #E8A33D;
-@define-color bloco #FFFFFF;
+/* Tabula kid launcher. Sizes follow design/tokens.yaml (kids-* tokens);
+ * the named colors come from tabula-tema's cores.css. */
 
 .tabula-lancador {
-  background-color: @papel;
+  background-color: @core_papel;
 }
 
 .tabula-lancador .barra {
   padding: 16px 24px;
 }
 
+/* The small SAIR button: Andika Bold 15 px, letter-spaced. */
 .tabula-lancador .sair {
   font-family: "Andika", sans-serif;
-  font-size: 14pt;
+  font-size: 15px;
   font-weight: bold;
-  color: @lousa;
+  letter-spacing: 1px;
+  color: @core_lousa;
   background-image: none;
   background-color: transparent;
-  border: 2px solid alpha(@lousa, 0.25);
-  border-radius: 12px;
+  border: 2px solid @light_border;
+  border-radius: 10px;
   padding: 6px 14px;
+  min-height: 32px;
+}
+
+.tabula-lancador .sair:hover {
+  background-color: @light_hover;
 }
 
 .tabula-lancador .grade {
   margin: 24px;
 }
 
+/* Tiles: 216 px, 28 px corners, a flat "lifted card" edge underneath. */
 .tabula-lancador .bloco {
   background-image: none;
-  background-color: @bloco;
-  border: 4px solid alpha(@lousa, 0.10);
+  background-color: @light_view;
+  border: 4px solid transparent;
   border-radius: 28px;
-  box-shadow: 0 2px 6px alpha(@grafite, 0.12);
-  margin: 18px;
-  padding: 24px 28px;
-  min-width: 200px;
-  transition: border-color 150ms ease-out;
+  box-shadow: 0 2px 0 0 alpha(@core_grafite, 0.10);
+  margin: 16px;
+  padding: 20px;
+  min-width: 216px;
+  min-height: 216px;
+  transition: border-color 120ms cubic-bezier(0.2, 0, 0, 1);
 }
 
-.tabula-lancador .bloco:hover,
+.tabula-lancador .bloco:hover {
+  border-color: alpha(@core_giz, 0.6);
+}
+
+/* Keyboard focus: a Giz ring with a Grafite ring around it, visible on any
+ * background. */
 .tabula-lancador .bloco:focus {
-  border-color: @giz;
+  border-color: @core_giz;
+  box-shadow: 0 0 0 3px @core_grafite;
 }
 
 .tabula-lancador .bloco:active {
-  background-color: shade(@bloco, 0.96);
+  background-color: @light_hover;
 }
 
 .tabula-lancador .bloco.aberto {
-  border-color: alpha(@giz, 0.6);
+  border-color: @core_giz;
 }
 
+/* Labels: Andika Bold 24 px in CAIXA ALTA, letter-spaced (+0.04 em). */
 .tabula-lancador .rotulo {
   font-family: "Andika", sans-serif;
-  font-size: 22pt;
+  font-size: 24px;
   font-weight: bold;
-  color: @grafite;
+  letter-spacing: 1px;
+  color: @core_grafite;
 }
 
 .tabula-lancador .aviso {
   font-family: "Andika", sans-serif;
-  font-size: 16pt;
-  color: @grafite;
-  background-color: @giz;
+  font-size: 18px;
+  color: @core_grafite;
+  background-color: @core_giz;
   padding: 16px 24px;
 }
