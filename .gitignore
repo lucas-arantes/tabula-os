@@ -1,6 +1,7 @@
 # Build output
 /out/
 /build/
+packages/*/build/
 *.deb
 *.buildinfo
 *.changes

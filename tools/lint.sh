@@ -10,7 +10,8 @@ fail() { echo "FAIL: $*"; failed=1; }
 
 step "shell scripts (shellcheck)"
 mapfile -t scripts < <(grep -rlE '^#!/bin/(ba)?sh' --exclude-dir=.git --exclude-dir=.planning \
-    --exclude-dir=out --exclude-dir=build --exclude-dir=design packages tools iso tests)
+    --exclude-dir=out --exclude-dir=build --exclude-dir=design --exclude-dir=.debhelper \
+    packages tools iso tests)
 mapfile -t sourced < <(find packages -path '*/Xsession.d/*' -type f; echo packages/tabula-instalador/helpers/tabula-common)
 if command -v shellcheck >/dev/null; then
     shellcheck -x -e SC1091 "${scripts[@]}" || fail shellcheck
@@ -28,17 +29,17 @@ ruff format --check packages tests tools || fail "ruff format"
 step "xml"
 while IFS= read -r f; do
     python3 -c 'import sys, xml.dom.minidom as m; m.parse(sys.argv[1])' "$f" || fail "$f"
-done < <(find packages -name '*.xml' -o -name '*.policy' -o -name '*.conf' -path '*fontconfig*')
+done < <(find packages -path '*/build' -prune -o \( -name '*.xml' -o -name '*.policy' -o -name '*.conf' -path '*fontconfig*' \) -print)
 
 step "desktop files"
 if command -v desktop-file-validate >/dev/null; then
     # Session files use DesktopNames, which the validator does not know.
-    find packages -name '*.desktop' -not -path '*/xsessions/*' -print0 |
+    find packages -path '*/build' -prune -o -name '*.desktop' -not -path '*/xsessions/*' -print0 |
         xargs -0 desktop-file-validate --no-hints || fail desktop-file-validate
 fi
 
 step "json and yaml"
-while IFS= read -r f; do python3 -m json.tool "$f" >/dev/null || fail "$f"; done < <(find packages -name '*.json')
+while IFS= read -r f; do python3 -m json.tool "$f" >/dev/null || fail "$f"; done < <(find packages -path '*/build' -prune -o -name '*.json' -print)
 python3 - <<'PY' || fail yaml
 import glob, yaml
 files = glob.glob("packages/tabula-instalador/calamares/**/*.conf", recursive=True)
@@ -48,6 +49,9 @@ for f in files:
     yaml.safe_load(open(f, encoding="utf-8"))
 print(f"{len(files)} files ok")
 PY
+
+step "design tokens"
+python3 design/gen_tokens.py --check || fail "design tokens"
 
 step "translations"
 for po in packages/*/po/*.po; do msgfmt --check -o /dev/null "$po" || fail "$po"; done
