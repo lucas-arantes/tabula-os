@@ -1,17 +1,51 @@
 #!/bin/sh
-# Keeps GCompris offline for the current user. Left to its defaults, GCompris
-# downloads music and voices from cdn.kde.org on every start after the first.
-# Runs at login (Xsession.d) and from the Infantil GCompris wrapper; changes
-# nothing if the user already has a value for the setting.
+# Sets up GCompris for the current user so it opens straight into the
+# activities, without questions a small child cannot answer:
+#
+# - no downloads: left to its defaults, GCompris downloads music and voices
+#   from cdn.kde.org on every start after the first;
+# - no welcome dialog, and no "download voices?" question after it: GCompris
+#   shows both while Internal/exeCount is 1 (its first run), which with lab
+#   reset would be every class;
+# - no "GCompris has been updated!" changes list: it shows one when
+#   Internal/lastGCVersionRan is older than the running version.
+#
+# Runs at login (Xsession.d) and from the Infantil GCompris wrapper. A setting
+# the user already has is never changed.
 conf="${XDG_CONFIG_HOME:-$HOME/.config}/gcompris/gcompris-qt.conf"
-if [ ! -f "$conf" ]; then
-    mkdir -p "$(dirname "$conf")" || exit 0
-    printf '[%%General]\nenableAutomaticDownloads=false\n' > "$conf"
-elif ! grep -q '^enableAutomaticDownloads=' "$conf"; then
-    if grep -q '^\[%General\]' "$conf"; then
-        sed -i '/^\[%General\]/a enableAutomaticDownloads=false' "$conf"
-    else
-        printf '\n[%%General]\nenableAutomaticDownloads=false\n' >> "$conf"
-    fi
-fi
+mkdir -p "$(dirname "$conf")" || exit 0
+
+# garantir GRUPO CHAVE VALOR: add CHAVE=VALOR to [GRUPO] unless the group
+# already has that key. Qt writes the group "General" as [%General].
+garantir() {
+    [ -f "$conf" ] || : > "$conf" || return 0
+    # Blank lines are held back so a new key lands inside its group, before
+    # the blank line that separates it from the next one.
+    awk -v grupo="[$1]" -v chave="$2" -v valor="$3" '
+        function soltar() { for (; brancas > 0; brancas--) print "" }
+        /^[[:space:]]*$/ { brancas++; next }
+        /^\[/ {
+            if (dentro && !tem) { print chave "=" valor; feito = 1 }
+            dentro = ($0 == grupo)
+            if (dentro) visto = 1
+        }
+        dentro && index($0, chave "=") == 1 { tem = 1 }
+        { soltar(); print; linhas++ }
+        END {
+            if (dentro && !tem) { print chave "=" valor; feito = 1 }
+            if (!visto && !feito) {
+                if (linhas) print ""
+                print grupo
+                print chave "=" valor
+            }
+        }
+    ' "$conf" > "$conf.tabula" && mv "$conf.tabula" "$conf"
+}
+
+garantir %General enableAutomaticDownloads false
+# exeCount counts runs; GCompris adds one when it starts, so 1 here makes the
+# next start its second.
+garantir Internal exeCount 1
+# Version codes are MAJOR*10000 + MINOR*100 + PATCH (25.0.12 is 250012).
+garantir Internal lastGCVersionRan 999999
 exit 0
