@@ -6,7 +6,8 @@ example 0.2.0-alpha.1. Every Tabula package and the installer share it.
 
   tools/versao.py               print the version
   tools/versao.py --deb         Debian package version (0.2.0~alpha.1)
-  tools/versao.py --build       version with build metadata (0.2.0-alpha.1+git.abc1234)
+  tools/versao.py --build       version with build metadata (0.2.0-alpha.1+git.abc1234,
+                                plus .dirty when tracked files have uncommitted changes)
   tools/versao.py --aplicar     write the version everywhere it appears
   tools/versao.py --check       fail if any of those places is out of date
 
@@ -69,9 +70,16 @@ def build_version(version: str) -> str:
             capture_output=True,
             text=True,
         ).stdout.strip()
+        changed = subprocess.run(
+            ["git", "-C", str(ROOT), "status", "--porcelain", "--untracked-files=no"],
+            check=True,
+            capture_output=True,
+            text=True,
+        ).stdout.strip()
     except (OSError, subprocess.CalledProcessError):
         return version
-    return f"{version}+git.{commit}"
+    # Built from files that differ from the commit: say so in the name.
+    return f"{version}+git.{commit}" + (".dirty" if changed else "")
 
 
 def edits(version: str) -> list[tuple[Path, re.Pattern[str], str]]:
