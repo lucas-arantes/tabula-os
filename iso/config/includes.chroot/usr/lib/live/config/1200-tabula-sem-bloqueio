@@ -1,0 +1,52 @@
+#!/bin/sh
+# Tabula live session: nobody knows the live account's password, so the
+# screen must never lock, for example while the installer runs. Runs only
+# when the system starts from the stick (live-config); the installer removes
+# live-config, so installed computers keep their normal screen lock.
+
+. /usr/lib/live/config.sh
+
+Cmdline() {
+    for _PARAMETER in ${LIVE_CONFIG_CMDLINE}; do
+        case "${_PARAMETER}" in
+            live-config.username=* | username=*)
+                LIVE_USERNAME="${_PARAMETER#*username=}"
+                ;;
+        esac
+    done
+}
+
+Init() {
+    if component_was_executed "tabula-sem-bloqueio"; then
+        exit 0
+    fi
+    printf " %s" tabula-sem-bloqueio
+}
+
+Config() {
+    home="/home/${LIVE_USERNAME}"
+    [ -d "$home" ] || exit 0
+    autostart="$home/.config/autostart"
+    mkdir -p "$autostart"
+    for app in light-locker xfce4-screensaver; do
+        printf '[Desktop Entry]\nType=Application\nName=%s\nHidden=true\n' "$app" \
+            > "$autostart/$app.desktop"
+    done
+    # The screen still goes dark when idle, but without asking for a password.
+    mkdir -p "$home/.config/xfce4/xfconf/xfce-perchannel-xml"
+    cat > "$home/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-power-manager.xml" <<'XML'
+<?xml version="1.0" encoding="UTF-8"?>
+<channel name="xfce4-power-manager" version="1.0">
+  <property name="xfce4-power-manager" type="empty">
+    <property name="lock-screen-suspend-hibernate" type="bool" value="false"/>
+  </property>
+</channel>
+XML
+    chown -R "${LIVE_USERNAME}:" "$home/.config"
+
+    touch /var/lib/live/config/tabula-sem-bloqueio
+}
+
+Cmdline
+Init
+Config

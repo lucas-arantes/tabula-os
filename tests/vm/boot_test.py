@@ -296,6 +296,10 @@ def run_kernel(args: argparse.Namespace, workdir: Path) -> bool:
     if available is None or available < args.min_available:
         log(f"FAIL: available memory {available} MB, expected at least {args.min_available} MB")
         return False
+    # The test boots the live system, whose account has no known password.
+    if "bloqueio-tela nenhum" not in report:
+        log("FAIL: a screen locker runs in the live session")
+        return False
     failed = [line for line in report if line.startswith("unidade-falhou")]
     if failed:
         log(f"warning: {len(failed)} failed service(s)")

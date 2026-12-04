@@ -22,15 +22,17 @@ Primeira versão de testes. Serve para experimentar em computadores e laboratór
 
 - Em máquinas virtuais com 2 GB de memória: o sistema ao vivo inicia em BIOS, UEFI e UEFI com Secure Boot, e as sessões do adulto, do modo Infantil, do Fundamental e do Médio abrem.
 - Instalação completa pelo pendrive de laboratório, seguida da primeira inicialização do computador instalado.
+- Instalação pelo instalador gráfico (Calamares) apagando o disco, em máquina virtual, com as telas "Uso" e "Contas".
 
 ### Ainda não testado
 
-- A instalação pelo instalador gráfico (Calamares) do começo ao fim, incluindo as telas "Uso" e "Contas" e a instalação ao lado do Windows.
+- A instalação ao lado do Windows pelo instalador gráfico.
 - O Veyon entre dois computadores reais.
 - Computadores reais de escola, como os da Positivo.
 
 ### Problemas conhecidos
 
 - Quando um site é bloqueado pelo filtro, aparece a página de bloqueio do AdGuard, que pode estar em inglês.
+- Quando há outro sistema no computador, o menu de inicialização aparece, e algumas opções dele, como "UEFI Firmware Settings", ficam em inglês.
 - Algumas tarefas de administração ainda precisam do Terminal. Veja os [guias](docs/README.md).
 - O aplicativo de escritório padrão ainda não foi escolhido; por enquanto é o LibreOffice.

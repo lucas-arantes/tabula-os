@@ -35,9 +35,11 @@ for arg in "$@"; do
     esac
 done
 
+# Without a path, use the most recently built ISO.
 if [ -z "$iso" ]; then
     for f in "$ROOT"/out/tabula-*.iso; do
-        [ -e "$f" ] && iso=$f
+        [ -e "$f" ] || continue
+        if [ -z "$iso" ] || [ "$f" -nt "$iso" ]; then iso=$f; fi
     done
 fi
 

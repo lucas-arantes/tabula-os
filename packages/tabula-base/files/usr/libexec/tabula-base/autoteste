@@ -41,6 +41,13 @@ free -m | awk '/^Mem:/  { print "memoria total=" $2 " usada=" $3 " disponivel=" 
     while read -r linha; do say "$linha"; done
 ps -eo rss=,comm= --sort=-rss | head -n 8 |
     while read -r rss comando; do say "processo rss-kb=$rss nome=$comando"; done
+# Screen lockers running in the session. The live session must have none:
+# nobody knows the live account's password.
+bloqueio=
+for programa in light-locker xfce4-screensaver; do
+    pgrep -f "$programa" >/dev/null 2>&1 && bloqueio="$bloqueio$programa,"
+done
+say "bloqueio-tela ${bloqueio:-nenhum}"
 say "nome $(hostname)"
 [ -f /etc/tabula/modo ] && say "modo $(cat /etc/tabula/modo) contas $(tr '\n' ',' < /etc/tabula/contas 2>/dev/null)"
 [ -d /etc/tabula/laboratorio ] && say "laboratorio $(find /etc/tabula/laboratorio -mindepth 1 -printf '%f,')"

@@ -7,7 +7,7 @@
    disk, choosing the lab install (kernel option tabula.lab). The installer
    runs unattended and powers off.
 3. Boots the installed disk alone and reads the boot self-test from the
-   serial console: the kid session must start, and the report must show the
+   serial console: the session must start, and the report must show the
    computer's name, lab mode, the web filter and Veyon as a student PC.
 
 Needs qemu-system-x86_64, OVMF, xorriso or bsdtar, sfdisk, mkfs.vfat, mtools
@@ -38,7 +38,7 @@ def log(message: str) -> None:
     print(f"[lab-test] {message}", flush=True)
 
 
-def make_stick(iso: Path, work: Path) -> Path:
+def make_stick(iso: Path, work: Path, sessao: str = "infantil") -> Path:
     key = work / "veyon"
     subprocess.run(
         ["openssl", "genpkey", "-algorithm", "RSA", "-pkeyopt", "rsa_keygen_bits:2048", "-out", str(key) + ".key"],
@@ -75,7 +75,7 @@ def make_stick(iso: Path, work: Path) -> Path:
             "--chave-veyon",
             str(key) + ".pem",
             "--extra-cmdline",
-            "console=tty0 console=ttyS0,115200 tabula.autoteste tabula.sessao=infantil",
+            f"console=tty0 console=ttyS0,115200 tabula.autoteste tabula.sessao={sessao}",
             str(iso),
         ],
         check=True,
@@ -154,12 +154,15 @@ def main() -> int:
     parser.add_argument("--install-timeout", type=int, default=2700)
     parser.add_argument("--boot-timeout", type=int, default=600)
     parser.add_argument("--logs", type=Path, default=Path("out/lab-test"))
+    parser.add_argument(
+        "--session", default="infantil", help="session the installed system logs into (infantil, medio...)"
+    )
     args = parser.parse_args()
     args.logs.mkdir(parents=True, exist_ok=True)
 
     with tempfile.TemporaryDirectory(prefix="tabula-lab-") as tmp:
         work = Path(tmp)
-        stick = make_stick(args.iso, work)
+        stick = make_stick(args.iso, work, args.session)
         disk = work / "disco.qcow2"
         subprocess.run(["qemu-img", "create", "-q", "-f", "qcow2", str(disk), "32G"], check=True)
         kernel, initrd = boot_test.extract_kernel(args.iso, work)
@@ -221,8 +224,10 @@ def main() -> int:
 
     for line in report:
         log(f"report: {line}")
+    # The kid session runs the launcher; the others run the Xfce panel.
+    target = "tabula-lancador" if args.session == "infantil" else "xfce4-panel"
     checks = {
-        "kid session started": any(r.startswith("sessao-ok alvo=tabula-lancador") for r in report),
+        f"{args.session} session started": any(r.startswith(f"sessao-ok alvo={target}") for r in report),
         "named tabula-lab-01": "nome tabula-lab-01" in report,
         "school mode with Infantil": any(r.startswith("modo escola contas infantil") for r in report),
         "lab reset on": any(r.startswith("laboratorio criancas") for r in report),
