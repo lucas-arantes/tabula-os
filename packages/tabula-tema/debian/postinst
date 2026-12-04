@@ -8,6 +8,10 @@ if [ "$1" = configure ]; then
     if command -v update-initramfs >/dev/null 2>&1; then
         update-initramfs -u || true
     fi
+    # Apply the boot menu theme on systems that already have GRUB.
+    if command -v update-grub >/dev/null 2>&1 && [ -f /boot/grub/grub.cfg ]; then
+        update-grub || true
+    fi
 fi
 
 #DEBHELPER#

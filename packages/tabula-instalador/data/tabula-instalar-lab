@@ -256,7 +256,11 @@ else
     no_alvo apt-get -y -qq "${apt_pendrive[@]}" install grub-pc >/dev/null
 fi
 sed -i "s/^GRUB_CMDLINE_LINUX_DEFAULT=.*/GRUB_CMDLINE_LINUX_DEFAULT=\"quiet splash $extra_cmdline\"/" "$ALVO/etc/default/grub"
-sed -i 's/^GRUB_TIMEOUT=.*/GRUB_TIMEOUT=3/' "$ALVO/etc/default/grub"
+# The whole disk is Tabula's: keep the boot menu hidden (Esc shows it).
+install -d "$ALVO/etc/default/grub.d"
+printf '%s\n' "# Written by tabula-instalar-lab: Tabula is the only system on this disk." \
+    "# Press Esc while the computer starts to see the boot menu." \
+    "GRUB_TIMEOUT_STYLE=hidden" "GRUB_TIMEOUT=2" > "$ALVO/etc/default/grub.d/60-tabula-menu.cfg"
 if [ "$uefi" = sim ]; then
     no_alvo grub-install --target=x86_64-efi --efi-directory=/boot/efi --bootloader-id=Tabula \
         --uefi-secure-boot --removable >/dev/null 2>&1

@@ -7,6 +7,7 @@
 #   named colors            usr/share/tabula/tema/cores.css (GTK @define-color)
 #   logo                    usr/share/tabula/logo, icons/hicolor/*/apps/tabula
 #   wallpapers              usr/share/backgrounds/tabula/*.jpg (+ xfdesktop default)
+#   boot menu               usr/share/grub/themes/tabula, etc/default/grub.d/50-tabula.cfg
 #   login screen            etc/lightdm/slick-greeter.conf
 #   boot splash             usr/share/plymouth/themes/tabula
 #
@@ -126,6 +127,11 @@ template, image, output = sys.argv[1:]
 data = base64.b64encode(open(image, "rb").read()).decode("ascii")
 open(output, "w", encoding="utf-8").write(open(template, encoding="utf-8").read().replace("@IMAGEM@", data))
 PY
+
+# Boot menu (GRUB) of installed systems.
+install -D -m 644 "$PKG/grub/theme.txt" "$ROOT/usr/share/grub/themes/tabula/theme.txt"
+install -m 644 "$DESIGN/logo/png/tabula-lockup-on-dark-96.png" "$ROOT/usr/share/grub/themes/tabula/logo.png"
+install -D -m 644 "$PKG/grub/50-tabula.cfg" "$ROOT/etc/default/grub.d/50-tabula.cfg"
 
 # Login screen.
 install -d "$ROOT/etc/lightdm"

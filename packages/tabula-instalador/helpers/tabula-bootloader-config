@@ -13,6 +13,17 @@ else
     chroot "$CHROOT" apt-get -y install grub-pc
 fi
 
+# With Tabula alone on the disk, keep the boot menu hidden (Esc shows it).
+# Next to Windows or another system, show it so people can choose.
+if chroot "$CHROOT" os-prober 2>/dev/null | grep -q .; then
+    rm -f "$CHROOT/etc/default/grub.d/60-tabula-menu.cfg"
+else
+    install -d "$CHROOT/etc/default/grub.d"
+    printf '%s\n' "# Written by the Tabula installer: Tabula is the only system on this disk." \
+        "# Press Esc while the computer starts to see the boot menu." \
+        "GRUB_TIMEOUT_STYLE=hidden" "GRUB_TIMEOUT=2" > "$CHROOT/etc/default/grub.d/60-tabula-menu.cfg"
+fi
+
 # Find Windows and other systems, so "Ao lado do Windows" offers both at boot.
 if grep -q '^#GRUB_DISABLE_OS_PROBER=false' "$CHROOT/etc/default/grub"; then
     sed -i 's/^#GRUB_DISABLE_OS_PROBER=false/GRUB_DISABLE_OS_PROBER=false/' "$CHROOT/etc/default/grub"
