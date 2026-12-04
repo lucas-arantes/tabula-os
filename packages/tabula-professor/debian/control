@@ -11,17 +11,24 @@ Vcs-Git: https://github.com/lucas-arantes/tabula-os.git
 
 Package: tabula-professor
 Architecture: all
-Depends: libreoffice-calc,
+Depends: dosfstools,
+         fdisk,
+         libreoffice-calc,
          libreoffice-gtk3,
          libreoffice-impress,
          libreoffice-l10n-pt-br,
          libreoffice-writer,
+         mtools,
+         openssl,
          tabula-base,
+         tabula-laboratorio,
          veyon-configurator,
          veyon-master,
          ${misc:Depends}
 Description: Tabula tools for teachers and the adult account
  Tabula is a Debian Pure Blend for Brazilian schools and families.
  .
- This package adds what the computer's adult account needs: office apps
- and Veyon Master to see and help the students' computers in a lab.
+ This package adds what the computer's adult account needs: office apps,
+ Veyon Master to see and help the students' computers in a lab, and
+ tabula-preparar-pendrive, which makes a USB stick that installs a whole
+ lab without questions.

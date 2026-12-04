@@ -1,0 +1,192 @@
+#!/bin/bash
+# Prepares a "pendrive de laboratório": a Tabula USB stick that installs a
+# whole lab without questions. It writes the Tabula ISO and adds a small
+# partition (TABULALAB) with the lab settings and the teacher's Veyon key.
+# On each lab computer, boot the stick and choose "Instalar no laboratório".
+#
+# Usage:
+#   sudo tabula-preparar-pendrive TABULA.iso /dev/sdX      (asks the questions)
+#   tabula-preparar-pendrive --imagem lab.img TABULA.iso   (disk image, for tests)
+#
+# Options (instead of answering the questions):
+#   --modo escola|casa  --contas infantil,fundamental  --admin professor
+#   --senha-hash HASH   --prefixo tabula-lab  --contagem 15
+#   --ao-terminar reiniciar|desligar  --sem-veyon  --chave-veyon ARQUIVO.pem
+#   --extra-cmdline "..."  --depurar (log every step on the stick)
+set -euo pipefail
+
+TAMANHO_LAB_MB=64
+ROTULO=TABULALAB
+
+die() {
+    echo "tabula-preparar-pendrive: $*" >&2
+    exit 1
+}
+
+uso() {
+    sed -n '7,16p' "$0" | sed 's/^# \{0,1\}//'
+    exit 2
+}
+
+modo=
+contas=
+admin=
+senha_hash=
+prefixo=tabula-lab
+contagem=15
+ao_terminar=reiniciar
+veyon=sim
+chave=
+extra=
+depurar=nao
+imagem=
+posicionais=()
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --modo) modo=$2; shift 2 ;;
+        --contas) contas=$2; shift 2 ;;
+        --admin) admin=$2; shift 2 ;;
+        --senha-hash) senha_hash=$2; shift 2 ;;
+        --prefixo) prefixo=$2; shift 2 ;;
+        --contagem) contagem=$2; shift 2 ;;
+        --ao-terminar) ao_terminar=$2; shift 2 ;;
+        --sem-veyon) veyon=nao; shift ;;
+        --chave-veyon) chave=$2; shift 2 ;;
+        --extra-cmdline) extra=$2; shift 2 ;;
+        --depurar) depurar=sim; shift ;;
+        --imagem) imagem=$2; shift 2 ;;
+        -h | --help) uso ;;
+        -*) uso ;;
+        *) posicionais+=("$1"); shift ;;
+    esac
+done
+
+iso=${posicionais[0]:-}
+destino=${posicionais[1]:-}
+[ -f "$iso" ] || die "informe o arquivo ISO do Tabula"
+[ -n "$imagem" ] || [ -n "$destino" ] || uso
+for programa in sfdisk mkfs.vfat mcopy; do
+    command -v "$programa" >/dev/null || die "falta o programa $programa (pacotes fdisk, dosfstools, mtools)"
+done
+
+pergunta() { # texto padrão -> resposta
+    local resposta
+    read -r -p "$1 [$2]: " resposta
+    echo "${resposta:-$2}"
+}
+
+if [ -z "$imagem" ]; then
+    [ "$(id -u)" -eq 0 ] || die "rode como administrador: sudo $0 $*"
+    [ -b "$destino" ] || die "$destino não é um disco"
+    # Only USB sticks and memory cards: never an internal disk by mistake.
+    removivel=$(lsblk -dno RM "$destino")
+    transporte=$(lsblk -dno TRAN "$destino")
+    if [ "$removivel" != 1 ] && [ "$transporte" != usb ]; then
+        die "$destino não parece ser um pendrive. Por segurança, só pendrives podem ser usados."
+    fi
+    if findmnt -rno SOURCE | grep -q "^$destino"; then
+        die "$destino está em uso (montado). Ejete o pendrive no gerenciador de arquivos e tente de novo."
+    fi
+fi
+
+# Questions, for what the options did not answer.
+[ -n "$modo" ] || modo=$(pergunta "Uso: escola ou casa" escola)
+case "$modo" in escola | casa) ;; *) die "modo deve ser escola ou casa" ;; esac
+[ -n "$contas" ] || contas=$(pergunta "Contas (infantil, fundamental, medio, separadas por vírgula)" infantil)
+[ -n "$admin" ] || admin=$(pergunta "Nome da conta de administrador" professor)
+if [ -z "$senha_hash" ]; then
+    read -r -s -p "Senha do administrador: " senha
+    echo
+    read -r -s -p "Repita a senha: " senha2
+    echo
+    if [ -z "$senha" ] || [ "$senha" != "$senha2" ]; then
+        die "as senhas não conferem"
+    fi
+    senha_hash=$(printf '%s' "$senha" | openssl passwd -6 -stdin)
+    unset senha senha2
+fi
+
+if [ "$veyon" = nao ]; then
+    chave=
+elif [ -n "$chave" ]; then
+    [ -f "$chave" ] || die "chave do Veyon não encontrada: $chave"
+else
+    chave=/var/lib/tabula/veyon/tabula.pem
+    if [ ! -f "$chave" ]; then
+        if [ -z "$imagem" ]; then
+            echo "Preparando o Veyon deste computador como computador do professor..."
+            tabula-veyon professor >/dev/null
+        else
+            die "sem chave do Veyon em $chave; use --sem-veyon ou rode tabula-veyon professor"
+        fi
+    fi
+fi
+
+# The TABULALAB partition, built as an image file (no mounting needed).
+trabalho=$(mktemp -d)
+trap 'rm -rf "$trabalho"' EXIT
+cat > "$trabalho/tabula-lab.conf" <<CONF
+# Lab settings, read by tabula-instalar-lab. Made by tabula-preparar-pendrive.
+MODO=$modo
+CONTAS=$contas
+ADMIN_USUARIO=$admin
+ADMIN_NOME=Administrador
+ADMIN_SENHA_HASH='$senha_hash'
+PREFIXO=$prefixo
+CONTAGEM=$contagem
+AO_TERMINAR=$ao_terminar
+EXTRA_CMDLINE=$extra
+DEPURAR=$depurar
+CONF
+echo 1 > "$trabalho/proximo-numero"
+cat > "$trabalho/LEIA-ME.txt" <<'TXT'
+Pendrive de laboratório do Tabula.
+
+Em cada computador do laboratório, ligue pelo pendrive e escolha
+"Instalar no laboratório (apaga o disco)". Os computadores recebem os nomes
+tabula-lab-01, tabula-lab-02 e assim por diante.
+
+O arquivo instalados.txt lista os computadores já instalados. Para
+acompanhá-los pelo Veyon, no computador do professor rode:
+
+  sudo tabula-veyon turma adicionar $(cut -d' ' -f1 instalados.txt)
+TXT
+fat="$trabalho/lab.fat"
+truncate -s "${TAMANHO_LAB_MB}M" "$fat"
+mkfs.vfat -n "$ROTULO" "$fat" >/dev/null
+mcopy -i "$fat" "$trabalho/tabula-lab.conf" "$trabalho/proximo-numero" "$trabalho/LEIA-ME.txt" ::/
+if [ -n "$chave" ]; then
+    mcopy -i "$fat" "$chave" ::/tabula-veyon.pem
+fi
+
+# Where the lab partition starts: right after the ISO, on a 1 MiB boundary.
+tamanho_iso=$(stat -c %s "$iso")
+inicio_mib=$(((tamanho_iso + 1048575) / 1048576 + 1))
+inicio_setor=$((inicio_mib * 2048))
+
+if [ -n "$imagem" ]; then
+    alvo=$imagem
+    rm -f "$alvo"
+    cp "$iso" "$alvo"
+    truncate -s "$(((inicio_mib + TAMANHO_LAB_MB + 1) * 1048576))" "$alvo"
+else
+    alvo=$destino
+    modelo=$(lsblk -dno MODEL "$destino" | sed 's/ *$//')
+    tamanho=$(lsblk -dno SIZE "$destino")
+    echo
+    echo "O pendrive $destino ($modelo, $tamanho) será APAGADO."
+    read -r -p "Para continuar, digite APAGAR: " confirma
+    [ "$confirma" = APAGAR ] || die "cancelado; nada foi alterado"
+    echo "Gravando o Tabula no pendrive..."
+    dd if="$iso" of="$alvo" bs=4M conv=fsync status=progress
+fi
+
+dd if="$fat" of="$alvo" bs=1M seek="$inicio_mib" conv=notrunc,fsync status=none
+echo "start=$inicio_setor, size=$((TAMANHO_LAB_MB * 2048)), type=c" | sfdisk --append --no-reread --quiet "$alvo" 2>/dev/null ||
+    die "não foi possível criar a partição $ROTULO em $alvo"
+sync
+
+if [ -z "$imagem" ]; then
+    partprobe "$alvo" 2>/dev/null || true
+fi
+echo "Pronto. Pendrive de laboratório: modo $modo, contas: ${contas:-nenhuma}, administrador: $admin."
