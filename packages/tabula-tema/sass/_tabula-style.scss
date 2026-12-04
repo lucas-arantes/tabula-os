@@ -1,0 +1,64 @@
+// Tabula style rules. Appended to the end of each GTK entry file, after all
+// of Orchis's rules, so they win in the cascade.
+
+$light: $variant == 'light';
+$selection:     if($light, $light-selection, $dark-selection);
+$on-selection:  if($light, $light-on-selection, $dark-on-selection);
+$focus:         if($light, $light-focus, $dark-focus);
+$panel-bg:      if($light, $light-panel, $dark-panel);
+$on-panel:      if($light, $light-on-panel, $dark-on-panel);
+$panel-hover:   if($light, $light-panel-hover, $dark-panel-hover);
+
+// Selected text and rows: a Giz tint with Grafite text, instead of the accent.
+// Extending the same placeholder again adds every Orchis selector to this
+// later rule.
+%selected_items_primary {
+  color: $on-selection;
+  background-color: $selection;
+}
+
+// Keyboard focus ring.
+*:focus {
+  outline-color: $focus;
+  outline-width: $size-focus-width;
+}
+
+// Xfce bottom panel: Lousa, with the Giz "Iniciar" button and a Giz bar under
+// the active window's task button.
+.xfce4-panel.background {
+  background-color: $panel-bg;
+  color: $on-panel;
+
+  button, button.flat {
+    color: $on-panel;
+    border-radius: $radius-sm;
+
+    &:hover { background-color: $panel-hover; }
+  }
+
+  .tasklist button {
+    color: $on-panel;
+    border-image: image(transparent) 0 0 3 / 0 0 3px;
+
+    &:checked {
+      background-color: $panel-hover;
+      border-image: image($core-giz) 0 0 3 / 0 0 3px;
+    }
+  }
+}
+
+// The ID alone loses to Orchis's ".xfce4-panel.background button" padding.
+.xfce4-panel.background #whiskermenu-button {
+  min-width: 72px;
+  margin: $space-xs;
+  padding: 0 $space-lg;
+  border-radius: $radius-sm;
+  background-color: $core-giz;
+  color: $core-grafite;
+  font-weight: $type-strong-weight;
+
+  &:hover, &:checked {
+    background-color: lighten($core-giz, 6%);
+    color: $core-grafite;
+  }
+}

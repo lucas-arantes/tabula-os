@@ -1,0 +1,4 @@
+# Orchis GTK theme source used as the base of the Tabula theme, pinned by
+# checksum. It is Debian's orig tarball of orchis-theme 2024-11-03 (GPL-3.0).
+# Format: <url> <sha256>
+https://deb.debian.org/debian/pool/main/o/orchis-theme/orchis-theme_2024-11-03+ds.orig.tar.xz c65dba87fc6f5b2abb93f160619e236d067795124c7679d37f0446ccd44fa6e8

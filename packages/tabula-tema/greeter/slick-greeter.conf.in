@@ -1,0 +1,15 @@
+# Tabula login screen. Installed by tabula-tema.
+[Greeter]
+background=/usr/share/backgrounds/tabula/tabula.jpg
+background-color=@LOUSA@
+draw-user-backgrounds=false
+draw-grid=false
+theme-name=Tabula-Dark
+icon-theme-name=Tabula
+font-name=Inter 11
+logo=/usr/share/tabula/logo/tabula-lockup-on-dark-96.png
+show-hostname=true
+show-a11y=true
+show-keyboard=true
+show-clock=true
+clock-format=%H:%M

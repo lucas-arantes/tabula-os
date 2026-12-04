@@ -1,0 +1,15 @@
+#!/bin/sh
+set -e
+
+# xfdesktop shows this file when no wallpaper is set for a monitor, and
+# monitor names vary from PC to PC. Diverting it makes Tabula's wallpaper the
+# default everywhere.
+case "$1" in
+    install|upgrade)
+        dpkg-divert --quiet --package tabula-tema \
+            --divert /usr/share/backgrounds/xfce/xfce-x.svg.orig \
+            --rename /usr/share/backgrounds/xfce/xfce-x.svg
+        ;;
+esac
+
+#DEBHELPER#

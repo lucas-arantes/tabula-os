@@ -43,6 +43,8 @@ for p in "${pkgs[@]}"; do
     echo "==> $p"
     work=$(mktemp -d)
     cp -a "$ROOT/packages/$p" "$work/$p"
+    # Packages built from the design files (tabula-tema) find them here.
+    cp -a "$ROOT/design" "$work/$p/design"
     if [ -n "${TABULA_IN_CONTAINER:-}" ]; then
         (cd "$work/$p" && mk-build-deps --install --remove \
             --tool 'apt-get -y -qq --no-install-recommends' debian/control >/dev/null)

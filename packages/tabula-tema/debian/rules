@@ -1,0 +1,13 @@
+#!/usr/bin/make -f
+
+%:
+	dh $@
+
+override_dh_auto_build:
+	./build-tema.sh
+
+override_dh_auto_install:
+	cp -a build/root/. debian/tabula-tema/
+
+override_dh_auto_clean:
+	rm -rf build

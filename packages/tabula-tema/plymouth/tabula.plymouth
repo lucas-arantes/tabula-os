@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=Tabula
+Description=Tabula boot screen: the logo on Lousa, with a chalk stroke that grows as the computer starts.
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/tabula
+ScriptFile=/usr/share/plymouth/themes/tabula/tabula.script

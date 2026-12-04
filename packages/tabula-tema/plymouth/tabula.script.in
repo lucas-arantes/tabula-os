@@ -1,0 +1,35 @@
+# Tabula boot screen. Colors come from design/tokens.yaml at build time.
+
+Window.SetBackgroundTopColor(@LOUSA_R@, @LOUSA_G@, @LOUSA_B@);
+Window.SetBackgroundBottomColor(@LOUSA_R@, @LOUSA_G@, @LOUSA_B@);
+
+logo.image = Image("logo.png");
+logo.sprite = Sprite(logo.image);
+logo.x = Window.GetX() + Window.GetWidth() / 2 - logo.image.GetWidth() / 2;
+logo.y = Window.GetY() + Window.GetHeight() / 2 - logo.image.GetHeight() / 2 - 24;
+logo.sprite.SetPosition(logo.x, logo.y, 10);
+
+# The progress stroke: a Giz line under the logo that grows with boot progress.
+stroke.full = Image("stroke.png");
+stroke.width = stroke.full.GetWidth();
+stroke.x = Window.GetX() + Window.GetWidth() / 2 - stroke.width / 2;
+stroke.y = logo.y + logo.image.GetHeight() + 40;
+stroke.sprite = Sprite();
+stroke.sprite.SetPosition(stroke.x, stroke.y, 10);
+
+fun progress_callback(duration, progress) {
+    width = Math.Int(stroke.width * progress);
+    if (width < 1) width = 1;
+    stroke.sprite.SetImage(stroke.full.Scale(width, stroke.full.GetHeight()));
+}
+Plymouth.SetBootProgressFunction(progress_callback);
+
+# Messages (for example fsck) in Papel, centered at the bottom.
+message.sprite = Sprite();
+message.sprite.SetPosition(0, Window.GetHeight() - 64, 20);
+fun message_callback(text) {
+    image = Image.Text(text, @PAPEL_R@, @PAPEL_G@, @PAPEL_B@);
+    message.sprite.SetImage(image);
+    message.sprite.SetX(Window.GetWidth() / 2 - image.GetWidth() / 2);
+}
+Plymouth.SetMessageFunction(message_callback);

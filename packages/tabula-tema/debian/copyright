@@ -1,0 +1,49 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: Tabula
+Source: https://github.com/lucas-arantes/tabula-os
+Comment: The GTK and xfwm4 themes are built at package build time from the
+ Orchis theme source (Debian orchis-theme 2024-11-03), pinned in orchis.lock,
+ with Tabula's colors and style rules added. The folder icons are recolored
+ copies of Papirus icons.
+
+Files: *
+Copyright: 2026 Tabula contributors
+License: GPL-3.0-or-later
+
+Files: usr/share/themes/*
+Copyright: 2018-2024 Vince Liuice
+           2026 Tabula contributors
+License: GPL-3.0-or-later
+
+Files: usr/share/icons/Tabula/*
+Copyright: 2017-2025 Papirus Development Team
+           2026 Tabula contributors
+License: GPL-3.0-or-later
+
+Files: usr/share/tabula/logo/*
+       usr/share/icons/hicolor/*
+       usr/share/backgrounds/*
+       usr/share/plymouth/themes/tabula/*.png
+Copyright: 2026 Tabula contributors
+License: CC-BY-SA-4.0
+Comment: The wordmark in the logo is Inter Bold by Rasmus Andersson (SIL Open
+ Font License 1.1), converted to outlines.
+
+License: GPL-3.0-or-later
+ This program is free software: you can redistribute it and/or modify
+ it under the terms of the GNU General Public License as published by
+ the Free Software Foundation, either version 3 of the License, or
+ (at your option) any later version.
+ .
+ This program is distributed in the hope that it will be useful,
+ but WITHOUT ANY WARRANTY; without even the implied warranty of
+ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ GNU General Public License for more details.
+ .
+ On Debian systems, the complete text of the GNU General Public License
+ version 3 can be found in "/usr/share/common-licenses/GPL-3".
+
+License: CC-BY-SA-4.0
+ Creative Commons Attribution-ShareAlike 4.0 International. The full text
+ is in LICENSES/CC-BY-SA-4.0.txt in the Tabula source and at
+ https://creativecommons.org/licenses/by-sa/4.0/legalcode.

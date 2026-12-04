@@ -1,0 +1,11 @@
+#!/bin/sh
+set -e
+
+case "$1" in
+    remove|purge|abort-install|disappear)
+        dpkg-divert --quiet --package tabula-tema --rename \
+            --remove /usr/share/backgrounds/xfce/xfce-x.svg
+        ;;
+esac
+
+#DEBHELPER#

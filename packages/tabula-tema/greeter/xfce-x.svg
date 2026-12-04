@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1920 1080" width="1920" height="1080">
+  <!-- Tabula: xfdesktop's built-in default wallpaper, diverted by tabula-tema.
+       It shows a pre-rendered image, because drawing the chalk texture at
+       every login would be slow on old computers. The image is embedded:
+       GTK loads this file without its location, so a link to a file next to
+       it would not be found and the desktop would stay black. -->
+  <image width="1920" height="1080" xlink:href="data:image/jpeg;base64,@IMAGEM@"/>
+</svg>

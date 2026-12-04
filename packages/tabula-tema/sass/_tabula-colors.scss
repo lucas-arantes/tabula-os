@@ -1,0 +1,43 @@
+// Tabula colors. Appended to the end of Orchis's _colors.scss, so these
+// values replace Orchis's own. Orchis derives text and title bar colors from
+// the background inside _colors.scss, so the derived values are set here too.
+// Every value comes from design/tokens.yaml (see _tabula-tokens.scss).
+@import 'tabula-tokens';
+
+$light: $variant == 'light';
+
+$primary:                    if($light, $light-accent, $dark-accent);
+$background:                 if($light, $light-window, $dark-window);
+$surface:                    if($light, $light-view, $dark-view);
+$base:                       if($light, $light-view, $dark-view);
+$base-alt:                   if($light, $light-bg, $dark-bg);
+$popover:                    if($light, $light-view, $dark-view);
+$titlebar:                   if($light, $light-titlebar, $dark-titlebar);
+$titlebar-backdrop:          if($light, $light-window, $dark-window);
+$tooltip:                    if($light, rgba($core-grafite, 0.95), rgba($dark-bg, 0.95));
+
+$panel-solid:                if($light, $light-panel, $dark-panel);
+$panel:                      $panel-solid;
+
+$link:                       if($light, $light-link, $dark-link);
+$warning:                    if($light, $light-warning, $dark-warning);
+$error:                      if($light, $light-error, $dark-error);
+$success:                    if($light, $light-success, $dark-success);
+$suggested:                  $primary;
+$destructive:                $error;
+$check_radio_primary:        $primary;
+$titlebar-indicator:         $primary;
+
+$border:                     if($light, $light-border, $dark-border);
+$solid-border:               if($light, $light-border, $dark-border);
+
+$text:                       if($light, $light-text, $dark-text);
+$text-secondary:             if($light, $light-text-secondary, $dark-text-secondary);
+$text-disabled:              if($light, $light-text-disabled, $dark-text-disabled);
+$text-secondary-disabled:    $text-disabled;
+$placeholder_text_color:     if($light, $light-text-muted, $dark-text-muted);
+
+$titlebar-text:              $text;
+$titlebar-text-secondary:    $text-secondary;
+$titlebar-text-disabled:     $text-disabled;
+$titlebar-text-secondary-disabled: $text-disabled;

@@ -1,0 +1,36 @@
+Source: tabula-tema
+Section: x11
+Priority: optional
+Maintainer: Projeto Tabula <lucas-arantes@users.noreply.github.com>
+Build-Depends: ca-certificates,
+               curl,
+               debhelper-compat (= 13),
+               librsvg2-bin,
+               papirus-icon-theme,
+               python3,
+               python3-pil,
+               python3-yaml,
+               sassc,
+               xz-utils
+Standards-Version: 4.7.2
+Rules-Requires-Root: no
+Homepage: https://github.com/lucas-arantes/tabula-os
+Vcs-Browser: https://github.com/lucas-arantes/tabula-os
+Vcs-Git: https://github.com/lucas-arantes/tabula-os.git
+
+Package: tabula-tema
+Architecture: all
+Depends: fonts-inter,
+         papirus-icon-theme,
+         plymouth,
+         ${misc:Depends}
+Recommends: gtk2-engines-murrine,
+            gtk2-engines-pixbuf,
+            plymouth-label
+Description: Tabula look: theme, icons, wallpapers, login and boot screens
+ Tabula is a Debian Pure Blend for Brazilian schools and families.
+ .
+ This package holds Tabula's visual identity, built from its design tokens:
+ a GTK 3/4 and Xfce window theme based on Orchis in light and dark versions,
+ a Papirus-based icon theme with Giz-colored folders, the Tabula logo,
+ wallpapers for each profile, the login screen settings and the boot splash.
