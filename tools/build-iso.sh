@@ -16,6 +16,12 @@ on_trixie() {
     [ -r /etc/os-release ] && . /etc/os-release && [ "${VERSION_CODENAME:-}" = trixie ]
 }
 
+# SemVer with build metadata, e.g. 0.2.0-alpha.1+git.abc1234 (see tools/versao.py).
+if [ -z "${TABULA_VERSAO:-}" ]; then
+    TABULA_VERSAO=$(python3 "$ROOT/tools/versao.py" --build 2>/dev/null || cat "$ROOT/VERSION")
+fi
+export TABULA_VERSAO
+
 if ! on_trixie && [ -z "${TABULA_IN_CONTAINER:-}" ]; then
     engine=$(command -v podman || command -v docker || true)
     if [ -z "$engine" ]; then
@@ -25,7 +31,7 @@ if ! on_trixie && [ -z "${TABULA_IN_CONTAINER:-}" ]; then
     # Host networking: rootful container bridges often cannot reach the
     # network through the host firewall, and the build needs only downloads.
     exec "$engine" run --rm --privileged --network host -v "$ROOT:/src:z" -w /src \
-        -e TABULA_IN_CONTAINER=1 -e TABULA_ISO_WORK=/src/build/iso \
+        -e TABULA_IN_CONTAINER=1 -e TABULA_ISO_WORK=/src/build/iso -e TABULA_VERSAO \
         "$IMAGE" /src/tools/build-iso.sh "$@"
 fi
 
@@ -56,6 +62,7 @@ cp -a "$ROOT/iso/auto" "$ROOT/iso/config" .
 mkdir -p config/packages.chroot
 cp "$OUT"/debs/*.deb config/packages.chroot/
 
+echo "==> Tabula $TABULA_VERSAO"
 lb config
 if ! lb build; then
     echo "error: live-build failed; see build/iso/build.log" >&2

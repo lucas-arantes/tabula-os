@@ -50,6 +50,9 @@ for f in files:
 print(f"{len(files)} files ok")
 PY
 
+step "version"
+python3 tools/versao.py --check || fail version
+
 step "design tokens"
 python3 design/gen_tokens.py --check || fail "design tokens"
 

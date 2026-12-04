@@ -58,6 +58,8 @@ As instruções para compilar e testar, e o padrão de código, serão publicada
 - Na mensagem do commit, explique por que a mudança foi feita, não só o que mudou.
 - Mensagens de commit e comentários podem ser em português ou inglês.
 
+O Tabula segue o [Versionamento Semântico 2.0.0](https://semver.org/lang/pt-BR/). A versão fica no arquivo `VERSION`, e todos os pacotes do Tabula usam a mesma. Para mudá-la, edite o arquivo e rode `tools/versao.py --aplicar`.
+
 ## Licença das contribuições
 
 Ao contribuir, você concorda que o código seja distribuído sob a [GPL-3.0-or-later](LICENSE) e que documentação, planos de aula e arte sejam distribuídos sob a [CC BY-SA 4.0](LICENSES/CC-BY-SA-4.0.txt).
