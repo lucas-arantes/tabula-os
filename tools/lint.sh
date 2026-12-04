@@ -3,6 +3,8 @@
 # Python, XML, desktop files, JSON and YAML. Same checks as CI.
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
+# Messages with accents must print the same in CI containers.
+export LC_ALL=C.UTF-8
 
 failed=0
 step() { echo "==> $*"; }
