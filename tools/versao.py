@@ -6,6 +6,7 @@ example 0.2.0-alpha.1. Every Tabula package and the installer share it.
 
   tools/versao.py               print the version
   tools/versao.py --deb         Debian package version (0.2.0~alpha.1)
+  tools/versao.py --linha       release line, the APT suite (0.2)
   tools/versao.py --build       version with build metadata (0.2.0-alpha.1+git.abc1234,
                                 plus .dirty when tracked files have uncommitted changes)
   tools/versao.py --aplicar     write the version everywhere it appears
@@ -97,6 +98,15 @@ def edits(version: str) -> list[tuple[Path, re.Pattern[str], str]]:
         (branding, re.compile(r"^(  versionedName: ).*$", re.M), rf"\g<1>Tabula {version}"),
         (branding, re.compile(r"^(  shortVersionedName: ).*$", re.M), rf"\g<1>Tabula {short}"),
     ]
+    repositorio = ROOT / "packages/tabula-repositorio/files/etc/apt"
+    places += [
+        (repositorio / "sources.list.d/tabula.sources", re.compile(r"^Suites: .*$", re.M), f"Suites: {short}"),
+        (
+            repositorio / "apt.conf.d/52tabula-repositorio",
+            re.compile(r'"origin=Tabula,codename=[^"]*"'),
+            f'"origin=Tabula,codename={short}"',
+        ),
+    ]
     lancador = ROOT / "packages/tabula-lancador"
     places += [
         (
@@ -118,6 +128,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--deb", action="store_true")
+    group.add_argument("--linha", action="store_true")
     group.add_argument("--build", action="store_true")
     group.add_argument("--aplicar", action="store_true")
     group.add_argument("--check", action="store_true")
@@ -126,6 +137,9 @@ def main() -> int:
 
     if args.deb:
         print(deb_version(version))
+        return 0
+    if args.linha:
+        print(short_version(version))
         return 0
     if args.build:
         print(build_version(version))

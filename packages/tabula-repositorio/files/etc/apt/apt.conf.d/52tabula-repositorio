@@ -1,0 +1,3 @@
+// Tabula: install fixes to Tabula's own packages automatically, like security
+// updates. Only this release line; the next one is a separate step.
+Unattended-Upgrade::Origins-Pattern:: "origin=Tabula,codename=0.3";

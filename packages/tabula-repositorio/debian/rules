@@ -1,0 +1,9 @@
+#!/usr/bin/make -f
+
+%:
+	dh $@
+
+override_dh_auto_install:
+	@test -s files/usr/share/keyrings/tabula-arquivo.asc || \
+		{ echo "error: files/usr/share/keyrings/tabula-arquivo.asc (the repository's public key) is missing" >&2; exit 1; }
+	cp -a files/. debian/tabula-repositorio/
