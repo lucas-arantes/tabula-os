@@ -8,10 +8,15 @@
 # accounts change.
 #
 # Usage: tabula-filtro-aplicar [--desligar | --estado]
+#
+# When an administrator turned the filter off in the Central da Escola
+# (/etc/tabula/filtro/desligado exists), applying it turns it off instead,
+# so it stays off after a restart.
 set -eu
 
 PERFIS=/usr/share/tabula/perfis
 CONTAS=/etc/tabula/contas
+DESLIGADO=/etc/tabula/filtro/desligado
 TABELA=tabula_filtro
 PORTA=5354
 
@@ -42,6 +47,8 @@ case "${1:-}" in
     --estado)
         if nft list table inet "$TABELA" >/dev/null 2>&1; then
             echo "Filtro ligado para as contas: $(uids | xargs -r -n1 getent passwd | cut -d: -f1 | tr '\n' ' ')"
+        elif [ -e "$DESLIGADO" ]; then
+            echo "Filtro desligado pelo administrador."
         else
             echo "Filtro desligado."
         fi
@@ -49,7 +56,7 @@ case "${1:-}" in
         ;;
     "") ;;
     *)
-        sed -n '9p' "$0" | sed 's/^# //'
+        sed -n '10p' "$0" | sed 's/^# //'
         exit 2
         ;;
 esac
@@ -58,6 +65,7 @@ esac
 
 lista=$(uids | paste -sd, -)
 desligar
+[ ! -e "$DESLIGADO" ] || exit 0
 [ -n "$lista" ] || exit 0
 
 nft -f - <<NFT
