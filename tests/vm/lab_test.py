@@ -210,7 +210,9 @@ def main() -> int:
 
         log("booting the installed disk")
         serial = args.logs / "instalado-serial.log"
-        boot = base_qemu(args.memory) + ovmf(work) + ["-drive", f"file={disk},if=virtio,format=qcow2"]
+        # A log left by an earlier run would be read before QEMU writes to it.
+        serial.unlink(missing_ok=True)
+        boot =base_qemu(args.memory) + ovmf(work) + ["-drive", f"file={disk},if=virtio,format=qcow2"]
         proc = subprocess.Popen(boot + ["-serial", f"file:{serial}"])
         report: list[str] = []
         deadline = time.monotonic() + args.boot_timeout
