@@ -2,7 +2,7 @@
 
 O Tabula segue o [Versionamento Semântico 2.0.0](https://semver.org/lang/pt-BR/), e este arquivo segue o formato [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 
-## [0.2.0-alpha.1] - não publicada
+## [0.2.0-alpha.1] - 2026-12-04
 
 Primeira versão de testes. Serve para experimentar em computadores e laboratórios de teste, ainda não para uso diário nas escolas.
 
@@ -36,3 +36,5 @@ Primeira versão de testes. Serve para experimentar em computadores e laboratór
 - Quando há outro sistema no computador, o menu de inicialização aparece, e algumas opções dele, como "UEFI Firmware Settings", ficam em inglês.
 - Algumas tarefas de administração ainda precisam do Terminal. Veja os [guias](docs/README.md).
 - O aplicativo de escritório padrão ainda não foi escolhido; por enquanto é o LibreOffice.
+
+[0.2.0-alpha.1]: https://github.com/lucas-arantes/tabula-os/releases/tag/v0.2.0-alpha.1
