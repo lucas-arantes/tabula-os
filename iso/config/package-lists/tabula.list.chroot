@@ -1,6 +1,7 @@
 # Tabula packages (built from packages/ and copied into config/packages.chroot)
 tabula-base
 tabula-repositorio
+tabula-central
 tabula-tema
 tabula-lancador
 tabula-infantil

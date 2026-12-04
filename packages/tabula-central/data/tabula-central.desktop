@@ -1,0 +1,16 @@
+[Desktop Entry]
+Type=Application
+Name=School Center
+Name[pt_BR]=Central da Escola
+Comment=Accounts, lab, website filter and updates of this computer
+Comment[pt_BR]=Contas, laboratório, filtro de sites e atualizações deste computador
+Exec=tabula-central
+Icon=preferences-system
+Terminal=false
+Categories=Settings;System;X-XFCE-SettingsDialog;X-XFCE-SystemSettings;
+Keywords=school;accounts;filter;updates;lab;
+Keywords[pt_BR]=escola;contas;filtro;atualizações;laboratório;
+# Shared accounts (children and students) do not see it: 40tabula-xdg marks
+# their sessions. Changes would need an administrator's password anyway.
+NotShowIn=X-Tabula-Compartilhada;
+StartupNotify=true

@@ -26,7 +26,9 @@ fi
 step "python (ruff, pytest)"
 ruff check packages tests tools || fail ruff
 ruff format --check packages tests tools || fail "ruff format"
-(cd packages/tabula-lancador && python3 -m pytest -q -p no:cacheprovider tests) || fail pytest
+for app in tabula-lancador tabula-central; do
+    (cd "packages/$app" && python3 -m pytest -q -p no:cacheprovider tests) || fail "pytest $app"
+done
 
 step "xml"
 while IFS= read -r f; do

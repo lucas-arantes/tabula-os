@@ -1,0 +1,239 @@
+# Brazilian Portuguese translation of Tabula's Central da Escola.
+# Copyright (C) 2026 Tabula contributors
+# This file is distributed under the same license as the tabula-central package.
+msgid ""
+msgstr ""
+"Project-Id-Version: tabula-central 0.3.0-alpha.1\n"
+"Report-Msgid-Bugs-To: https://github.com/lucas-arantes/tabula-os/issues\n"
+"PO-Revision-Date: 2026-12-04 16:00-0300\n"
+"Last-Translator: Tabula contributors\n"
+"Language-Team: Portuguese (Brazil)\n"
+"Language: pt_BR\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n > 1);\n"
+
+msgid "School Center"
+msgstr "Central da Escola"
+
+msgid "Settings for the adult who looks after this computer"
+msgstr "Configurações para o adulto que cuida deste computador"
+
+msgid "Accounts and mode"
+msgstr "Contas e modo"
+
+msgid "Lab"
+msgstr "Laboratório"
+
+msgid "Website filter"
+msgstr "Filtro de sites"
+
+msgid "Updates"
+msgstr "Atualizações"
+
+msgid "Classroom (Veyon)"
+msgstr "Sala de aula (Veyon)"
+
+msgid "Report a problem"
+msgstr "Relatar um problema"
+
+msgid "Cancel"
+msgstr "Cancelar"
+
+#, python-brace-format
+msgid "Could not ask for the password: {erro}"
+msgstr "Não deu para pedir a senha: {erro}"
+
+msgid "Nothing changed: the administrator password was not typed."
+msgstr "Nada mudou, porque a senha de administrador não foi digitada."
+
+#, python-brace-format
+msgid "Something went wrong and nothing may have changed. {detalhe}"
+msgstr "Algo deu errado, e pode ser que nada tenha mudado. {detalhe}"
+
+msgid "School mode is for computers that many students share: student accounts go back to how they were at every login. Home mode is for a family computer."
+msgstr "O modo escola é para computadores que muitos alunos usam: as contas dos alunos voltam ao que eram a cada entrada. O modo casa é para o computador da família."
+
+msgid "School"
+msgstr "Escola"
+
+msgid "Home"
+msgstr "Casa"
+
+#, python-brace-format
+msgid "Change this computer to {modo} mode?"
+msgstr "Mudar este computador para o modo {modo}?"
+
+msgid "school"
+msgstr "escola"
+
+msgid "home"
+msgstr "casa"
+
+msgid "The shared accounts get the names of that mode, and lab resets are turned on or off with it."
+msgstr "As contas compartilhadas passam a ter os nomes desse modo, e o modo laboratório liga ou desliga junto."
+
+msgid "Change mode"
+msgstr "Mudar o modo"
+
+msgid "The mode was changed."
+msgstr "O modo foi mudado."
+
+msgid "Shared accounts"
+msgstr "Contas compartilhadas"
+
+msgid "Each age group has its own account without a password. Accounts can be added, not removed."
+msgstr "Cada faixa de idade tem sua própria conta, sem senha. Dá para acrescentar contas, mas não para apagá-las."
+
+msgid "Created"
+msgstr "Criada"
+
+msgid "Create account"
+msgstr "Criar conta"
+
+#, python-brace-format
+msgid "The account {nome} was created."
+msgstr "A conta {nome} foi criada."
+
+msgid "No age profiles are installed."
+msgstr "Nenhum perfil de idade está instalado."
+
+msgid "Lab resets only work in school mode."
+msgstr "O modo laboratório só funciona no modo escola."
+
+msgid "These accounts go back to their template at every login, so each class finds the computer the same way. Files in \"Meus Trabalhos\" are always kept."
+msgstr "Estas contas voltam ao modelo a cada entrada, para que cada turma encontre o computador do mesmo jeito. Os arquivos da pasta \"Meus Trabalhos\" sempre ficam guardados."
+
+msgid "No account resets at login."
+msgstr "Nenhuma conta volta ao modelo na entrada."
+
+msgid "To change a template: log in to that account, arrange it (for example, shortcuts on the desktop), log out, come back to this account and save it here."
+msgstr "Para mudar um modelo: entre na conta, arrume do jeito que quiser (por exemplo, com atalhos na área de trabalho), saia, volte para esta conta e salve aqui."
+
+msgid "Save current arrangement as template"
+msgstr "Guardar a arrumação atual como modelo"
+
+#, python-brace-format
+msgid "Save how {nome} looks now as its template?"
+msgstr "Guardar a conta {nome} do jeito que está agora como modelo?"
+
+msgid "From the next login on, the account starts like this. Make sure nobody is using it now."
+msgstr "A partir da próxima entrada, a conta começa assim. Confira se ninguém está usando a conta agora."
+
+msgid "Save template"
+msgstr "Guardar modelo"
+
+#, python-brace-format
+msgid "The template of {nome} was saved."
+msgstr "O modelo da conta {nome} foi guardado."
+
+msgid "The filter blocks adult websites and turns on safe search in Google, Bing and YouTube for the children's and students' accounts. The adult account is never filtered."
+msgstr "O filtro bloqueia sites adultos e liga a busca segura no Google, no Bing e no YouTube nas contas das crianças e dos alunos. A conta do adulto nunca tem filtro."
+
+msgid "Turn the website filter off?"
+msgstr "Desligar o filtro de sites?"
+
+msgid "Children and students will be able to open any website until it is turned on again."
+msgstr "Crianças e alunos vão poder abrir qualquer site até o filtro ser ligado de novo."
+
+msgid "Turn off"
+msgstr "Desligar"
+
+msgid "The website filter is on."
+msgstr "O filtro de sites está ligado."
+
+msgid "The website filter is off."
+msgstr "O filtro de sites está desligado."
+
+#, python-brace-format
+msgid "Filtered accounts: {contas}"
+msgstr "Contas com filtro: {contas}"
+
+msgid "A blocked website shows a connection error, not a warning page: that is how the filter works. Choosing websites to allow or block comes in a later version."
+msgstr "Um site bloqueado aparece como erro de conexão, sem página de aviso. É assim que o filtro funciona. A escolha de sites para liberar ou bloquear vem numa próxima versão."
+
+msgid "This computer installs security updates and Tabula fixes by itself every day. New Tabula versions only come when an adult chooses, during the January break."
+msgstr "Este computador instala sozinho, todo dia, as atualizações de segurança e as correções do Tabula. Uma versão nova do Tabula só chega quando um adulto decide, nas férias de janeiro."
+
+msgid "Tabula version"
+msgstr "Versão do Tabula"
+
+msgid "unknown"
+msgstr "desconhecida"
+
+msgid "Fixes for version"
+msgstr "Correções da versão"
+
+msgid "none"
+msgstr "nenhuma"
+
+msgid "Fixes until"
+msgstr "Correções até"
+
+msgid "no end date yet: the next version is not out"
+msgstr "ainda sem data, porque a próxima versão não saiu"
+
+msgid "Last automatic update"
+msgstr "Última atualização automática"
+
+msgid "none recorded yet"
+msgstr "nenhuma registrada ainda"
+
+msgid "This version no longer gets Tabula fixes. Move to the next version."
+msgstr "Esta versão não recebe mais correções do Tabula. Passe para a próxima versão."
+
+#, python-brace-format
+msgid "Tabula {versao} is out. Moving to it will be possible from this page."
+msgstr "O Tabula {versao} já saiu. Vai dar para passar para ele por esta página."
+
+msgid "An update needs a restart to finish. Restart when nobody is using the computer."
+msgstr "Uma atualização precisa reiniciar o computador para terminar. Reinicie quando ninguém estiver usando."
+
+msgid "Look for updates now"
+msgstr "Procurar atualizações agora"
+
+msgid "Looking for updates. They install in the background; you can keep working."
+msgstr "Procurando atualizações. Você pode continuar usando o computador enquanto elas são instaladas."
+
+msgid "This is the teacher's computer. Open Veyon Master to see the students' screens."
+msgstr "Este é o computador do professor. Abra o Veyon Master para ver as telas dos alunos."
+
+msgid "This is a student computer: the teacher's computer can see and help it."
+msgstr "Este é um computador de aluno. O computador do professor pode ver a tela e ajudar."
+
+msgid "Veyon is off on this computer."
+msgstr "O Veyon está desligado neste computador."
+
+msgid "The lab USB stick sets this up when it installs Tabula. To change it by hand, see the \"Veyon\" guide in Tabula's documentation."
+msgstr "O pendrive de laboratório configura isso quando instala o Tabula. Para mudar à mão, veja o guia \"Veyon\" na documentação do Tabula."
+
+msgid "This saves a short text file about this computer for whoever helps you: Tabula's version and settings, the hardware and recent errors. It does not include anyone's files, websites or passwords. Read it below before saving."
+msgstr "Aqui você salva um arquivo de texto curto sobre este computador, para quem for ajudar: a versão e as configurações do Tabula, as peças do computador e os erros recentes. Ele não inclui arquivos, sites visitados nem senhas de ninguém. Leia o texto abaixo antes de salvar."
+
+msgid "Desktop"
+msgstr "Área de trabalho"
+
+msgid "Save to:"
+msgstr "Salvar em:"
+
+msgid "Save report"
+msgstr "Salvar relatório"
+
+#, python-brace-format
+msgid "Then send the file to {email}, saying what happened."
+msgstr "Depois, envie o arquivo para {email} e conte o que aconteceu."
+
+msgid "Then give the file to whoever looks after the school's computers."
+msgstr "Depois, entregue o arquivo a quem cuida dos computadores da escola."
+
+msgid "Plug in a USB stick or choose the Desktop."
+msgstr "Conecte um pendrive ou escolha a área de trabalho."
+
+#, python-brace-format
+msgid "Could not save the report: {erro}"
+msgstr "Não deu para salvar o relatório: {erro}"
+
+#, python-brace-format
+msgid "Report saved as {arquivo}."
+msgstr "Relatório salvo em {arquivo}."

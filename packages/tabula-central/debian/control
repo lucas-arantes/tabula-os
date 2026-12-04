@@ -1,0 +1,35 @@
+Source: tabula-central
+Section: admin
+Priority: optional
+Maintainer: Projeto Tabula <lucas-arantes@users.noreply.github.com>
+Build-Depends: debhelper-compat (= 13),
+               dh-python,
+               gettext,
+               python3,
+               python3-pytest
+Standards-Version: 4.7.2
+Rules-Requires-Root: no
+Homepage: https://github.com/lucas-arantes/tabula-os
+Vcs-Browser: https://github.com/lucas-arantes/tabula-os
+Vcs-Git: https://github.com/lucas-arantes/tabula-os.git
+
+Package: tabula-central
+Architecture: all
+Depends: gir1.2-gtk-3.0,
+         pkexec,
+         python3-gi,
+         tabula-base,
+         ${misc:Depends},
+         ${python3:Depends}
+Recommends: pciutils,
+            tabula-filtro,
+            tabula-laboratorio
+Description: Tabula's School Center, settings for the adult in charge
+ One window for the adult who looks after a Tabula computer: school or home
+ mode and the shared accounts, the lab templates, the website filter,
+ updates, the classroom (Veyon) role, and a problem report to send to
+ whoever helps.
+ .
+ It changes nothing by itself: changes go through the existing Tabula tools
+ (tabula-configurar, tabula-filtro-aplicar, tabula-laboratorio-restaurar),
+ after an administrator types their password.

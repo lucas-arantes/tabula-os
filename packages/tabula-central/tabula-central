@@ -1,0 +1,8 @@
+#!/usr/bin/python3
+"""Tabula's Central da Escola."""
+
+import sys
+
+from tabula_central.main import main
+
+sys.exit(main())

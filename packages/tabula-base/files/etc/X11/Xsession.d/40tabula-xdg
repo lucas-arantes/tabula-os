@@ -20,6 +20,16 @@ if grep -qsx "USUARIO=$(id -un)" /usr/share/tabula/perfis/*.conf; then
             export XDG_CONFIG_DIRS
             ;;
     esac
+    # Menus hide adult tools (the Central da Escola) from shared accounts:
+    # their .desktop files say NotShowIn=X-Tabula-Compartilhada. XFCE stays
+    # first: startxfce4 only sets it when the variable is empty.
+    case ":${XDG_CURRENT_DESKTOP:-}:" in
+        *:X-Tabula-Compartilhada:*) ;;
+        *)
+            XDG_CURRENT_DESKTOP="${XDG_CURRENT_DESKTOP:-XFCE}:X-Tabula-Compartilhada"
+            export XDG_CURRENT_DESKTOP
+            ;;
+    esac
 fi
 
 # Xfce's settings daemon (xfconfd) starts on demand and keeps the settings

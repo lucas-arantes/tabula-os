@@ -53,6 +53,7 @@ say "nome $(hostname)"
 [ -d /etc/tabula/laboratorio ] && say "laboratorio $(find /etc/tabula/laboratorio -mindepth 1 -printf '%f,')"
 command -v tabula-filtro-aplicar >/dev/null && say "filtro $(tabula-filtro-aplicar --estado)"
 command -v tabula-veyon >/dev/null && say "veyon $(tabula-veyon estado)"
+command -v tabula-central >/dev/null && say "central $(tabula-central --resumo 2>&1 | head -n 1)"
 # Tabula's own package repository: its suite, its key, and whether
 # unattended-upgrades installs from it.
 fonte=/etc/apt/sources.list.d/tabula.sources

@@ -1,0 +1,36 @@
+#!/usr/bin/make -f
+
+PKG := debian/tabula-central
+SHARE := $(PKG)/usr/share/tabula-central
+
+%:
+	dh $@ --with python3
+
+override_dh_auto_build:
+	mkdir -p build/mo
+	msgfmt --check -o build/mo/pt_BR.mo po/pt_BR.po
+
+override_dh_auto_test:
+ifeq (,$(filter nocheck,$(DEB_BUILD_OPTIONS)))
+	python3 -m pytest -q -p no:cacheprovider tests
+endif
+
+override_dh_auto_install:
+	install -d $(SHARE)
+	cp -r tabula_central $(SHARE)/
+	find $(SHARE) -name __pycache__ -prune -exec rm -rf {} +
+	install -m 755 tabula-central $(SHARE)/tabula-central
+	install -m 644 data/style.css data/cores-padrao.css $(SHARE)/
+	install -D -m 755 data/ajudante $(PKG)/usr/libexec/tabula-central/ajudante
+	install -D -m 644 data/contato $(PKG)/usr/share/tabula/central/contato
+	install -D -m 644 data/tabula-central.desktop $(PKG)/usr/share/applications/tabula-central.desktop
+	install -D -m 644 data/polkit/io.github.lucas_arantes.tabula.central.policy \
+		$(PKG)/usr/share/polkit-1/actions/io.github.lucas_arantes.tabula.central.policy
+	install -D -m 644 build/mo/pt_BR.mo $(PKG)/usr/share/locale/pt_BR/LC_MESSAGES/tabula-central.mo
+
+override_dh_python3:
+	dh_python3 /usr/share/tabula-central
+
+override_dh_auto_clean:
+	rm -rf build
+	find . -name __pycache__ -prune -exec rm -rf {} +

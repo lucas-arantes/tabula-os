@@ -32,7 +32,7 @@ Um só arquivo de instalação serve para os dois casos. Na instalação, você 
 | Médio | Adolescentes de 15 a 17 anos | Área de trabalho completa, com escritório e programação em Python. |
 | Adulto | Professor ou responsável | Escritório, acompanhamento da turma com o Veyon e o pendrive de laboratório. |
 
-Na escola, as contas dos alunos voltam ao estado original a cada entrada. Em casa, nada é apagado entre um uso e outro. A Central da Escola, com telas para essas configurações, está planejada.
+Na escola, as contas dos alunos voltam ao estado original a cada entrada. Em casa, nada é apagado entre um uso e outro. Essas configurações ficam na [Central da Escola](docs/administrar.md), no menu da conta do adulto.
 
 ## O que você vai precisar
 

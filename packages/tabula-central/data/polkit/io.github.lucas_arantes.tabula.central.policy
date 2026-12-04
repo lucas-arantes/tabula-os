@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+  "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<policyconfig>
+  <vendor>Tabula</vendor>
+  <vendor_url>https://github.com/lucas-arantes/tabula-os</vendor_url>
+  <action id="io.github.lucas_arantes.tabula.central.alterar">
+    <description>Change this computer's settings in the School Center</description>
+    <description xml:lang="pt_BR">Mudar as configurações deste computador na Central da Escola</description>
+    <message>To change this computer's settings, type the password of an administrator.</message>
+    <message xml:lang="pt_BR">Para mudar as configurações deste computador, digite a senha de um administrador.</message>
+    <icon_name>preferences-system</icon_name>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <!-- The password is remembered for a few minutes, for several changes in a row. -->
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/tabula-central/ajudante</annotate>
+  </action>
+</policyconfig>

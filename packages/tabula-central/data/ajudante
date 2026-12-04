@@ -1,0 +1,82 @@
+#!/bin/sh
+# The only way the Central da Escola changes the computer. It runs through
+# pkexec, after polkit checked an administrator's password, and accepts only
+# the actions below, each passed on to the tool that already does the job.
+#
+#   ajudante modo escola|casa
+#   ajudante contas PERFIL[,PERFIL...]      add the accounts of these profiles
+#   ajudante filtro ligar|desligar          for every filtered account, kept
+#                                           after a restart
+#   ajudante laboratorio-modelo USUARIO     this account's current home becomes
+#                                           its template
+#   ajudante atualizar                      look for updates now
+set -eu
+
+PERFIS=/usr/share/tabula/perfis
+LABORATORIO=/etc/tabula/laboratorio
+FILTRO_DESLIGADO=/etc/tabula/filtro/desligado
+
+die() {
+    echo "tabula-central: $*" >&2
+    exit 1
+}
+
+[ "$(id -u)" -eq 0 ] || die "precisa rodar como administrador (pelo pkexec)"
+[ $# -ge 1 ] || die "falta a ação"
+
+acao=$1
+shift
+case "$acao" in
+    modo)
+        [ $# -eq 1 ] || die "uso: modo escola|casa"
+        case "$1" in
+            escola | casa) exec /usr/sbin/tabula-configurar --modo "$1" ;;
+            *) die "modo desconhecido: $1" ;;
+        esac
+        ;;
+    contas)
+        [ $# -eq 1 ] || die "uso: contas PERFIL[,PERFIL...]"
+        for perfil in $(echo "$1" | tr ',' ' '); do
+            case "$perfil" in
+                *[!a-z0-9-]* | "") die "nome de perfil inválido: $perfil" ;;
+            esac
+            [ -f "$PERFIS/$perfil.conf" ] || die "o perfil $perfil não está instalado"
+        done
+        exec /usr/sbin/tabula-configurar --contas "$1"
+        ;;
+    filtro)
+        [ $# -eq 1 ] || die "uso: filtro ligar|desligar"
+        [ -x /usr/sbin/tabula-filtro-aplicar ] || die "o filtro de sites não está instalado"
+        case "$1" in
+            ligar)
+                rm -f "$FILTRO_DESLIGADO"
+                exec /usr/sbin/tabula-filtro-aplicar
+                ;;
+            desligar)
+                install -d "$(dirname "$FILTRO_DESLIGADO")"
+                echo "Desligado pela Central da Escola em $(date -Iseconds)." > "$FILTRO_DESLIGADO"
+                exec /usr/sbin/tabula-filtro-aplicar --desligar
+                ;;
+            *) die "uso: filtro ligar|desligar" ;;
+        esac
+        ;;
+    laboratorio-modelo)
+        [ $# -eq 1 ] || die "uso: laboratorio-modelo USUARIO"
+        case "$1" in
+            *[!a-z0-9-]* | "") die "nome de conta inválido: $1" ;;
+        esac
+        [ -f "$LABORATORIO/$1" ] || die "a conta $1 não está no modo laboratório"
+        [ -x /usr/sbin/tabula-laboratorio-restaurar ] || die "o modo laboratório não está instalado"
+        exec /usr/sbin/tabula-laboratorio-restaurar --salvar-modelo "$1"
+        ;;
+    atualizar)
+        [ $# -eq 0 ] || die "uso: atualizar"
+        # apt-daily-upgrade waits for apt-daily (After=), so the lists are
+        # fresh when the upgrade runs.
+        systemctl start --no-block apt-daily.service
+        exec systemctl start --no-block apt-daily-upgrade.service
+        ;;
+    *)
+        die "ação desconhecida: $acao"
+        ;;
+esac

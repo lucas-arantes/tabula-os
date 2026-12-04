@@ -1,0 +1,40 @@
+/* Central da Escola. The window follows the desktop theme (Tabula's own);
+ * this only spaces the pages and marks titles and warnings. The named colors
+ * come from tabula-tema's cores.css. */
+
+.tabula-central .pagina {
+  padding: 24px 32px;
+}
+
+.tabula-central .titulo {
+  font-size: 20px;
+  font-weight: bold;
+  color: @core_lousa;
+  margin-bottom: 4px;
+}
+
+.tabula-central .subtitulo {
+  font-size: 15px;
+  font-weight: bold;
+  color: @core_lousa;
+}
+
+.tabula-central .detalhe {
+  opacity: 0.75;
+}
+
+.tabula-central .alerta {
+  font-weight: bold;
+  color: @core_grafite;
+  background-color: alpha(@core_giz, 0.25);
+  border-radius: 8px;
+  padding: 8px 12px;
+}
+
+.tabula-central .lista row {
+  padding: 8px 12px;
+}
+
+.tabula-central .lateral {
+  min-width: 200px;
+}

@@ -244,6 +244,10 @@ def main() -> int:
         "web filter on": any(r.startswith("filtro Filtro ligado") and "criancas" in r for r in report),
         "Veyon as student PC": any(r.startswith("veyon Computador de aluno") for r in report),
         f"follows Tabula's repository, suite {LINHA}": f"repositorio suite={LINHA} chave=sim origem=sim" in report,
+        "School Center reads the settings": (
+            f"central modo=escola contas=infantil laboratorio=criancas filtro=ligado veyon=aluno linha={LINHA}"
+            in report
+        ),
     }
     for name, ok in checks.items():
         log(f"{'ok  ' if ok else 'FAIL'} {name}")

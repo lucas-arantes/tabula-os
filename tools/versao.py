@@ -107,20 +107,22 @@ def edits(version: str) -> list[tuple[Path, re.Pattern[str], str]]:
             f'"origin=Tabula,codename={short}"',
         ),
     ]
-    lancador = ROOT / "packages/tabula-lancador"
-    places += [
-        (
-            lancador / "tabula_lancador/__init__.py",
-            re.compile(r'^__version__ = ".*"$', re.M),
-            f'__version__ = "{version}"',
-        ),
-        (lancador / "pyproject.toml", re.compile(r'^version = ".*"$', re.M), f'version = "{pep440(version)}"'),
-        (
-            lancador / "po/pt_BR.po",
-            re.compile(r'^("Project-Id-Version: tabula-lancador ).*(\\n")$', re.M),
-            rf"\g<1>{version}\g<2>",
-        ),
-    ]
+    # The Python apps: module version, pyproject.toml and the translation header.
+    for pacote, modulo in (("tabula-lancador", "tabula_lancador"), ("tabula-central", "tabula_central")):
+        app = ROOT / "packages" / pacote
+        places += [
+            (
+                app / modulo / "__init__.py",
+                re.compile(r'^__version__ = ".*"$', re.M),
+                f'__version__ = "{version}"',
+            ),
+            (app / "pyproject.toml", re.compile(r'^version = ".*"$', re.M), f'version = "{pep440(version)}"'),
+            (
+                app / "po/pt_BR.po",
+                re.compile(rf'^("Project-Id-Version: {pacote} ).*(\\n")$', re.M),
+                rf"\g<1>{version}\g<2>",
+            ),
+        ]
     return places
 
 

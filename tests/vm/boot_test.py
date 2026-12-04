@@ -300,6 +300,9 @@ def run_kernel(args: argparse.Namespace, workdir: Path) -> bool:
     if "bloqueio-tela nenhum" not in report:
         log("FAIL: a screen locker runs in the live session")
         return False
+    if not any(line.startswith("central modo=") for line in report):
+        log("FAIL: the School Center did not report the settings (tabula-central --resumo)")
+        return False
     failed = [line for line in report if line.startswith("unidade-falhou")]
     if failed:
         log(f"warning: {len(failed)} failed service(s)")

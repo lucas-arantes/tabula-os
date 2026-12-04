@@ -4,12 +4,17 @@ O Tabula segue o [Versionamento Semântico 2.0.0](https://semver.org/lang/pt-BR/
 
 ## [Não publicado]
 
+### Novidades
+
+- A Central da Escola reúne numa janela as tarefas do adulto: modo escola ou casa, criar contas, guardar o modelo do laboratório, ligar e desligar o filtro de sites, acompanhar as atualizações e salvar um relatório para quem ajuda com os computadores. Ela fica no menu da conta do adulto e pede a senha só para mudanças.
+
 ### Mudanças
 
 - O sistema usa um só programa de bloqueio de tela, o do Xfce. Antes, dois programas podiam bloquear a tela, cada um com uma tela diferente.
 - As contas sem senha, das crianças e dos alunos, não bloqueiam mais a tela quando o computador fica parado.
 - O pendrive do Tabula se identifica como Tabula, e não mais como Debian.
 - Os computadores com Tabula recebem pela internet as correções dos pacotes do próprio Tabula, e não só as do Debian. Cada versão tem sua linha de correções: um computador na 0.3 só passa para a 0.4 quando alguém decide atualizar.
+- O filtro de sites desligado continua desligado depois de reiniciar o computador.
 - Se o repositório do Tabula sair do ar, os computadores continuam recebendo as atualizações de segurança do Debian. Antes, uma correção do Tabula pendente podia travar todas as atualizações automáticas.
 
 ## [0.2.0-alpha.1] - 2026-12-04
