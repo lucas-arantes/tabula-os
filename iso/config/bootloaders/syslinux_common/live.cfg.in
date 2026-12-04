@@ -1,0 +1,12 @@
+label live-@FLAVOUR@
+	menu label ^Experimentar o Tabula
+	menu default
+	linux @LINUX@
+	initrd @INITRD@
+	append @APPEND_LIVE@
+
+label live-@FLAVOUR@-video
+	menu label Experimentar o Tabula (se a tela ^falhar)
+	linux @LINUX@
+	initrd @INITRD@
+	append @APPEND_LIVE@ nomodeset

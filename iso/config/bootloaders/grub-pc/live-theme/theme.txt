@@ -1,0 +1,48 @@
+# Tabula GRUB theme: Papel text on Lousa, the selected entry in Giz.
+desktop-image: "../splash.png"
+title-text: ""
+message-font: "Unifont Regular 16"
+terminal-font: "Unifont Regular 16"
+
+# Help line at the bottom
++ label {
+        top = 100%-50
+        left = 0
+        width = 100%
+        height = 20
+        text = "Enter: iniciar     e: editar     c: linha de comando"
+        align = "center"
+        color = "#C3C9D0"
+        font = "Unifont Regular 16"
+}
+
+# Boot menu, below the logo
++ boot_menu {
+        left = 20%
+        width = 60%
+        top = 50%
+        height = 30%
+        item_color = "#F6F4EF"
+        item_font = "Unifont Regular 16"
+        selected_item_color = "#E8A33D"
+        selected_item_font = "Unifont Regular 16"
+        item_height = 24
+        item_padding = 4
+        item_spacing = 8
+        icon_width = 0
+        icon_height = 0
+        item_icon_space = 0
+}
+
+# Countdown to the automatic start
++ progress_bar {
+        id = "__timeout__"
+        left = 30%
+        top = 100%-80
+        height = 3
+        width = 40%
+        fg_color = "#E8A33D"
+        bg_color = "#425469"
+        border_color = "#425469"
+        text = ""
+}
