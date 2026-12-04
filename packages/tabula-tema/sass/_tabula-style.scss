@@ -47,9 +47,11 @@ $panel-hover:   if($light, $light-panel-hover, $dark-panel-hover);
   }
 }
 
+// The Iniciar button fills the panel from edge to edge, like a start button:
+// no margin and square corners.
 .xfce4-panel.background #whiskermenu-button {
-  margin: $space-xs;
-  border-radius: $radius-sm;
+  margin: 0;
+  border-radius: 0;
   background-color: $core-giz;
   color: $core-grafite;
   font-weight: $type-strong-weight;
@@ -64,4 +66,14 @@ $panel-hover:   if($light, $light-panel-hover, $dark-panel-hover);
   label {
     padding: 0 $space-md;
   }
+}
+
+// Desktop selection rectangle: Orchis uses the accent (Lousa), which
+// disappears against the Lousa wallpaper. Giz shows on any wallpaper.
+XfdesktopIconView.view .rubberband,
+XfdesktopIconView.view rubberband,
+XfdesktopIconView .rubberband,
+XfdesktopIconView rubberband {
+  border: 1px solid $core-giz;
+  background-color: rgba($core-giz, 0.25);
 }
