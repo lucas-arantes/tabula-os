@@ -1,0 +1,146 @@
+#!/bin/sh
+# Sets how this computer is used (at a school or at home) and creates the
+# shared accounts for the chosen age groups. The installer runs it; an
+# administrator can run it again later to add accounts.
+#
+# Usage:
+#   tabula-configurar --modo escola|casa [--contas infantil,fundamental,medio]
+#   tabula-configurar --listar
+#
+# Each profile package describes its account in /usr/share/tabula/perfis/<perfil>.conf:
+#   USUARIO, NOME_ESCOLA, NOME_CASA, SESSAO and LABORATORIO (sim|nao: reset at
+#   every login in school mode).
+#
+# Accounts are only ever added; changing the mode updates the names and lab
+# setting of the accounts already created. Automatic login is turned on when the computer
+# has exactly one of these accounts, and off when it has more than one, so the
+# login screen lets people pick theirs.
+set -eu
+
+PERFIS=/usr/share/tabula/perfis
+ESTADO=/etc/tabula
+LIGHTDM_CONF=/etc/lightdm/lightdm.conf.d/70-tabula-contas.conf
+
+die() {
+    echo "tabula-configurar: $*" >&2
+    exit 1
+}
+
+uso() {
+    sed -n '5,8p' "$0" | sed 's/^# \{0,1\}//'
+    exit 2
+}
+
+listar() {
+    for conf in "$PERFIS"/*.conf; do
+        [ -e "$conf" ] || continue
+        perfil=$(basename "$conf" .conf)
+        (
+            # shellcheck disable=SC1090
+            . "$conf"
+            estado="disponível"
+            getent passwd "$USUARIO" >/dev/null && estado="conta criada"
+            printf '%-12s %-22s %s\n' "$perfil" "$USUARIO" "$estado"
+        )
+    done
+}
+
+criar_conta() { # perfil modo
+    perfil=$1
+    modo=$2
+    conf="$PERFIS/$perfil.conf"
+    [ -f "$conf" ] || die "o perfil \"$perfil\" não está instalado (falta $conf)"
+    unset USUARIO NOME_ESCOLA NOME_CASA SESSAO LABORATORIO
+    # shellcheck disable=SC1090
+    . "$conf"
+    if [ "$modo" = escola ]; then nome=$NOME_ESCOLA; else nome=$NOME_CASA; fi
+
+    if getent passwd "$USUARIO" >/dev/null; then
+        if [ "$(getent passwd "$USUARIO" | cut -d: -f5)" != "$nome" ]; then
+            usermod -c "$nome" "$USUARIO"
+        fi
+    else
+        adduser --disabled-password --comment "$nome" "$USUARIO" >/dev/null
+        # Shared accounts have no password: people log in with one click.
+        passwd -d "$USUARIO" >/dev/null
+    fi
+    if getent group autologin >/dev/null; then
+        adduser "$USUARIO" autologin >/dev/null
+    fi
+
+    home=$(getent passwd "$USUARIO" | cut -d: -f6)
+    install -d -o "$USUARIO" -g "$(id -gn "$USUARIO")" "$home/Meus Trabalhos"
+
+    # The login screen and AccountsService remember each account's session.
+    install -d /var/lib/AccountsService/users
+    printf '[User]\nSession=%s\nXSession=%s\nSystemAccount=false\n' "$SESSAO" "$SESSAO" \
+        > "/var/lib/AccountsService/users/$USUARIO"
+
+    # Lab mode (tabula-laboratorio) resets these accounts at every login.
+    install -d "$ESTADO/laboratorio"
+    if [ "$modo" = escola ] && [ "${LABORATORIO:-nao}" = sim ]; then
+        touch "$ESTADO/laboratorio/$USUARIO"
+    else
+        rm -f "$ESTADO/laboratorio/$USUARIO"
+    fi
+
+    grep -qx "$perfil" "$ESTADO/contas" 2>/dev/null || echo "$perfil" >> "$ESTADO/contas"
+}
+
+ajustar_login_automatico() {
+    total=0
+    unico=
+    if [ -f "$ESTADO/contas" ]; then
+        while read -r perfil; do
+            [ -f "$PERFIS/$perfil.conf" ] || continue
+            total=$((total + 1))
+            unico=$perfil
+        done < "$ESTADO/contas"
+    fi
+    if [ "$total" -eq 1 ]; then
+        (
+            # shellcheck disable=SC1090
+            . "$PERFIS/$unico.conf"
+            install -d "$(dirname "$LIGHTDM_CONF")"
+            cat > "$LIGHTDM_CONF" <<CONF
+# Created by tabula-configurar: this computer has one shared account, so it
+# logs in automatically. Delete this file to always show the login screen.
+[Seat:*]
+autologin-user=$USUARIO
+autologin-user-timeout=0
+autologin-session=$SESSAO
+CONF
+        )
+    else
+        rm -f "$LIGHTDM_CONF"
+    fi
+}
+
+modo=
+contas=
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --modo) modo=${2:-}; shift 2 ;;
+        --contas) contas=${2:-}; shift 2 ;;
+        --listar) listar; exit 0 ;;
+        -h | --help) uso ;;
+        *) uso ;;
+    esac
+done
+
+[ "$(id -u)" -eq 0 ] || die "rode como administrador, por exemplo: sudo $0 --modo escola"
+case "$modo" in
+    escola | casa) ;;
+    "") modo=$(cat "$ESTADO/modo" 2>/dev/null || echo escola) ;;
+    *) die "modo \"$modo\" desconhecido; use escola ou casa" ;;
+esac
+
+install -d "$ESTADO"
+echo "$modo" > "$ESTADO/modo"
+# The accounts already configured get the mode's names and lab setting again,
+# then the new ones are added.
+for perfil in $( (cat "$ESTADO/contas" 2>/dev/null || true; echo "$contas" | tr ',' '\n') | awk 'NF && !seen[$0]++'); do
+    [ -f "$PERFIS/$perfil.conf" ] || [ "$(echo ",$contas," | grep -c ",$perfil,")" -eq 1 ] || continue
+    criar_conta "$perfil" "$modo"
+done
+ajustar_login_automatico

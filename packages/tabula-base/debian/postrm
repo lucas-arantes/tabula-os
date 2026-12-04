@@ -1,0 +1,10 @@
+#!/bin/sh
+set -e
+
+# Accounts created by tabula-configurar stay; on purge, its settings go.
+if [ "$1" = purge ]; then
+    rm -f /etc/lightdm/lightdm.conf.d/70-tabula-contas.conf
+    rm -rf /etc/tabula
+fi
+
+#DEBHELPER#

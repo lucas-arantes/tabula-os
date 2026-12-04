@@ -1,10 +1,16 @@
 #!/bin/sh
 set -e
 
-# The children's account and its files stay; only the automatic login set up
-# by tabula-infantil-criar-conta goes away.
+# The children's account and its files stay. On purge, the profile leaves the
+# list of configured accounts, and automatic login is worked out again.
 if [ "$1" = purge ]; then
     rm -f /etc/lightdm/lightdm.conf.d/70-tabula-infantil.conf
+    if [ -f /etc/tabula/contas ]; then
+        sed -i '/^infantil$/d' /etc/tabula/contas
+    fi
+    if command -v tabula-configurar >/dev/null 2>&1; then
+        tabula-configurar || true
+    fi
 fi
 
 #DEBHELPER#

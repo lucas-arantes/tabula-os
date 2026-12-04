@@ -1,63 +1,10 @@
 #!/bin/sh
-# Creates the children's account ("Crianças") with no password and makes the
-# computer log into the Infantil session automatically when it starts.
-# Safe to run more than once. The installer runs it; administrators can run
-# it on an existing Tabula system too.
+# Creates the children's account for the Infantil profile. Kept for
+# compatibility; tabula-configurar does the work.
 #
 # Usage: tabula-infantil-criar-conta [--sem-login-automatico]
 set -eu
-
-USUARIO=criancas
-NOME="Crianças"
-SESSAO=tabula-infantil
-LIGHTDM_CONF=/etc/lightdm/lightdm.conf.d/70-tabula-infantil.conf
-
-login_automatico=sim
-case "${1:-}" in
-    --sem-login-automatico) login_automatico=nao ;;
-    "") ;;
-    *)
-        echo "Uso: $0 [--sem-login-automatico]" >&2
-        exit 2
-        ;;
-esac
-
-if [ "$(id -u)" -ne 0 ]; then
-    echo "Rode como administrador, por exemplo: sudo $0" >&2
-    exit 1
-fi
-
-if ! getent passwd "$USUARIO" >/dev/null; then
-    adduser --disabled-password --comment "$NOME" "$USUARIO" >/dev/null
-    # An empty password: children log in without typing anything.
-    passwd -d "$USUARIO" >/dev/null
-fi
-if getent group autologin >/dev/null; then
-    adduser "$USUARIO" autologin >/dev/null
-fi
-
-home=$(getent passwd "$USUARIO" | cut -d: -f6)
-install -d -o "$USUARIO" -g "$(id -gn "$USUARIO")" "$home/Meus Trabalhos"
-
-# The login screen and AccountsService remember which session this account uses.
-install -d /var/lib/AccountsService/users
-cat > "/var/lib/AccountsService/users/$USUARIO" <<CONF
-[User]
-Session=$SESSAO
-XSession=$SESSAO
-SystemAccount=false
-CONF
-
-if [ "$login_automatico" = sim ]; then
-    install -d /etc/lightdm/lightdm.conf.d
-    cat > "$LIGHTDM_CONF" <<CONF
-# Created by tabula-infantil-criar-conta. Delete this file to turn off the
-# automatic login of the children's account.
-[Seat:*]
-autologin-user=$USUARIO
-autologin-user-timeout=0
-autologin-session=$SESSAO
-CONF
-else
-    rm -f "$LIGHTDM_CONF"
+tabula-configurar --contas infantil
+if [ "${1:-}" = "--sem-login-automatico" ]; then
+    rm -f /etc/lightdm/lightdm.conf.d/70-tabula-contas.conf
 fi
