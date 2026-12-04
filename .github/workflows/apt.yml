@@ -79,12 +79,16 @@ jobs:
           mkdir -m 700 "$GNUPGHOME"
           printf '%s\n' "$SUBCHAVE" | gpg --batch --pinentry-mode loopback \
             --passphrase-fd 3 --import 3<<<"$TABULA_APT_SENHA"
-          mkdir -p ~/.ssh
-          printf '%s\n' "$DEPLOY_KEY" > ~/.ssh/id_ed25519
-          chmod 600 ~/.ssh/id_ed25519
+          # ssh looks for ~/.ssh in the passwd home (/root), not in $HOME
+          # (/github/home in container jobs), so name its files.
+          ssh_dir="$RUNNER_TEMP/ssh"
+          mkdir -m 700 "$ssh_dir"
+          printf '%s\n' "$DEPLOY_KEY" > "$ssh_dir/id_ed25519"
+          chmod 600 "$ssh_dir/id_ed25519"
           # GitHub's published SSH host key.
           echo "github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl" \
-            > ~/.ssh/known_hosts
+            > "$ssh_dir/known_hosts"
+          export GIT_SSH_COMMAND="ssh -i $ssh_dir/id_ed25519 -o IdentitiesOnly=yes -o UserKnownHostsFile=$ssh_dir/known_hosts -o StrictHostKeyChecking=yes"
           git clone -q git@github.com:lucas-arantes/tabula-apt.git "$RUNNER_TEMP/tabula-apt"
           tools/publicar-apt.sh "$RUNNER_TEMP/tabula-apt" "$debs"
           cd "$RUNNER_TEMP/tabula-apt"
