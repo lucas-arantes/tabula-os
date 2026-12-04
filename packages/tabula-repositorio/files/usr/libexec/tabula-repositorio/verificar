@@ -1,0 +1,29 @@
+#!/bin/sh
+# Runs before the daily unattended upgrade (apt-daily-upgrade.service).
+#
+# When a repository stops answering, apt keeps the package lists it last
+# downloaded from it. If those lists offer an update, unattended-upgrades
+# tries to download it, fails, and stops before installing anything, Debian's
+# security fixes included. So if Tabula's repository cannot be reached, this
+# forgets its lists: Debian's updates go on, and the lists come back with the
+# next update once the repository answers again.
+set -u
+fonte=sources.list.d/tabula.sources
+[ -f "/etc/apt/$fonte" ] || exit 0
+
+if apt-get update -qq --error-on=any -o Dir::Etc::sourcelist="$fonte" \
+    -o Dir::Etc::sourceparts=- -o APT::Get::List-Cleanup=0 >/dev/null 2>&1; then
+    exit 0
+fi
+
+uris=$(sed -n 's/^URIs: *//p' "/etc/apt/$fonte")
+# $(REPO_URI) and $(FILENAME) are apt's fields, not shell expansions.
+# shellcheck disable=SC2016
+apt-get indextargets --format '$(REPO_URI) $(FILENAME)' 2>/dev/null |
+    while read -r uri arquivo; do
+        for nosso in $uris; do
+            [ "${uri%/}" = "${nosso%/}" ] && rm -f "$arquivo"
+        done
+    done
+echo "Tabula: o repositório do Tabula não respondeu; as listas dele foram esquecidas até que volte." >&2
+exit 0

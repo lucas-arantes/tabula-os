@@ -5,7 +5,9 @@
 # 1. publishes tabula-repositorio with tools/publicar-apt.sh and signs it;
 # 2. refuses to publish a different file under a version already published;
 # 3. installs tabula-repositorio, and apt accepts the repository's signature;
-# 4. publishes a fix, and unattended-upgrades would install it.
+# 4. publishes a fix, and unattended-upgrades would install it;
+# 5. with Tabula's repository gone (404, then no server at all), the daily
+#    apt job still installs a Debian security fix.
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
@@ -26,6 +28,7 @@ export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq
 apt-get install -y -qq --no-install-recommends \
     apt-utils gpg gpg-agent python3 unattended-upgrades xz-utils >/dev/null
+codename=$(. /etc/os-release && echo "$VERSION_CODENAME")
 
 work=$(mktemp -d)
 export GNUPGHOME=$work/gnupg
@@ -89,14 +92,18 @@ if TABULA_APT_CHAVE=$subchave "$ROOT/tools/publicar-apt.sh" "$repo" "$work/v1-ou
 fi
 
 step "install from the repository, with apt checking the signature"
-(cd "$repo" && exec python3 -m http.server 8765 --bind 127.0.0.1 >/dev/null 2>&1) &
+servir() { # pasta porta [endereço]
+    (cd "$1" && exec python3 -m http.server "$2" --bind "${3:-127.0.0.1}" >/dev/null 2>&1) &
+    sleep 1
+}
+servir "$repo" 8765
 servidor=$!
-trap 'kill $servidor 2>/dev/null || true' EXIT
-sleep 1
+servidor_seguranca=
+trap 'kill $servidor $servidor_seguranca 2>/dev/null || true' EXIT
 dpkg -i "$work/v1/tabula-repositorio_${versao}_all.deb" >/dev/null
 sed -i 's|^URIs: .*|URIs: http://127.0.0.1:8765/|' /etc/apt/sources.list.d/tabula.sources
 apt-get update --error-on=any -qq || fail "apt-get update rejected the repository"
-apt-cache policy tabula-repositorio | grep -q "127.0.0.1:8765 $linha/main" ||
+apt-cache policy tabula-repositorio | grep "127.0.0.1:8765 $linha/main" >/dev/null ||
     fail "tabula-repositorio is not offered by the repository"
 
 step "publish a fix; unattended-upgrades must pick it"
@@ -105,11 +112,107 @@ fazer_pacote "$correcao" "$work/v2"
 TABULA_APT_CHAVE=$subchave "$ROOT/tools/publicar-apt.sh" "$repo" "$work/v2"
 apt-get update --error-on=any -qq || fail "apt-get update rejected the repository after the fix"
 saida=$(unattended-upgrade --dry-run -d 2>&1 || true)
-echo "$saida" | grep -q "origin=Tabula,codename=$linha" || fail "unattended-upgrades does not allow Tabula's origin"
-echo "$saida" | grep -Eq "Packages that will be upgraded:.*tabula-repositorio" ||
+echo "$saida" | grep "origin=Tabula,codename=$linha" >/dev/null || fail "unattended-upgrades does not allow Tabula's origin"
+echo "$saida" | grep -E "Packages that will be upgraded:.*tabula-repositorio" >/dev/null ||
     {
         echo "$saida" | tail -20
         fail "unattended-upgrades would not install the fix"
     }
 
-echo "PASS: repository published, signed, verified by apt and updated by unattended-upgrades"
+step "while the repository answers, the pre-upgrade check keeps its lists"
+/usr/libexec/tabula-repositorio/verificar
+apt-cache policy tabula-repositorio | grep "127.0.0.1:8765 $linha/main" >/dev/null ||
+    fail "the pre-upgrade check dropped the lists of a repository that answers"
+
+step "Tabula's repository disappears; Debian security fixes still install"
+# A stand-in for Debian's security archive: same Origin, Label and Codename
+# as the real one, so Debian's default unattended-upgrades origins match it.
+seguranca=$work/seguranca
+dist_seguranca=$seguranca/dists/$codename-security
+mkdir -p "$seguranca/pool" "$dist_seguranca/main/binary-amd64"
+pacote_simples() { # versao
+    local dir=$work/simples
+    rm -rf "$dir"
+    mkdir -p "$dir/DEBIAN"
+    printf '%s\n' "Package: correcao-de-seguranca" "Version: $1" "Architecture: all" \
+        "Maintainer: Teste <teste@example.invalid>" "Description: stand-in for a Debian security fix" \
+        > "$dir/DEBIAN/control"
+    dpkg-deb --root-owner-group -b "$dir" "$seguranca/pool/correcao-de-seguranca_$1_all.deb" >/dev/null
+}
+publicar_seguranca() {
+    (
+        cd "$seguranca"
+        apt-ftparchive packages pool > "$dist_seguranca/main/binary-amd64/Packages"
+        rm -f "$dist_seguranca/Release" "$dist_seguranca/InRelease"
+        apt-ftparchive -o APT::FTPArchive::Release::Origin=Debian \
+            -o APT::FTPArchive::Release::Label=Debian-Security \
+            -o APT::FTPArchive::Release::Suite=stable-security \
+            -o APT::FTPArchive::Release::Codename="$codename-security" \
+            -o APT::FTPArchive::Release::Architectures=amd64 \
+            -o APT::FTPArchive::Release::Components=main \
+            release "$dist_seguranca" > "$work/Release-seguranca"
+        cp "$work/Release-seguranca" "$dist_seguranca/Release"
+        gpg --batch --yes --pinentry-mode loopback --passphrase-fd 3 --local-user "$subchave!" \
+            --clearsign -o "$dist_seguranca/InRelease" "$dist_seguranca/Release" 3<<<"$senha"
+    )
+}
+pacote_simples 1
+publicar_seguranca
+# Its own address: apt gives up on a whole host when a connection to it is
+# refused, and Debian and Tabula are never the same host.
+servir "$seguranca" 8766 127.0.0.2
+servidor_seguranca=$!
+# apt checks signatures as the _apt user, who cannot read $work.
+cp "$work/tabula-arquivo.asc" /usr/share/keyrings/seguranca-teste.asc
+printf '%s\n' "Types: deb" "URIs: http://127.0.0.2:8766/" "Suites: $codename-security" \
+    "Components: main" "Signed-By: /usr/share/keyrings/seguranca-teste.asc" \
+    > /etc/apt/sources.list.d/seguranca-teste.sources
+apt-get update --error-on=any -qq || fail "apt-get update rejected the stand-in security archive"
+apt-get install -y -qq correcao-de-seguranca >/dev/null
+# Tabula's daily update settings, as installed PCs have them.
+cp "$ROOT/packages/tabula-base/files/etc/apt/apt.conf.d/21tabula-atualizacoes" /etc/apt/apt.conf.d/
+
+# The daily apt job, as apt-daily.service and apt-daily-upgrade.service run it.
+rodada_diaria() { # versao-esperada descricao
+    rm -f /var/lib/apt/periodic/*-stamp
+    if apt-get update -qq --error-on=any >/dev/null 2>&1; then
+        fail "apt-get update did not notice that Tabula's repository is gone ($2)"
+    fi
+    /usr/lib/apt/apt.systemd.daily update || true
+    # apt-daily-upgrade.service: tabula-repositorio's ExecStartPre, then the upgrade.
+    pre=$(sed -n 's/^ExecStartPre=-//p' /usr/lib/systemd/system/apt-daily-upgrade.service.d/tabula-repositorio.conf)
+    [ -x "$pre" ] || fail "tabula-repositorio does not hook apt-daily-upgrade.service"
+    "$pre"
+    /usr/lib/apt/apt.systemd.daily install || true
+    instalada=$(dpkg-query -W -f '${Version}' correcao-de-seguranca)
+    if [ "$instalada" != "$1" ]; then
+        tail -25 /var/log/unattended-upgrades/unattended-upgrades.log 2>/dev/null || true
+        fail "security fix $1 not installed with Tabula's repository $2 (installed: $instalada)"
+    fi
+}
+
+# The site is deleted: the address answers 404.
+kill "$servidor"
+mkdir -p "$work/vazio"
+servir "$work/vazio" 8765
+servidor=$!
+pacote_simples 2
+publicar_seguranca
+rodada_diaria 2 "answering 404"
+
+# The repository comes back: its lists return, with the pending Tabula fix.
+kill "$servidor"
+servir "$repo" 8765
+servidor=$!
+apt-get update --error-on=any -qq || fail "apt-get update failed after the repository came back"
+apt-cache policy tabula-repositorio | grep "127.0.0.1:8765 $linha/main" >/dev/null ||
+    fail "Tabula's lists did not come back with the repository"
+
+# The domain lapses: nothing answers at all.
+kill "$servidor"
+pacote_simples 3
+publicar_seguranca
+rodada_diaria 3 "not answering"
+
+echo "PASS: repository published, signed, verified by apt and updated by unattended-upgrades;"
+echo "      Debian security fixes still install when Tabula's repository is gone"

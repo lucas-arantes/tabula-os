@@ -10,6 +10,7 @@ O Tabula segue o [Versionamento Semântico 2.0.0](https://semver.org/lang/pt-BR/
 - As contas sem senha, das crianças e dos alunos, não bloqueiam mais a tela quando o computador fica parado.
 - O pendrive do Tabula se identifica como Tabula, e não mais como Debian.
 - Os computadores com Tabula recebem pela internet as correções dos pacotes do próprio Tabula, e não só as do Debian. Cada versão tem sua linha de correções: um computador na 0.3 só passa para a 0.4 quando alguém decide atualizar.
+- Se o repositório do Tabula sair do ar, os computadores continuam recebendo as atualizações de segurança do Debian. Antes, uma correção do Tabula pendente podia travar todas as atualizações automáticas.
 
 ## [0.2.0-alpha.1] - 2026-12-04
 
