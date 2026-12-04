@@ -1,0 +1,22 @@
+[Unit]
+Description=Tabula lab installation (boot option "Instalar no laboratório")
+ConditionKernelCommandLine=tabula.lab
+After=systemd-udevd.service local-fs.target
+Before=display-manager.service
+Conflicts=getty@tty1.service
+
+[Service]
+Type=oneshot
+ExecStartPre=-/usr/bin/plymouth quit
+ExecStart=/usr/sbin/tabula-instalar-lab
+StandardInput=tty
+StandardOutput=tty
+TTYPath=/dev/tty1
+TTYReset=yes
+TTYVHangup=yes
+TimeoutStartSec=infinity
+# Cancelled (3) or failed (1): the normal live system starts afterwards.
+SuccessExitStatus=1 3
+
+[Install]
+WantedBy=graphical.target

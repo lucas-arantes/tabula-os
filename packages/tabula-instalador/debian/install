@@ -6,3 +6,5 @@ data/tabula-instalar.desktop usr/share/applications
 data/tabula-experimentar-infantil.desktop usr/share/applications
 data/tabula-live-icones usr/libexec/tabula-instalador
 data/tabula-live-icones.desktop etc/xdg/autostart
+data/tabula-instalar-lab usr/sbin
+data/tabula-instalar-lab.service usr/lib/systemd/system

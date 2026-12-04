@@ -12,6 +12,10 @@ Vcs-Git: https://github.com/lucas-arantes/tabula-os.git
 Package: tabula-instalador
 Architecture: all
 Depends: calamares,
+         dosfstools,
+         e2fsprogs,
+         gdisk,
+         parted,
          libglib2.0-bin,
          os-prober,
          pkexec,
@@ -32,3 +36,6 @@ Description: Tabula installer settings and branding for Calamares
  USB stick: Brazilian defaults, the quick install and install-next-to-
  Windows options, offline boot loader setup, the children's account, and
  desktop icons to install Tabula or try the kid mode in the live session.
+ .
+ It also holds tabula-instalar-lab, which installs a whole lab without
+ questions from a USB stick prepared with tabula-preparar-pendrive.

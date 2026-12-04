@@ -1,0 +1,310 @@
+#!/bin/bash
+# Installs Tabula on a lab computer without asking anything, using the
+# settings that tabula-preparar-pendrive left on the USB stick (a FAT
+# partition labelled TABULALAB). Runs from the live system when it boots
+# with "tabula.lab" on the kernel command line (boot menu entry "Instalar no
+# laboratório"), through tabula-instalar-lab.service.
+#
+# It erases the computer's only internal disk. Before touching anything it
+# shows which disk that is and counts down; any key cancels and the normal
+# live system starts instead.
+set -Eeuo pipefail
+
+ROTULO=TABULALAB
+CONF_NOME=tabula-lab.conf
+LAB=/run/tabula-lab
+ALVO=/mnt/tabula-alvo
+ORIGEM=/run/live/rootfs/filesystem.squashfs
+MIDIA=/run/live/medium
+TAMANHO_MINIMO_GB=28
+LOG=/var/log/tabula-instalar-lab.log
+
+exec > >(tee -a "$LOG") 2>&1
+
+msg() { printf '\n==> %s\n' "$*"; }
+
+# Waits for a key so the message stays on screen, then gives up: the normal
+# live system starts after this script ends.
+falha() {
+    printf '\n*** NÃO FOI POSSÍVEL INSTALAR ***\n%s\n\n' "$*"
+    printf 'Pressione uma tecla para abrir o Tabula sem instalar.\n'
+    read -r -n 1 -t 600 _ || true
+    exit 1
+}
+
+# Any command that fails unexpectedly: say which one, keep it on screen.
+erro_inesperado() { # linha comando código
+    trap - ERR
+    falha "Erro inesperado na linha $1 (código $3): $2
+O registro desta tentativa fica no pendrive, na pasta \"registros\"."
+}
+trap 'erro_inesperado "$LINENO" "$BASH_COMMAND" "$?"' ERR
+
+# Reads KEY=value lines from the settings file without running it.
+conf() { # chave [padrão]
+    local valor
+    valor=$(sed -n "s/^$1=//p" "$LAB/$CONF_NOME" | tail -n1)
+    valor=${valor#\'}
+    valor=${valor%\'}
+    valor=${valor#\"}
+    valor=${valor%\"}
+    printf '%s' "${valor:-${2:-}}"
+}
+
+no_alvo() { chroot "$ALVO" "$@"; }
+
+desmontar() {
+    for m in "$ALVO$MIDIA" "$ALVO/sys/firmware/efi/efivars" "$ALVO/dev/pts" "$ALVO/dev" \
+        "$ALVO/proc" "$ALVO/sys" "$ALVO/run" "$ALVO/boot/efi" "$ALVO"; do
+        mountpoint -q "$m" && umount -l "$m"
+    done
+    return 0
+}
+trap desmontar EXIT
+
+# 1. Settings from the stick.
+msg "Tabula: instalação de laboratório"
+dispositivo_lab=$(blkid -L "$ROTULO" 2>/dev/null) ||
+    falha "Este pendrive não foi preparado para o laboratório. No computador do professor, use: sudo tabula-preparar-pendrive"
+install -d "$LAB"
+mountpoint -q "$LAB" || mount "$dispositivo_lab" "$LAB"
+[ -f "$LAB/$CONF_NOME" ] || falha "Falta o arquivo $CONF_NOME no pendrive. Prepare o pendrive de novo."
+
+# Keep a log on the stick too, so the reason for a failed install can be read
+# later on any computer (folder "registros").
+install -d "$LAB/registros"
+exec > >(tee -a "$LAB/registros/$(date +%Y%m%d-%H%M%S).log") 2>&1
+if [ "$(conf DEPURAR nao)" = sim ]; then
+    set -x
+fi
+modo=$(conf MODO escola)
+contas=$(conf CONTAS)
+admin_usuario=$(conf ADMIN_USUARIO professor)
+admin_nome=$(conf ADMIN_NOME "Professor")
+admin_hash=$(conf ADMIN_SENHA_HASH)
+prefixo=$(conf PREFIXO tabula-lab)
+contagem=$(conf CONTAGEM 15)
+ao_terminar=$(conf AO_TERMINAR reiniciar)
+fuso=$(conf FUSO America/Sao_Paulo)
+extra_cmdline=$(conf EXTRA_CMDLINE)
+disco_escolhido=$(conf DISCO)
+
+[ -n "$admin_hash" ] || falha "O pendrive não tem a senha do administrador. Prepare o pendrive de novo."
+case "$admin_usuario" in [a-z]*) ;; *) falha "Nome de administrador inválido: $admin_usuario" ;; esac
+case "$prefixo" in *[!a-z0-9-]*) falha "Prefixo de nome inválido: $prefixo" ;; esac
+
+# 2. The disk to erase: the computer's only internal disk.
+disco_pendrive() { # dispositivo -> disco que o contém
+    local pai
+    pai=$(lsblk -no PKNAME "$1" 2>/dev/null | head -n1)
+    [ -n "$pai" ] && echo "/dev/$pai"
+}
+pendrives=" $(disco_pendrive "$dispositivo_lab") "
+if origem_midia=$(findmnt -no SOURCE "$MIDIA" 2>/dev/null); then
+    pendrives+=" $(disco_pendrive "$origem_midia") "
+fi
+
+if [ -n "$disco_escolhido" ]; then
+    disco=$disco_escolhido
+else
+    candidatos=()
+    while read -r nome tipo removivel transporte; do
+        [ "$tipo" = disk ] || continue
+        [ "$removivel" = 0 ] || continue
+        [ "$transporte" != usb ] || continue
+        case "$pendrives" in *" $nome "*) continue ;; esac
+        case "$nome" in /dev/zram* | /dev/loop* | /dev/sr*) continue ;; esac
+        candidatos+=("$nome")
+    done < <(lsblk -dnpo NAME,TYPE,RM,TRAN)
+    [ ${#candidatos[@]} -gt 0 ] || falha "Nenhum disco interno encontrado neste computador."
+    [ ${#candidatos[@]} -eq 1 ] ||
+        falha "Este computador tem mais de um disco (${candidatos[*]}). Para não apagar o disco errado, informe qual usar com DISCO= no arquivo $CONF_NOME."
+    disco=${candidatos[0]}
+fi
+[ -b "$disco" ] || falha "Disco $disco não encontrado."
+tamanho_gb=$(($(blockdev --getsize64 "$disco") / 1000000000))
+[ "$tamanho_gb" -ge "$TAMANHO_MINIMO_GB" ] ||
+    falha "O disco $disco tem $tamanho_gb GB; o Tabula precisa de pelo menos 32 GB."
+modelo=$(lsblk -dno MODEL "$disco" | sed 's/ *$//')
+
+numero=$(cat "$LAB/proximo-numero" 2>/dev/null || echo 1)
+case "$numero" in '' | *[!0-9]*) numero=1 ;; esac
+nome_pc=$(printf '%s-%02d' "$prefixo" "$numero")
+
+# 3. Last chance to stop.
+cat <<AVISO
+
+  Este computador vai receber o Tabula como "$nome_pc".
+
+  O DISCO $disco ($modelo, $tamanho_gb GB) SERÁ APAGADO.
+  Tudo o que está nele será perdido.
+
+AVISO
+segundos=$contagem
+while [ "$segundos" -gt 0 ]; do
+    printf '\r  Começando em %2d s. Pressione qualquer tecla para cancelar. ' "$segundos"
+    if read -r -n 1 -t 1 _; then
+        printf '\n\nCancelado. Nada foi alterado neste computador.\n'
+        sleep 3
+        exit 3
+    fi
+    segundos=$((segundos - 1))
+done
+echo
+
+# 4. Disk layout: GPT, with an EFI partition (UEFI) or a BIOS boot partition.
+msg "Preparando o disco $disco"
+uefi=nao
+[ -d /sys/firmware/efi ] && uefi=sim
+wipefs -aq "$disco"
+sgdisk --zap-all "$disco" >/dev/null
+if [ "$uefi" = sim ]; then
+    sgdisk -n1:0:+300M -t1:ef00 -c1:EFI -n2:0:0 -t2:8304 -c2:Tabula "$disco" >/dev/null
+else
+    sgdisk -n1:0:+1M -t1:ef02 -c1:BIOS -n2:0:0 -t2:8304 -c2:Tabula "$disco" >/dev/null
+fi
+partprobe "$disco" 2>/dev/null || true
+udevadm settle
+mapfile -t particoes < <(lsblk -lnpo NAME,TYPE "$disco" | awk '$2 == "part" { print $1 }')
+[ ${#particoes[@]} -eq 2 ] || falha "As partições não apareceram em $disco."
+raiz=${particoes[1]}
+mkfs.ext4 -q -F -L tabula "$raiz"
+if [ "$uefi" = sim ]; then
+    mkfs.vfat -F 32 -n EFI "${particoes[0]}" >/dev/null
+fi
+
+# 5. Copy the system.
+msg "Copiando o sistema (alguns minutos)"
+[ -d "$ORIGEM/etc" ] || falha "O sistema do pendrive não foi encontrado em $ORIGEM."
+install -d "$ALVO"
+mount "$raiz" "$ALVO"
+if [ "$uefi" = sim ]; then
+    install -d "$ALVO/boot/efi"
+    mount "${particoes[0]}" "$ALVO/boot/efi"
+fi
+rsync -aHAXx --info=progress2 "$ORIGEM/" "$ALVO/"
+
+for m in dev proc sys run; do
+    mount --bind "/$m" "$ALVO/$m"
+done
+mount --bind /dev/pts "$ALVO/dev/pts"
+if [ "$uefi" = sim ]; then
+    mount --bind /sys/firmware/efi/efivars "$ALVO/sys/firmware/efi/efivars" 2>/dev/null || true
+fi
+
+# 6. Configure the new system.
+msg "Configurando $nome_pc"
+uuid_raiz=$(blkid -s UUID -o value "$raiz")
+{
+    echo "# Created by tabula-instalar-lab"
+    echo "UUID=$uuid_raiz / ext4 defaults,noatime,errors=remount-ro 0 1"
+    if [ "$uefi" = sim ]; then
+        echo "UUID=$(blkid -s UUID -o value "${particoes[0]}") /boot/efi vfat umask=0077 0 1"
+    fi
+    echo "/swapfile none swap sw 0 0"
+} > "$ALVO/etc/fstab"
+fallocate -l 2G "$ALVO/swapfile"
+chmod 600 "$ALVO/swapfile"
+mkswap -q "$ALVO/swapfile"
+
+echo "$nome_pc" > "$ALVO/etc/hostname"
+printf '127.0.0.1\tlocalhost\n127.0.1.1\t%s\n::1\t\tlocalhost ip6-localhost ip6-loopback\n' "$nome_pc" > "$ALVO/etc/hosts"
+rm -f "$ALVO/etc/machine-id" "$ALVO/var/lib/dbus/machine-id"
+systemd-machine-id-setup --root="$ALVO" >/dev/null
+ln -sf /etc/machine-id "$ALVO/var/lib/dbus/machine-id"
+ln -sf "/usr/share/zoneinfo/$fuso" "$ALVO/etc/localtime"
+echo "$fuso" > "$ALVO/etc/timezone"
+cat > "$ALVO/etc/default/keyboard" <<KB
+XKBMODEL="abnt2"
+XKBLAYOUT="br"
+XKBVARIANT=""
+XKBOPTIONS=""
+BACKSPACE="guess"
+KB
+
+# The live system's own user must not survive into the installed one.
+no_alvo userdel -r tabula >/dev/null 2>&1 || true
+no_alvo useradd -m -s /bin/bash -c "$admin_nome" -p "$admin_hash" "$admin_usuario"
+for grupo in sudo audio video plugdev netdev lpadmin scanner bluetooth; do
+    no_alvo getent group "$grupo" >/dev/null && no_alvo adduser "$admin_usuario" "$grupo" >/dev/null
+done
+
+if [ -n "$contas" ]; then
+    no_alvo tabula-configurar --modo "$modo" --contas "$contas"
+else
+    no_alvo tabula-configurar --modo "$modo"
+fi
+
+if [ -f "$LAB/tabula-veyon.pem" ]; then
+    cp "$LAB/tabula-veyon.pem" "$ALVO/tmp/tabula-veyon.pem"
+    no_alvo tabula-veyon aluno /tmp/tabula-veyon.pem
+    rm -f "$ALVO/tmp/tabula-veyon.pem"
+fi
+
+# 7. Boot loader, from the packages stored on the stick (no internet needed).
+msg "Instalando o carregador de inicialização"
+install -d "$ALVO$MIDIA"
+mount --bind "$MIDIA" "$ALVO$MIDIA"
+echo "deb [trusted=yes] file:$MIDIA trixie main" > "$ALVO/etc/apt/sources.list.d/tabula-pendrive.list"
+rm -f "$ALVO/etc/apt/sources.list.d/base.list"
+apt_pendrive=(-o Dir::Etc::sourcelist=sources.list.d/tabula-pendrive.list -o Dir::Etc::sourceparts=-)
+no_alvo apt-get -qq "${apt_pendrive[@]}" -o APT::Get::List-Cleanup=0 update
+export DEBIAN_FRONTEND=noninteractive
+if [ "$uefi" = sim ]; then
+    no_alvo apt-get -y -qq "${apt_pendrive[@]}" install grub-efi-amd64 grub-efi-amd64-signed shim-signed >/dev/null
+else
+    no_alvo apt-get -y -qq "${apt_pendrive[@]}" install grub-pc >/dev/null
+fi
+sed -i "s/^GRUB_CMDLINE_LINUX_DEFAULT=.*/GRUB_CMDLINE_LINUX_DEFAULT=\"quiet splash $extra_cmdline\"/" "$ALVO/etc/default/grub"
+sed -i 's/^GRUB_TIMEOUT=.*/GRUB_TIMEOUT=3/' "$ALVO/etc/default/grub"
+if [ "$uefi" = sim ]; then
+    no_alvo grub-install --target=x86_64-efi --efi-directory=/boot/efi --bootloader-id=Tabula \
+        --uefi-secure-boot --removable >/dev/null 2>&1
+    no_alvo grub-install --target=x86_64-efi --efi-directory=/boot/efi --bootloader-id=Tabula \
+        --uefi-secure-boot >/dev/null 2>&1 || true
+else
+    no_alvo grub-install --target=i386-pc "$disco" >/dev/null 2>&1
+fi
+no_alvo update-grub >/dev/null 2>&1
+
+# 8. Remove what only the live system needs.
+msg "Finalizando"
+no_alvo apt-get -y -qq "${apt_pendrive[@]}" purge live-boot live-config live-config-systemd \
+    live-tools tabula-instalador calamares >/dev/null 2>&1 || true
+rm -f "$ALVO/etc/apt/sources.list.d/tabula-pendrive.list"
+cat > "$ALVO/etc/apt/sources.list" <<'SOURCES'
+# Tabula: Debian's sources are in /etc/apt/sources.list.d/debian.sources.
+SOURCES
+cat > "$ALVO/etc/apt/sources.list.d/debian.sources" <<'SOURCES'
+Types: deb
+URIs: http://deb.debian.org/debian
+Suites: trixie trixie-updates
+Components: main contrib non-free-firmware
+Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg
+
+Types: deb
+URIs: http://security.debian.org/debian-security
+Suites: trixie-security
+Components: main contrib non-free-firmware
+Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg
+SOURCES
+no_alvo update-initramfs -u -k all >/dev/null 2>&1
+
+# 9. Note this computer on the stick, so the teacher can add the class to Veyon.
+mac=$(ip -o link | awk '$2 != "lo:" { for (i = 1; i < NF; i++) if ($i == "link/ether") { print $(i + 1); exit } }')
+echo "$nome_pc $mac $(date -I)" >> "$LAB/instalados.txt"
+echo $((numero + 1)) > "$LAB/proximo-numero"
+sync
+
+desmontar
+umount "$LAB" 2>/dev/null || true
+msg "Pronto: este computador agora é $nome_pc."
+if [ "$ao_terminar" = desligar ]; then
+    echo "Desligando. Leve o pendrive para o próximo computador."
+    sleep 5
+    systemctl poweroff
+else
+    echo "Reiniciando. Tire o pendrive e leve para o próximo computador."
+    sleep 10
+    systemctl reboot
+fi

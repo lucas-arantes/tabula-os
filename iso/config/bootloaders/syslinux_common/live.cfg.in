@@ -10,3 +10,9 @@ label live-@FLAVOUR@-video
 	linux @LINUX@
 	initrd @INITRD@
 	append @APPEND_LIVE@ nomodeset
+
+label live-@FLAVOUR@-laboratorio
+	menu label Instalar no ^laboratorio (apaga o disco)
+	linux @LINUX@
+	initrd @INITRD@
+	append @APPEND_LIVE@ tabula.lab
