@@ -1,0 +1,26 @@
+Source: tabula-laboratorio
+Section: misc
+Priority: optional
+Maintainer: Projeto Tabula <lucas-arantes@users.noreply.github.com>
+Build-Depends: debhelper-compat (= 13)
+Standards-Version: 4.7.2
+Rules-Requires-Root: no
+Homepage: https://github.com/lucas-arantes/tabula-os
+Vcs-Browser: https://github.com/lucas-arantes/tabula-os
+Vcs-Git: https://github.com/lucas-arantes/tabula-os.git
+
+Package: tabula-laboratorio
+Architecture: all
+Depends: lightdm,
+         rsync,
+         tabula-base,
+         ${misc:Depends}
+Description: Tabula lab mode: shared accounts start clean every time
+ Tabula is a Debian Pure Blend for Brazilian schools and families.
+ .
+ In school mode, the shared student accounts go back to a clean copy every
+ time someone logs in, so each class finds the same desktop no matter what
+ the previous one changed. Work saved in "Meus Trabalhos" is kept.
+ .
+ tabula-configurar marks which accounts are reset. The reset happens at
+ login, so a session cut short by a power failure is still cleaned up.

@@ -1,0 +1,63 @@
+#!/bin/sh
+# Puts a lab-mode account's home folder back to its clean template, keeping
+# "Meus Trabalhos". Does nothing for accounts that are not marked in
+# /etc/tabula/laboratorio.
+#
+# Usage: tabula-laboratorio-restaurar USUARIO
+#        tabula-laboratorio-restaurar --salvar-modelo USUARIO
+#   --salvar-modelo makes the account's current home the new template (for
+#   example after an administrator arranged its desktop); "Meus Trabalhos"
+#   is never part of the template.
+set -eu
+
+MARCAS=/etc/tabula/laboratorio
+MODELOS=/var/lib/tabula/modelos
+TRABALHOS="Meus Trabalhos"
+
+die() {
+    echo "tabula-laboratorio-restaurar: $*" >&2
+    exit 1
+}
+
+salvar=nao
+if [ "${1:-}" = "--salvar-modelo" ]; then
+    salvar=sim
+    shift
+fi
+usuario=${1:-}
+[ -n "$usuario" ] || die "informe o nome da conta"
+[ "$(id -u)" -eq 0 ] || die "rode como administrador"
+
+# Only marked accounts, never root or system accounts, only homes in /home.
+[ -f "$MARCAS/$usuario" ] || exit 0
+entrada=$(getent passwd "$usuario") || die "a conta $usuario não existe"
+uid=$(echo "$entrada" | cut -d: -f3)
+home=$(echo "$entrada" | cut -d: -f6)
+[ "$uid" -ge 1000 ] || die "a conta $usuario é do sistema; não será alterada"
+case "$home" in
+    /home/?*) ;;
+    *) die "a pasta de $usuario ($home) fica fora de /home; não será alterada" ;;
+esac
+grupo=$(id -gn "$usuario")
+modelo="$MODELOS/$usuario"
+
+if [ "$salvar" = sim ]; then
+    install -d -m 0755 "$MODELOS"
+    rm -rf "$modelo"
+    install -d -m 0700 "$modelo"
+    rsync -a --exclude "/$TRABALHOS/" "$home/" "$modelo/"
+    echo "Modelo de $usuario salvo."
+    exit 0
+fi
+
+# The first time, the template is a fresh home from /etc/skel.
+if [ ! -d "$modelo" ]; then
+    install -d -m 0755 "$MODELOS"
+    install -d -m 0700 "$modelo"
+    cp -a /etc/skel/. "$modelo/"
+fi
+
+install -d -o "$usuario" -g "$grupo" -m 0750 "$home"
+rsync -a --delete --exclude "/$TRABALHOS/" "$modelo/" "$home/"
+chown -R "$usuario:$grupo" "$home"
+install -d -o "$usuario" -g "$grupo" "$home/$TRABALHOS"

@@ -1,0 +1,11 @@
+#!/bin/sh
+# LightDM runs this as root before every session, with USER set to the
+# account logging in. Accounts marked in /etc/tabula/laboratorio go back to
+# their clean template; everything else is left alone. It must never stop a
+# login, so it always exits 0.
+LOG_TAG=tabula-laboratorio
+log() { logger -t "$LOG_TAG" "$*" 2>/dev/null || true; }
+
+[ -n "${USER:-}" ] || exit 0
+/usr/sbin/tabula-laboratorio-restaurar "$USER" || log "reset of $USER failed"
+exit 0
