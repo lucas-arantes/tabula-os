@@ -1,9 +1,9 @@
 [Desktop Entry]
 Type=Application
-Name=Try the kid mode
-Name[pt_BR]=Experimentar o modo Infantil
-Comment=See what children see. Use the EXIT button to come back.
-Comment[pt_BR]=Veja o que as crianças veem. Para voltar, use o botão SAIR.
+Name=Kid mode
+Name[pt_BR]=Modo Infantil
+Comment=Try what children see. Use the EXIT button to come back.
+Comment[pt_BR]=Experimente o que as crianças veem. Para voltar, use o botão SAIR.
 Exec=tabula-lancador
 Icon=applications-games
 Terminal=false
