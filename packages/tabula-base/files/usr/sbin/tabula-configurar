@@ -111,6 +111,13 @@ autologin-user-timeout=0
 autologin-session=$SESSAO
 CONF
         )
+        # LightDM reads lightdm.conf last: an autologin-user there (the
+        # installer's "log in automatically" option) would log the adult into
+        # this account's session.
+        if [ -f /etc/lightdm/lightdm.conf ]; then
+            sed -i 's/^autologin-user=/#autologin-user= (tabula-configurar: a conta compartilhada entra sozinha) /' \
+                /etc/lightdm/lightdm.conf
+        fi
     else
         rm -f "$LIGHTDM_CONF"
     fi

@@ -8,3 +8,12 @@ case ":${XDG_CONFIG_DIRS:-}:" in
         export XDG_CONFIG_DIRS
         ;;
 esac
+
+# Xfce's settings daemon (xfconfd) starts on demand and keeps the settings
+# folders of the session that started it. One left over from an earlier
+# session (for example the kid session) would hide Tabula's defaults, so stop
+# it here; it starts again with this session's folders when first needed.
+if command -v systemctl >/dev/null 2>&1; then
+    systemctl --user stop xfconfd.service >/dev/null 2>&1 || true
+fi
+pkill -u "$(id -u)" -x xfconfd >/dev/null 2>&1 || true

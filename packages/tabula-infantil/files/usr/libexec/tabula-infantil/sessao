@@ -5,6 +5,9 @@ set -u
 
 export XDG_CONFIG_DIRS="/etc/xdg/xdg-tabula-infantil:/etc/xdg/xdg-tabula:/etc/xdg"
 export XDG_CURRENT_DESKTOP=Tabula
+# Services started on demand (such as Xfce's settings daemon) get the same
+# folders as this session.
+dbus-update-activation-environment --systemd XDG_CONFIG_DIRS XDG_CURRENT_DESKTOP >/dev/null 2>&1 || true
 
 xdg-user-dirs-update >/dev/null 2>&1 || true
 mkdir -p "$HOME/Meus Trabalhos"
@@ -35,3 +38,6 @@ done
 
 kill "$agent" "$wm" 2>/dev/null
 wait
+# Do not leave this session's settings daemon for the next session.
+systemctl --user stop xfconfd.service >/dev/null 2>&1 || true
+pkill -u "$(id -u)" -x xfconfd >/dev/null 2>&1 || true
