@@ -1,7 +1,7 @@
 [Desktop Entry]
 Type=Application
-Name=GCompris: programming maze
-Name[pt_BR]=GCompris: labirinto de programação
+Name=GCompris: program the path
+Name[pt_BR]=GCompris: programe o caminho
 Comment=Put arrows in order to guide Tux out of the maze
 Comment[pt_BR]=Coloque as setas em ordem para levar o Tux até a saída
 Exec=/usr/libexec/tabula-infantil/gcompris --launch programmingMaze

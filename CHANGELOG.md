@@ -7,6 +7,7 @@ O Tabula segue o [Versionamento Semântico 2.0.0](https://semver.org/lang/pt-BR/
 ### Novidades
 
 - A Central da Escola reúne numa janela as tarefas do adulto: modo escola ou casa, criar contas, guardar o modelo do laboratório, ligar e desligar o filtro de sites, acompanhar as atualizações e salvar um relatório para quem ajuda com os computadores. Ela fica no menu da conta do adulto e pede a senha só para mudanças.
+- Guia "Primeira aula com o Tabula" para professores, com três planos de aula para a Educação Infantil e o 1º ano: contar com o GCompris, desenhar no Tux Paint e programar o caminho do Tux. Cada plano indica os objetivos da BNCC e da BNCC Computação que trabalha.
 
 ### Mudanças
 

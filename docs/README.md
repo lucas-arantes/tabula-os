@@ -5,6 +5,7 @@ Estes guias são para quem instala e cuida dos computadores: professores, coorde
 - [Instalar em um computador](instalar.md): do pendrive ao primeiro uso.
 - [Pendrive de laboratório](laboratorio.md): instalar vários computadores de uma vez, sem responder perguntas em cada um.
 - [Acompanhar a turma com o Veyon](veyon.md): ver e ajudar os computadores dos alunos a partir do computador do professor.
+- [Primeira aula com o Tabula](professores/primeira-aula.md): para o professor, com três planos de aula ligados à BNCC.
 - [Central da Escola](administrar.md): contas, modo laboratório, filtro de sites, atualizações e relatório de problemas, numa janela só.
 
 O Tabula está em versão de testes (alfa).
