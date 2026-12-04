@@ -105,6 +105,10 @@ for size in 16 24; do
     install -D -m 644 "$DESIGN/logo/tabula-mark-small.svg" "$ROOT/usr/share/icons/hicolor/${size}x${size}/apps/tabula.svg"
 done
 install -D -m 644 "$DESIGN/logo/tabula-mark.svg" "$ROOT/usr/share/icons/hicolor/scalable/apps/tabula.svg"
+# Tabula's own app icons (for example the kid launcher's PROGRAMAR tile).
+for icone in "$DESIGN"/icones/*.svg; do
+    install -D -m 644 "$icone" "$ROOT/usr/share/icons/hicolor/scalable/apps/$(basename "$icone")"
+done
 
 # Wallpapers, rendered once here: drawing the chalk texture at every login
 # takes seconds on old computers.

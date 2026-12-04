@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <title>Programar</title>
+  <!-- Tabula icon for the kid launcher's PROGRAMAR tile: arrow tiles leading to a star. CC BY-SA 4.0. -->
+  <rect x="16" y="16" width="224" height="224" rx="52" fill="#52ABA2"/>
+  <rect x="40" y="40" width="56" height="56" rx="14" fill="#F6F4EF"/>
+  <path d="M54.0 68.0H80.0M69.0 56.0L81.0 68.0L69.0 80.0" fill="none" stroke="#2F3E4E" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="104" y="40" width="56" height="56" rx="14" fill="#F6F4EF"/>
+  <path d="M132.0 54.0V80.0M120.0 69.0L132.0 81.0L144.0 69.0" fill="none" stroke="#2F3E4E" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="168" y="40" width="56" height="56" rx="14" fill="#F6F4EF" fill-opacity="0.35"/>
+  <rect x="40" y="104" width="56" height="56" rx="14" fill="#F6F4EF" fill-opacity="0.35"/>
+  <rect x="104" y="104" width="56" height="56" rx="14" fill="#F6F4EF"/>
+  <path d="M132.0 118.0V144.0M120.0 133.0L132.0 145.0L144.0 133.0" fill="none" stroke="#2F3E4E" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="168" y="104" width="56" height="56" rx="14" fill="#F6F4EF" fill-opacity="0.35"/>
+  <rect x="40" y="168" width="56" height="56" rx="14" fill="#F6F4EF" fill-opacity="0.35"/>
+  <rect x="104" y="168" width="56" height="56" rx="14" fill="#F6F4EF"/>
+  <path d="M118.0 196.0H144.0M133.0 184.0L145.0 196.0L133.0 208.0" fill="none" stroke="#2F3E4E" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="168" y="168" width="56" height="56" rx="14" fill="#F6F4EF"/>
+  <polygon points="196.0,176.0 201.3,188.7 215.0,189.8 204.6,198.8 207.8,212.2 196.0,205.0 184.2,212.2 187.4,198.8 177.0,189.8 190.7,188.7" fill="#E8A33D" stroke="#2F3E4E" stroke-width="3" stroke-linejoin="round"/>
+</svg>

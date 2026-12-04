@@ -2,6 +2,7 @@
 
 - `tokens.yaml`: cores, tipografia, espaçamentos, cantos, sombras e animações. Os temas e o instalador são gerados a partir dele, então as mudanças de cor e tamanho começam aqui.
 - `logo/`: a marca do Tabula em SVG. `tabula-mark-small*.svg` foi desenhada para 16 e 24 px; acima disso, use `tabula-mark*.svg`. As versões `-on-dark` são para fundos escuros. Em `logo/png/` ficam as versões em 16, 24, 32, 48 e 256 px.
+- `icones/`: ícones próprios do Tabula, como o do bloco PROGRAMAR no modo Infantil.
 - `wallpapers/`: um papel de parede para cada perfil e um padrão (`tabula.svg`), usado na tela de entrada e na sessão ao vivo.
 
 ## Fontes e licenças
