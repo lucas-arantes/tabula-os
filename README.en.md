@@ -1,6 +1,6 @@
 # Tabula
 
-*Every class starts from a clean slate.*
+*Free, in Portuguese and ready for class.*
 
 Tabula is a free, open-source Linux distribution for Brazilian schools and families. It comes in Brazilian Portuguese with educational apps preinstalled, and it is built to run well on school computers that cannot run Windows 11.
 

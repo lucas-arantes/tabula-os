@@ -60,6 +60,9 @@ python3 tools/versao.py --check || fail version
 step "design tokens"
 python3 design/gen_tokens.py --check || fail "design tokens"
 
+step "website"
+python3 tools/verificar-site.py || fail website
+
 step "translations"
 for po in packages/*/po/*.po; do msgfmt --check -o /dev/null "$po" || fail "$po"; done
 

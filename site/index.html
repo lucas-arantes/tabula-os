@@ -1,0 +1,358 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tabula: o computador da escola pronto para a aula</title>
+<meta name="description" content="O Tabula é um sistema gratuito, em português, para os computadores da escola e de casa. Funciona sem internet, não pede cadastro e roda em computadores antigos.">
+<meta name="theme-color" content="#2F3E4E">
+<link rel="icon" href="assets/img/tabula-mark.svg" type="image/svg+xml">
+<link rel="icon" href="assets/img/tabula-mark-32.png" type="image/png" sizes="32x32">
+<link rel="apple-touch-icon" href="assets/img/tabula-mark-256.png">
+<link rel="alternate" hreflang="pt-BR" href="index.html">
+<link rel="alternate" hreflang="en" href="en.html">
+<link rel="preload" href="assets/fonts/inter-regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/fonts/inter-bold.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="assets/css/site.css">
+</head>
+<body>
+<a class="pular" href="#conteudo">Pular para o conteúdo</a>
+
+<header class="topo">
+  <div class="limite">
+    <a class="marca" href="index.html">
+      <picture>
+        <source srcset="assets/img/tabula-lockup-on-dark.svg" media="(prefers-color-scheme: dark)">
+        <img src="assets/img/tabula-lockup.svg" width="822" height="256" alt="Tabula, página inicial">
+      </picture>
+    </a>
+    <nav class="menu" aria-label="Principal">
+      <ul>
+        <li><a href="#idades">Como funciona</a></li>
+        <li><a href="#escola">Na escola</a></li>
+        <li><a href="#professores">Professores</a></li>
+        <li><a href="#perguntas">Perguntas</a></li>
+        <li><a href="documentacao.html">Documentação</a></li>
+        <li><a href="en.html" lang="en" hreflang="en">English</a></li>
+      </ul>
+    </nav>
+  </div>
+</header>
+
+<main id="conteudo">
+
+<section class="heroi escuro" aria-labelledby="titulo">
+  <svg class="heroi-traco" viewBox="0 0 256 256" aria-hidden="true" focusable="false"><path d="M62 170C118 180 168 146 192 82" fill="none" stroke="#E8A33D" stroke-width="30" stroke-linecap="round"/></svg>
+  <div class="limite">
+    <div>
+      <p class="selo">Em desenvolvimento: versão de testes</p>
+      <h1 id="titulo">Gratuito, em português e pronto para a aula.</h1>
+      <p class="lead">O Tabula é um sistema para os computadores da escola e de casa. Já vem com aplicativos educativos e funciona bem nos computadores que a escola tem, inclusive nos que não aceitam o Windows 11.</p>
+      <div class="botoes">
+        <a class="botao botao-principal download-fechado" href="#baixar">Acompanhe o lançamento</a>
+        <a class="botao botao-principal download-aberto" href="#baixar">Baixar o Tabula</a>
+        <a class="botao botao-secundario" href="#idades">Veja como funciona</a>
+      </div>
+      <p class="nota">Funciona sem internet e não coleta dados de ninguém.</p>
+    </div>
+    <figure class="tela">
+      <picture>
+        <source type="image/webp" srcset="assets/img/infantil-640.webp 640w, assets/img/infantil-1280.webp 1280w" sizes="(min-width: 72rem) 38rem, (min-width: 60rem) 52vw, 100vw">
+        <img src="assets/img/infantil-640.png" width="1280" height="800" alt="Tela do modo Infantil do Tabula: três blocos brancos e grandes, com os nomes GCOMPRIS, TUX PAINT e PROGRAMAR em letra bastão, e um botão SAIR no canto.">
+      </picture>
+      <figcaption>O modo Infantil ocupa a tela inteira. Um clique no bloco abre o aplicativo.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="secao" aria-labelledby="por-que">
+  <div class="limite">
+    <div class="intro">
+      <h2 id="por-que">Feito para a rotina da escola</h2>
+      <p>O Tabula foi pensado para os problemas de todo laboratório de informática: licenças, computadores lentos, internet que cai e máquinas desarrumadas pela turma anterior.</p>
+    </div>
+    <ul class="cartoes">
+      <li class="cartao c-professor">
+        <span class="icone"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 12v9H4v-9"/><path d="M2 7h20v5H2z"/><path d="M12 21V7"/><path d="M12 7H7.5a2.5 2.5 0 1 1 0-5C11 2 12 7 12 7z"/><path d="M12 7h4.5a2.5 2.5 0 1 0 0-5C13 2 12 7 12 7z"/></svg></span>
+        <h3>Gratuito e sem cadastro</h3>
+        <p>Não há licença para pagar nem mensalidade. O Tabula e os aplicativos dele são livres, inclusive para uso na escola, e ninguém precisa de e-mail ou de conta na internet para usar o computador.</p>
+      </li>
+      <li class="cartao c-familia">
+        <span class="icone"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M2 2l20 20"/><path d="M8.5 16.5a5 5 0 0 1 7 0"/><path d="M5 12.9a10 10 0 0 1 5.2-2.7"/><path d="M19 12.9a10 10 0 0 0-2.3-1.6"/><path d="M2 8.8a15 15 0 0 1 4.2-2.6"/><path d="M10.7 5.1A15 15 0 0 1 22 8.8"/><path d="M12 20h.01"/></svg></span>
+        <h3>Funciona sem internet</h3>
+        <p>Os aplicativos educativos funcionam sem conexão. A internet só faz falta para navegar e para o computador receber as atualizações.</p>
+      </li>
+      <li class="cartao c-medio">
+        <span class="icone"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8"/><path d="M12 17v4"/></svg></span>
+        <h3>Usa os computadores que a escola já tem</h3>
+        <p>O Tabula funciona a partir de 2 GB de memória, inclusive em computadores que não recebem o Windows 11. Cada versão é testada com 2 GB de memória.</p>
+      </li>
+      <li class="cartao c-fundamental">
+        <span class="icone"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 12a9 9 0 0 1 15.5-6.2L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-15.5 6.2L3 16"/><path d="M3 21v-5h5"/></svg></span>
+        <h3>O laboratório se arruma sozinho</h3>
+        <p>Cada vez que alguém entra, a conta do aluno volta ao estado original. Os trabalhos salvos na pasta "Meus Trabalhos" continuam lá, e a próxima turma encontra o computador como ele deve estar.</p>
+      </li>
+      <li class="cartao c-infantil">
+        <span class="icone"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 22s8-3.5 8-10V5l-8-3-8 3v7c0 6.5 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg></span>
+        <h3>Filtro de sites para as crianças</h3>
+        <p>Nas contas das crianças e dos alunos, sites adultos ficam bloqueados e a busca segura do Google, do Bing e do YouTube fica ligada. A conta do adulto não tem filtro.</p>
+      </li>
+      <li class="cartao c-professor">
+        <span class="icone"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 9h8"/><path d="M8 13h5"/></svg></span>
+        <h3>Tudo em português</h3>
+        <p>Menus, aplicativos e guias vêm em português do Brasil. No GCompris, as atividades falam em português com as crianças.</p>
+      </li>
+    </ul>
+  </div>
+</section>
+
+<section class="secao secao-alt" aria-labelledby="idades">
+  <div class="limite">
+    <div class="intro">
+      <h2 id="idades">Uma conta para cada idade</h2>
+      <p>Na instalação, você escolhe quais faixas de idade vão usar o computador. Cada uma ganha uma conta sem senha, com os aplicativos certos para a idade. Um mesmo computador pode ter contas para várias idades.</p>
+    </div>
+
+    <div class="idade c-infantil">
+      <div>
+        <span class="etiqueta">Educação Infantil, de 2 a 5 anos</span>
+        <h3>Blocos grandes, fáceis de achar</h3>
+        <p>A tela inteira mostra três blocos com o nome em letra bastão: GCOMPRIS, TUX PAINT e PROGRAMAR. A criança não chega às configurações e não sai da conta por engano, porque o botão SAIR pede a senha de um adulto.</p>
+        <ul class="lista-check">
+          <li>GCompris, com atividades educativas e vozes em português</li>
+          <li>Tux Paint, para desenhar</li>
+          <li>Labirintos de programação para os primeiros passos</li>
+        </ul>
+      </div>
+      <figure class="tela">
+        <picture>
+          <source type="image/webp" srcset="assets/img/gcompris-640.webp 640w, assets/img/gcompris-1280.webp 1280w" sizes="(min-width: 72rem) 40rem, (min-width: 56rem) 55vw, 100vw">
+          <img src="assets/img/gcompris-640.png" width="1280" height="800" loading="lazy" decoding="async" alt="O GCompris aberto na área de números, com cartões ilustrados chamados Meu primeiro teclado, Compare números, Desenhe números, Contagem de itens e Leia a reta numérica.">
+        </picture>
+        <figcaption>As atividades de números do GCompris, em português.</figcaption>
+      </figure>
+    </div>
+
+    <div class="idade idade-invertida c-fundamental">
+      <div>
+        <span class="etiqueta">Ensino Fundamental, de 6 a 14 anos</span>
+        <h3>Uma área de trabalho simples</h3>
+        <p>A tela parece a de um computador comum, com menu e barra de tarefas. O menu mostra só os aplicativos escolhidos para essa idade.</p>
+        <ul class="lista-check">
+          <li>Atividades educativas e desenho</li>
+          <li>Treino de digitação</li>
+          <li>Editor de texto</li>
+        </ul>
+      </div>
+      <figure class="tela">
+        <picture>
+          <source type="image/webp" srcset="assets/img/desenho-640.webp 640w, assets/img/desenho-1280.webp 1280w" sizes="(min-width: 72rem) 40rem, (min-width: 56rem) 55vw, 100vw">
+          <img src="assets/img/desenho-640.png" width="1280" height="800" loading="lazy" decoding="async" alt="Área de trabalho do Tabula com a janela do Tux Paint aberta. No desenho, um sol amarelo, uma casa vermelha com porta marrom e grama verde. Embaixo, a barra de tarefas com o botão Iniciar.">
+        </picture>
+        <figcaption>O Tux Paint na conta do Fundamental.</figcaption>
+      </figure>
+    </div>
+
+    <ul class="cartoes">
+      <li class="cartao c-medio">
+        <span class="etiqueta">Ensino Médio, de 15 a 17 anos</span>
+        <h3>A área de trabalho completa</h3>
+        <p>Escritório para textos, planilhas e apresentações, e programação em Python com o Thonny.</p>
+      </li>
+      <li class="cartao c-professor">
+        <span class="etiqueta">Adulto: professor ou responsável</span>
+        <h3>A conta de quem cuida</h3>
+        <p>Escritório, acompanhamento da turma pelo computador do professor e a Central da Escola, onde ficam as configurações do computador.</p>
+      </li>
+    </ul>
+  </div>
+</section>
+
+<section class="secao" aria-labelledby="escola">
+  <div class="limite">
+    <div class="intro">
+      <h2 id="escola">Na escola ou em casa</h2>
+      <p>Um só pendrive de instalação serve para os dois casos. Na instalação, você diz onde o computador vai ser usado. Dá para mudar depois, na Central da Escola.</p>
+    </div>
+    <div class="colunas">
+      <div class="cartao c-fundamental">
+        <span class="icone"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 21h18"/><path d="M5 21V9l7-5 7 5v12"/><path d="M9 21v-6h6v6"/><path d="M10 10h4"/></svg></span>
+        <h3>Na escola</h3>
+        <ul class="lista-check">
+          <li>As contas dos alunos voltam ao estado original a cada entrada. Só a pasta "Meus Trabalhos" fica guardada.</li>
+          <li>Do computador dele, o professor vê as telas dos alunos, mostra a própria tela para a turma e trava os computadores quando precisa da atenção de todos.</li>
+          <li>Um pendrive de laboratório instala a sala inteira sem perguntas e dá um número a cada computador.</li>
+        </ul>
+      </div>
+      <div class="cartao c-familia">
+        <span class="icone"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 10l9-7 9 7"/><path d="M5 9v12h14V9"/><path d="M12 18s-3-1.8-3-4a1.7 1.7 0 0 1 3-1 1.7 1.7 0 0 1 3 1c0 2.2-3 4-3 4z"/></svg></span>
+        <h3>Em casa</h3>
+        <ul class="lista-check">
+          <li>Nada é apagado entre um uso e outro.</li>
+          <li>As crianças têm uma conta só delas, sem senha, e o adulto fica com a dele.</li>
+          <li>O computador da família recebe as mesmas atualizações de segurança, sozinho.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="secao secao-alt" aria-labelledby="central">
+  <div class="limite destaque-central">
+    <div>
+      <h2 id="central">A Central da Escola</h2>
+      <p>Quem cuida dos computadores não precisa decorar comandos. A Central da Escola junta numa janela as tarefas do adulto:</p>
+      <ul class="lista-check c-professor">
+        <li>escolher entre modo escola e modo casa e criar as contas de cada idade;</li>
+        <li>arrumar uma conta de aluno do jeito que quiser e guardar essa arrumação como modelo do laboratório;</li>
+        <li>ligar e desligar o filtro de sites;</li>
+        <li>ver quando o computador se atualizou pela última vez;</li>
+        <li>salvar um relatório para quem ajuda com os computadores, sem documentos, sites visitados nem senhas.</li>
+      </ul>
+      <p>A Central só aparece na conta do adulto. Olhar não pede senha, mas mudar qualquer coisa pede.</p>
+      <h3>Atualizações sem surpresa</h3>
+      <p>As correções de segurança entram sozinhas, todo dia, sem atrapalhar a aula. Uma versão nova do Tabula nunca entra sozinha: ela fica disponível nas férias de janeiro, e alguém da escola decide quando atualizar.</p>
+    </div>
+    <figure class="tela">
+      <picture>
+        <source type="image/webp" srcset="assets/img/central-450.webp 450w, assets/img/central-900.webp 900w" sizes="(min-width: 72rem) 41rem, (min-width: 60rem) 56vw, 100vw">
+        <img src="assets/img/central-600.png" width="900" height="668" loading="lazy" decoding="async" alt="A janela Central da Escola na página Contas e modo. Há uma escolha entre Escola e Casa e uma lista de contas: Educação Infantil, Alunos do Fundamental e Alunos do Médio, cada uma com o botão Criar conta. À esquerda, as páginas Laboratório, Filtro de sites, Atualizações, Sala de aula e Relatar um problema.">
+      </picture>
+      <figcaption>A Central da Escola na conta do adulto.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="secao" aria-labelledby="professores">
+  <div class="limite destaque-central">
+    <div>
+      <h2 id="professores">Material para o professor</h2>
+      <p>O guia "Primeira aula com o Tabula" é curto, feito para imprimir, e não pede conhecimento de informática. Ele explica o que as crianças veem, onde ficam os trabalhos e o que fazer se um computador travar.</p>
+      <p>Junto vêm três planos de aula para a Educação Infantil e o 1º ano. Cada plano indica os objetivos da BNCC e da BNCC Computação que trabalha.</p>
+      <ul class="cartoes planos">
+        <li class="cartao c-infantil"><a href="https://github.com/lucas-arantes/tabula-os/blob/main/docs/professores/plano-contar.md">Contar com o GCompris</a><span class="idade-plano">Relacionar números a quantidades. 4 e 5 anos.</span></li>
+        <li class="cartao c-infantil"><a href="https://github.com/lucas-arantes/tabula-os/blob/main/docs/professores/plano-desenhar.md">Desenhar no Tux Paint</a><span class="idade-plano">Desenho livre e uso do mouse. 4 e 5 anos.</span></li>
+        <li class="cartao c-infantil"><a href="https://github.com/lucas-arantes/tabula-os/blob/main/docs/professores/plano-programar.md">Programar o caminho do Tux</a><span class="idade-plano">Pôr instruções em ordem para chegar a um objetivo. 5 anos e 1º ano.</span></li>
+      </ul>
+      <p class="botoes"><a class="botao botao-secundario" href="https://github.com/lucas-arantes/tabula-os/blob/main/docs/professores/primeira-aula.md">Ler o guia Primeira aula com o Tabula</a></p>
+      <p>Você pode copiar, imprimir e adaptar o guia e os planos, desde que cite o Tabula e compartilhe as adaptações com a mesma licença (CC BY-SA 4.0).</p>
+    </div>
+    <figure class="tela">
+      <picture>
+        <source type="image/webp" srcset="assets/img/programar-640.webp 640w, assets/img/programar-1280.webp 1280w" sizes="(min-width: 72rem) 41rem, (min-width: 60rem) 56vw, 100vw">
+        <img src="assets/img/programar-640.png" width="1280" height="800" loading="lazy" decoding="async" alt="Atividade de programação do GCompris: o pinguim Tux sobre blocos de gelo e um peixe dois blocos à frente. A criança escolheu duas setas para a frente na área Função Principal e o botão OK espera para rodar.">
+      </picture>
+      <figcaption>No bloco PROGRAMAR, a criança põe as setas em ordem para levar o Tux até o peixe.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="secao secao-alt" aria-labelledby="perguntas">
+  <div class="limite">
+    <div class="intro">
+      <h2 id="perguntas">Perguntas frequentes</h2>
+    </div>
+    <div class="perguntas">
+      <details>
+        <summary>Quanto custa?</summary>
+        <p>Nada. O Tabula é software livre: a escola pode instalar em quantos computadores quiser, sem licença e sem mensalidade.</p>
+      </details>
+      <details>
+        <summary>Precisa de internet?</summary>
+        <p>Não para usar. Os aplicativos educativos funcionam sem conexão. Quando há internet, o computador recebe sozinho as atualizações de segurança.</p>
+      </details>
+      <details>
+        <summary>Precisa criar conta no Google ou na Microsoft?</summary>
+        <p>Não. As contas das crianças e dos alunos ficam no próprio computador e não têm senha. Só a conta do adulto tem senha.</p>
+      </details>
+      <details>
+        <summary>O meu computador serve?</summary>
+        <p>Ele precisa ser de 64 bits (Intel ou AMD), com pelo menos 2 GB de memória para a Educação Infantil e 32 GB de disco. Recomendamos 4 GB de memória. Para instalar, você vai precisar de um pendrive de 8 GB.</p>
+        <p>Dá para experimentar o Tabula direto do pendrive, sem mexer no que está instalado no computador.</p>
+      </details>
+      <details>
+        <summary>Posso manter o Windows?</summary>
+        <p>Pode. Na instalação, dá para pôr o Tabula ao lado do Windows e escolher qual sistema usar ao ligar o computador. Na versão de testes atual, essa opção ainda não foi testada.</p>
+      </details>
+      <details>
+        <summary>O Tabula pega vírus?</summary>
+        <p>Os vírus feitos para Windows não funcionam no Tabula. As atualizações de segurança são instaladas automaticamente.</p>
+      </details>
+      <details>
+        <summary>O Tabula coleta dados?</summary>
+        <p>Não. O sistema não envia informações sobre você nem sobre o uso do computador. Este site também não usa cookies nem contadores de visitas.</p>
+      </details>
+      <details>
+        <summary>Quem faz o Tabula?</summary>
+        <p>O Tabula é um projeto independente e de código aberto. O código, os guias e os planos de aula estão no GitHub, onde qualquer pessoa pode acompanhar o trabalho, relatar problemas e ajudar.</p>
+      </details>
+    </div>
+  </div>
+</section>
+
+<section class="secao" id="baixar" aria-labelledby="titulo-baixar">
+  <div class="limite baixar">
+    <div>
+      <h2 id="titulo-baixar"><span class="download-fechado">Quando vai dar para baixar?</span><span class="download-aberto">Baixar o Tabula</span></h2>
+      <div class="estado download-fechado">
+        <p>Ainda não. O Tabula está em fase de testes: a versão 0.2.0-alpha.1 já existe e a 0.3 está em desenvolvimento, mas o arquivo de instalação ainda não foi publicado.</p>
+        <p>Quando a primeira versão para experimentar estiver pronta, ela vai aparecer aqui e na página do projeto no SourceForge.</p>
+      </div>
+      <div class="botoes download-fechado">
+        <a class="botao botao-principal" href="https://github.com/lucas-arantes/tabula-os">Acompanhe no GitHub</a>
+        <a class="botao botao-secundario" href="https://sourceforge.net/projects/tabula-os/">Projeto no SourceForge</a>
+      </div>
+      <div class="estado download-aberto">
+        <p>O arquivo de instalação fica no SourceForge. Grave o arquivo num pendrive de 8 GB e siga o guia de instalação.</p>
+        <p>Esta ainda é uma versão de testes. Experimente primeiro em computadores de teste, antes de usar com a turma.</p>
+      </div>
+      <div class="botoes download-aberto">
+        <a class="botao botao-principal" href="https://sourceforge.net/projects/tabula-os/files/">Baixar no SourceForge</a>
+        <a class="botao botao-secundario" href="https://github.com/lucas-arantes/tabula-os/blob/main/docs/instalar.md">Guia de instalação</a>
+      </div>
+      <p>Quer saber mais sobre a instalação, o laboratório e como o Tabula é feito? Veja a <a href="documentacao.html">documentação</a>.</p>
+    </div>
+    <div class="cartao">
+      <h3>O que você vai precisar</h3>
+      <ul class="lista-check">
+        <li>Computador de 64 bits (Intel ou AMD)</li>
+        <li>2 GB de memória na Educação Infantil; 4 GB recomendados</li>
+        <li>32 GB de espaço em disco</li>
+        <li>Um pendrive de 8 GB para a instalação</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer class="rodape escuro">
+  <div class="limite">
+    <div>
+      <img src="assets/img/tabula-lockup-on-dark.svg" width="822" height="256" alt="Tabula">
+      <p>Um sistema gratuito para os computadores das escolas e das famílias brasileiras.</p>
+    </div>
+    <nav aria-label="Rodapé">
+      <h2>Saiba mais</h2>
+      <ul>
+        <li><a href="documentacao.html">Documentação</a></li>
+        <li><a href="https://github.com/lucas-arantes/tabula-os/blob/main/CHANGELOG.md">O que mudou em cada versão</a></li>
+        <li><a href="https://github.com/lucas-arantes/tabula-os/blob/main/CONTRIBUTING.md">Como ajudar</a></li>
+        <li><a href="en.html" lang="en" hreflang="en">English</a></li>
+      </ul>
+    </nav>
+    <div>
+      <h2>Projeto</h2>
+      <ul>
+        <li><a href="https://github.com/lucas-arantes/tabula-os">Código no GitHub</a></li>
+        <li><a href="https://sourceforge.net/projects/tabula-os/">Projeto no SourceForge</a></li>
+      </ul>
+    </div>
+    <div class="letras-miudas">
+      <p>Código sob a licença GNU GPL 3.0 ou posterior. Textos, planos de aula e arte sob a licença CC BY-SA 4.0. Este site não usa cookies, rastreadores nem contadores de visitas.</p>
+      <p>O Tabula usa como base o Debian e é um projeto independente, sem vínculo com o Projeto Debian nem com a Microsoft. Debian é marca registrada da Software in the Public Interest, Inc. Windows é marca registrada da Microsoft Corporation.</p>
+    </div>
+  </div>
+</footer>
+</body>
+</html>

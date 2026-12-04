@@ -1,6 +1,6 @@
 # Tabula
 
-*Toda aula começa do zero.*
+*Gratuito, em português e pronto para a aula.*
 
 O Tabula é um sistema gratuito para computadores de escolas e famílias brasileiras. Vem todo em português, com aplicativos educativos já instalados, e roda bem nos computadores que a escola já tem, inclusive os que não aceitam o Windows 11.
 

@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Documentação técnica do Tabula</title>
+<meta name="description" content="Instalação, pendrive de laboratório, Central da Escola, atualizações e como o Tabula é feito. Para quem instala e cuida dos computadores.">
+<meta name="theme-color" content="#2F3E4E">
+<link rel="icon" href="assets/img/tabula-mark.svg" type="image/svg+xml">
+<link rel="icon" href="assets/img/tabula-mark-32.png" type="image/png" sizes="32x32">
+<link rel="apple-touch-icon" href="assets/img/tabula-mark-256.png">
+<link rel="preload" href="assets/fonts/inter-regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/fonts/inter-bold.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="assets/css/site.css">
+</head>
+<body>
+<a class="pular" href="#conteudo">Pular para o conteúdo</a>
+
+<header class="topo">
+  <div class="limite">
+    <a class="marca" href="index.html">
+      <picture>
+        <source srcset="assets/img/tabula-lockup-on-dark.svg" media="(prefers-color-scheme: dark)">
+        <img src="assets/img/tabula-lockup.svg" width="822" height="256" alt="Tabula, página inicial">
+      </picture>
+    </a>
+    <nav class="menu" aria-label="Principal">
+      <ul>
+        <li><a href="index.html#idades">Como funciona</a></li>
+        <li><a href="index.html#escola">Na escola</a></li>
+        <li><a href="index.html#professores">Professores</a></li>
+        <li><a href="index.html#perguntas">Perguntas</a></li>
+        <li><a href="documentacao.html" aria-current="page">Documentação</a></li>
+        <li><a href="en.html" lang="en" hreflang="en">English</a></li>
+      </ul>
+    </nav>
+  </div>
+</header>
+
+<main id="conteudo">
+
+<div class="escuro cabeca-pagina">
+  <div class="limite">
+    <h1>Documentação técnica</h1>
+    <p>Para quem instala e cuida dos computadores, e para quem quer saber como o Tabula é feito. Os guias completos estão em português no repositório do projeto.</p>
+  </div>
+</div>
+
+<div class="limite doc">
+  <nav class="doc-indice" aria-label="Nesta página">
+    <h2>Nesta página</h2>
+    <ul>
+      <li><a href="#guias">Guias</a></li>
+      <li><a href="#requisitos">Requisitos</a></li>
+      <li><a href="#download">Download</a></li>
+      <li><a href="#instalar">Instalação</a></li>
+      <li><a href="#laboratorio">Pendrive de laboratório</a></li>
+      <li><a href="#central">Central da Escola</a></li>
+      <li><a href="#veyon">Sala de aula com o Veyon</a></li>
+      <li><a href="#atualizacoes">Atualizações e repositório</a></li>
+      <li><a href="#como-e-feito">Como o Tabula é feito</a></li>
+      <li><a href="#privacidade">Privacidade</a></li>
+      <li><a href="#contribuir">Como ajudar</a></li>
+    </ul>
+  </nav>
+
+  <div class="doc-conteudo">
+
+    <section aria-labelledby="guias">
+      <h2 id="guias">Guias</h2>
+      <p>Os guias são para professores, coordenadores e famílias. Não é preciso saber informática a fundo.</p>
+      <ul>
+        <li><a href="https://github.com/lucas-arantes/tabula-os/blob/main/docs/instalar.md">Instalar em um computador</a>: do pendrive ao primeiro uso.</li>
+        <li><a href="https://github.com/lucas-arantes/tabula-os/blob/main/docs/laboratorio.md">Pendrive de laboratório</a>: instalar vários computadores de uma vez, sem responder perguntas em cada um.</li>
+        <li><a href="https://github.com/lucas-arantes/tabula-os/blob/main/docs/veyon.md">Acompanhar a turma com o Veyon</a>: ver e ajudar os computadores dos alunos a partir do computador do professor.</li>
+        <li><a href="https://github.com/lucas-arantes/tabula-os/blob/main/docs/administrar.md">Central da Escola</a>: contas, modo laboratório, filtro de sites, atualizações e relatório de problemas.</li>
+        <li><a href="https://github.com/lucas-arantes/tabula-os/blob/main/docs/professores/primeira-aula.md">Primeira aula com o Tabula</a>: para o professor, com três planos de aula ligados à BNCC.</li>
+      </ul>
+    </section>
+
+    <section aria-labelledby="requisitos">
+      <h2 id="requisitos">Requisitos</h2>
+      <div class="tabela">
+        <table>
+          <caption class="visualmente-oculto">Requisitos para instalar o Tabula</caption>
+          <thead>
+            <tr><th scope="col">Item</th><th scope="col">Mínimo</th></tr>
+          </thead>
+          <tbody>
+            <tr><th scope="row">Processador</th><td>64 bits, Intel ou AMD (x86-64)</td></tr>
+            <tr><th scope="row">Memória</th><td>2 GB na conta da Educação Infantil; 4 GB recomendados</td></tr>
+            <tr><th scope="row">Disco</th><td>32 GB</td></tr>
+            <tr><th scope="row">Instalação</th><td>Pendrive de 8 GB ou mais (o arquivo tem cerca de 2,6 GB)</td></tr>
+            <tr><th scope="row">Inicialização</th><td>BIOS, UEFI ou UEFI com Secure Boot</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section aria-labelledby="download">
+      <h2 id="download">Download</h2>
+      <div class="download-fechado">
+        <p>Ainda não há arquivo para baixar. A versão de testes 0.2.0-alpha.1 está marcada no código, e a 0.3 está em desenvolvimento. Os arquivos de instalação vão ser publicados no <a href="https://sourceforge.net/projects/tabula-os/">SourceForge</a>, porque a imagem passa do limite de tamanho dos arquivos do GitHub.</p>
+      </div>
+      <div class="download-aberto">
+        <p>Os arquivos de instalação estão na <a href="https://sourceforge.net/projects/tabula-os/files/">página de arquivos do SourceForge</a>. Cada versão vem com um arquivo <code>SHA256SUMS</code>. Para conferir se o download chegou inteiro, rode na pasta dos dois arquivos:</p>
+        <pre><code>sha256sum -c SHA256SUMS</code></pre>
+        <p>Esta ainda é uma versão de testes, para experimentar em computadores e laboratórios de teste.</p>
+      </div>
+      <p>O que mudou em cada versão está no <a href="https://github.com/lucas-arantes/tabula-os/blob/main/CHANGELOG.md">registro de mudanças</a>, junto com o que ainda não foi testado e os problemas conhecidos.</p>
+    </section>
+
+    <section aria-labelledby="instalar">
+      <h2 id="instalar">Instalação</h2>
+      <p>O arquivo de instalação é uma imagem ISO híbrida. Grave a imagem num pendrive com o Rufus ou o balenaEtcher (no Windows) ou com o aplicativo Discos (no Linux) e ligue o computador pelo pendrive.</p>
+      <p>O Tabula abre primeiro sem mexer no computador, para você experimentar. Na área de trabalho, "Modo Infantil" mostra o que as crianças vão ver e "Instalar o Tabula" abre o instalador (Calamares), que pergunta:</p>
+      <ol>
+        <li>cidade e fuso horário (português do Brasil e teclado ABNT2 já vêm escolhidos);</li>
+        <li>uso: na escola ou em casa;</li>
+        <li>contas: quais faixas de idade vão usar o computador;</li>
+        <li>disco: apagar e deixar só o Tabula, ou instalar ao lado do Windows;</li>
+        <li>a conta do adulto que cuida do computador.</li>
+      </ol>
+      <p>A instalação ao lado do Windows ainda não foi testada nesta versão. O passo a passo, com as teclas para abrir o menu de inicialização, está no <a href="https://github.com/lucas-arantes/tabula-os/blob/main/docs/instalar.md">guia de instalação</a>.</p>
+    </section>
+
+    <section aria-labelledby="laboratorio">
+      <h2 id="laboratorio">Pendrive de laboratório</h2>
+      <p>O pendrive de laboratório instala uma sala inteira sem perguntas. Os computadores recebem os nomes <code>tabula-lab-01</code>, <code>tabula-lab-02</code> e assim por diante, já com as contas, o modo laboratório, o filtro de sites e o Veyon prontos. A instalação apaga todo o disco de cada computador.</p>
+      <p>O pendrive é preparado uma vez, no computador do professor, que já precisa ter o Tabula:</p>
+      <pre><code>sudo tabula-preparar-pendrive tabula-0.2.0-alpha.1-amd64.hybrid.iso /dev/sdb</code></pre>
+      <p>O programa pergunta o modo, as faixas de idade e a conta de adulto de cada computador, e só aceita gravar em pendrives. Veja o <a href="https://github.com/lucas-arantes/tabula-os/blob/main/docs/laboratorio.md">guia do pendrive de laboratório</a>.</p>
+    </section>
+
+    <section aria-labelledby="central">
+      <h2 id="central">Central da Escola</h2>
+      <p>A Central da Escola fica em Configurações, no menu da conta do adulto. As contas compartilhadas não a mostram. Ver as configurações não pede senha; para mudar, ela pede a senha do adulto e a guarda por alguns minutos.</p>
+      <figure class="tela">
+        <picture>
+          <source type="image/webp" srcset="assets/img/filtro-450.webp 450w, assets/img/filtro-900.webp 900w" sizes="(min-width: 60rem) 46rem, 100vw">
+          <img src="assets/img/filtro-450.png" width="900" height="668" loading="lazy" decoding="async" alt="A Central da Escola na página Filtro de sites, com um interruptor ligado e o texto: o filtro bloqueia sites adultos e liga a busca segura no Google, no Bing e no YouTube nas contas das crianças e dos alunos.">
+        </picture>
+        <figcaption>A página Filtro de sites da Central da Escola.</figcaption>
+      </figure>
+      <h3>O que ela faz</h3>
+      <ul>
+        <li>Contas e modo: modo escola ou casa, e criação das contas sem senha de cada faixa de idade. A Central cria contas, mas não apaga nenhuma.</li>
+        <li>Laboratório: guarda a arrumação atual de uma conta de aluno como o modelo que ela recupera a cada entrada.</li>
+        <li>Filtro de sites: liga e desliga o AdGuard DNS Família para todas as contas compartilhadas. Desligado, continua desligado depois de reiniciar.</li>
+        <li>Atualizações: versão, linha de correções, data da última atualização automática e aviso de reinício.</li>
+        <li>Sala de aula: mostra se o computador é do professor, de aluno, ou se o Veyon está desligado.</li>
+        <li>Relatar um problema: salva um arquivo de texto com a versão, as configurações, as peças do computador e os serviços com erro. O texto aparece inteiro antes de salvar.</li>
+      </ul>
+      <h3>Pelo terminal</h3>
+      <p>As mesmas tarefas funcionam no terminal, com a senha do adulto:</p>
+      <pre><code>sudo tabula-configurar --listar
+sudo tabula-configurar --contas medio
+sudo tabula-configurar --modo casa
+sudo tabula-laboratorio-restaurar --salvar-modelo alunos-fundamental
+sudo tabula-filtro-aplicar --estado
+tabula-central --relatorio &gt; relatorio.txt</code></pre>
+      <p>Os nomes das contas são <code>criancas</code>, <code>alunos-fundamental</code> e <code>alunos-medio</code>. Mais detalhes no <a href="https://github.com/lucas-arantes/tabula-os/blob/main/docs/administrar.md">guia da Central da Escola</a>.</p>
+    </section>
+
+    <section aria-labelledby="veyon">
+      <h2 id="veyon">Sala de aula com o Veyon</h2>
+      <p>Com o Veyon, o professor vê as telas dos alunos, mostra a própria tela para a turma e trava os computadores. Os computadores precisam estar na mesma rede.</p>
+      <p>O pendrive de laboratório já configura o computador do professor e os dos alunos. Em computadores instalados de outro jeito, o professor cria a chave com <code>sudo tabula-veyon professor</code> e copia a parte pública para cada aluno, que roda <code>sudo tabula-veyon aluno tabula.pem</code>. O <a href="https://github.com/lucas-arantes/tabula-os/blob/main/docs/veyon.md">guia do Veyon</a> explica o passo a passo.</p>
+    </section>
+
+    <section aria-labelledby="atualizacoes">
+      <h2 id="atualizacoes">Atualizações e repositório</h2>
+      <p>Todo dia, quando há internet, o computador instala sozinho as atualizações de segurança do Debian e as correções do Tabula.</p>
+      <p>Os pacotes do Tabula vêm de um repositório APT próprio e assinado. Cada versão tem a sua linha de correções (0.3, 0.4 e assim por diante): um computador na 0.3 recebe as correções da 0.3 e só passa para a 0.4 quando alguém decide atualizar. As versões novas chegam nas férias de janeiro.</p>
+      <p>Se o repositório do Tabula sair do ar, os computadores continuam recebendo as atualizações de segurança do Debian.</p>
+    </section>
+
+    <section aria-labelledby="como-e-feito">
+      <h2 id="como-e-feito">Como o Tabula é feito</h2>
+      <ul>
+        <li>A base é o Debian 13 "Trixie" estável, com o ambiente de trabalho Xfce no X11. Só para computadores x86 de 64 bits.</li>
+        <li>Cada personalização é um pacote Debian (<code>tabula-base</code>, <code>tabula-infantil</code>, <code>tabula-laboratorio</code> e outros), no modelo das Debian Pure Blends, o mesmo do Debian Edu.</li>
+        <li>Sempre que possível, o Tabula escolhe e configura programas que já existem. O código próprio, em Python com GTK, se limita ao lançador do modo Infantil, ao assistente de primeiro uso, à Central da Escola e ao modo laboratório.</li>
+        <li>A imagem ISO híbrida é gerada com o live-build, e a instalação usa o Calamares.</li>
+        <li>A cada mudança, a integração contínua gera a ISO e testa a inicialização em máquinas virtuais com 2 GB de memória (BIOS, UEFI e UEFI com Secure Boot), além de uma instalação completa pelo pendrive de laboratório.</li>
+        <li>As versões seguem o <a href="https://semver.org/lang/pt-BR/">Versionamento Semântico 2.0.0</a>.</li>
+      </ul>
+    </section>
+
+    <section aria-labelledby="privacidade">
+      <h2 id="privacidade">Privacidade</h2>
+      <p>O Tabula não coleta dados sobre quem usa o computador nem sobre o uso dele, e este site não usa cookies, rastreadores nem contadores de visitas.</p>
+      <p>Nas contas com filtro, as consultas de endereço dos sites passam pelo AdGuard DNS Família, que bloqueia os sites adultos e liga a busca segura. A conta do adulto não usa esse serviço.</p>
+    </section>
+
+    <section aria-labelledby="contribuir">
+      <h2 id="contribuir">Como ajudar</h2>
+      <p>Testar em computadores reais, contar como foi a aula, revisar textos, desenhar e programar são formas de ajudar. O <a href="https://github.com/lucas-arantes/tabula-os/blob/main/CONTRIBUTING.md">guia de contribuição</a> explica como, e os problemas podem ser relatados nas <a href="https://github.com/lucas-arantes/tabula-os/issues">issues do GitHub</a>.</p>
+      <p>Código sob a <a href="https://github.com/lucas-arantes/tabula-os/blob/main/LICENSE">GNU GPL 3.0 ou posterior</a>. Documentação, planos de aula e arte sob a <a href="https://github.com/lucas-arantes/tabula-os/blob/main/LICENSES/CC-BY-SA-4.0.txt">CC BY-SA 4.0</a>. Os programas de terceiros incluídos no Tabula mantêm as próprias licenças. A fonte Inter deste site está sob a <a href="assets/fonts/OFL.txt">SIL Open Font License 1.1</a>.</p>
+    </section>
+
+  </div>
+</div>
+
+</main>
+
+<footer class="rodape escuro">
+  <div class="limite">
+    <div>
+      <img src="assets/img/tabula-lockup-on-dark.svg" width="822" height="256" alt="Tabula">
+      <p>Um sistema gratuito para os computadores das escolas e das famílias brasileiras.</p>
+    </div>
+    <nav aria-label="Rodapé">
+      <h2>Saiba mais</h2>
+      <ul>
+        <li><a href="index.html">Página inicial</a></li>
+        <li><a href="https://github.com/lucas-arantes/tabula-os/blob/main/CHANGELOG.md">O que mudou em cada versão</a></li>
+        <li><a href="https://github.com/lucas-arantes/tabula-os/blob/main/CONTRIBUTING.md">Como ajudar</a></li>
+        <li><a href="en.html" lang="en" hreflang="en">English</a></li>
+      </ul>
+    </nav>
+    <div>
+      <h2>Projeto</h2>
+      <ul>
+        <li><a href="https://github.com/lucas-arantes/tabula-os">Código no GitHub</a></li>
+        <li><a href="https://sourceforge.net/projects/tabula-os/">Projeto no SourceForge</a></li>
+      </ul>
+    </div>
+    <div class="letras-miudas">
+      <p>Código sob a licença GNU GPL 3.0 ou posterior. Textos, planos de aula e arte sob a licença CC BY-SA 4.0. Este site não usa cookies, rastreadores nem contadores de visitas.</p>
+      <p>O Tabula é um projeto independente, sem vínculo com o Projeto Debian nem com a Microsoft. Debian é marca registrada da Software in the Public Interest, Inc. Windows é marca registrada da Microsoft Corporation.</p>
+    </div>
+  </div>
+</footer>
+</body>
+</html>

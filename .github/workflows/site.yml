@@ -1,0 +1,54 @@
+# Publishes the website in site/ to GitHub Pages.
+#
+# DRAFT, manual only: it never runs on push. Hosting is not decided yet.
+# Before the first run:
+#   1. In the repository settings, Pages > Source: "GitHub Actions".
+#   2. If the site gets its own domain, add it under Pages > Custom domain
+#      (GitHub keeps it in the Pages settings, so site/ needs no CNAME file).
+# Then run it from the Actions tab and type "publicar" to confirm.
+name: Site
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirmar:
+        description: 'Type "publicar" to publish site/ to GitHub Pages'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: inputs.confirmar == 'publicar'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      # actions/checkout cannot fetch from a SHA-256 repository yet.
+      - name: Check out
+        run: |
+          git init -q --object-format=sha256 .
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          git fetch -q --depth 1 origin "$GITHUB_SHA" || git fetch -q --depth 1 origin "$GITHUB_REF"
+          git checkout -q FETCH_HEAD
+      - name: Check the site
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends python3-yaml >/dev/null
+          python3 tools/verificar-site.py
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: deploy
+        uses: actions/deploy-pages@v4
