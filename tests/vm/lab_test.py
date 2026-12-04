@@ -229,6 +229,11 @@ def main() -> int:
     checks = {
         f"{args.session} session started": any(r.startswith(f"sessao-ok alvo={target}") for r in report),
         "named tabula-lab-01": "nome tabula-lab-01" in report,
+        # The kid session runs no screen locker; the desktop sessions of a shared
+        # account get the settings that turn the lock off.
+        "no screen lock for the shared account": args.session == "infantil"
+        or any(r.startswith("ambiente ") and "xdg-tabula-compartilhada" in r for r in report),
+        "only one screen locker": not any("light-locker" in r for r in report if r.startswith("bloqueio-tela")),
         "school mode with Infantil": any(r.startswith("modo escola contas infantil") for r in report),
         "lab reset on": any(r.startswith("laboratorio criancas") for r in report),
         "web filter on": any(r.startswith("filtro Filtro ligado") and "criancas" in r for r in report),

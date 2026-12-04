@@ -29,8 +29,12 @@ Depends: fonts-crosextra-caladea,
          xfce4-power-manager,
          xfce4-power-manager-plugins,
          xfce4-pulseaudio-plugin,
+         xfce4-screensaver,
          xfce4-whiskermenu-plugin,
          ${misc:Depends}
+# One screen locker only: xfce4-session recommends light-locker first, which
+# would run next to xfce4-screensaver and lock with a second, different screen.
+Conflicts: light-locker
 Recommends: atril,
             blueman,
             cups,
@@ -52,7 +56,6 @@ Recommends: atril,
             unattended-upgrades,
             vlc,
             xarchiver,
-            xfce4-screensaver,
             xfce4-screenshooter,
             xfce4-taskmanager
 Description: Tabula base system for all profiles

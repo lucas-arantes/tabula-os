@@ -1,0 +1,8 @@
+#!/bin/sh
+# live-build names the disc "Debian GNU/Linux ... Snapshot" in .disk/info, which
+# some tools show for the stick. Runs inside binary/, after live-build wrote it.
+set -e
+versao=${TABULA_VERSAO:-}
+versao=${versao%%+*}
+[ -d .disk ] || exit 0
+echo "Tabula ${versao:-dev} \"Trixie\" - amd64 LIVE Binary $(date -u +%Y%m%d-%H:%M)" > .disk/info

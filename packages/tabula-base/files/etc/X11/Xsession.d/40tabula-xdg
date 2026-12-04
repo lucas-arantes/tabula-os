@@ -9,6 +9,19 @@ case ":${XDG_CONFIG_DIRS:-}:" in
         ;;
 esac
 
+# Shared accounts (children and students) have no password, so their screen
+# must never lock: /etc/xdg/xdg-tabula-compartilhada turns the lock off. The
+# accounts are the USUARIO lines of the installed profiles.
+if grep -qsx "USUARIO=$(id -un)" /usr/share/tabula/perfis/*.conf; then
+    case ":${XDG_CONFIG_DIRS}:" in
+        *:/etc/xdg/xdg-tabula-compartilhada:*) ;;
+        *)
+            XDG_CONFIG_DIRS="/etc/xdg/xdg-tabula-compartilhada:${XDG_CONFIG_DIRS}"
+            export XDG_CONFIG_DIRS
+            ;;
+    esac
+fi
+
 # Xfce's settings daemon (xfconfd) starts on demand and keeps the settings
 # folders of the session that started it. One left over from an earlier
 # session (for example the kid session) would hide Tabula's defaults, so stop

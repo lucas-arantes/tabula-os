@@ -2,6 +2,14 @@
 
 O Tabula segue o [Versionamento Semântico 2.0.0](https://semver.org/lang/pt-BR/), e este arquivo segue o formato [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 
+## [Não publicado]
+
+### Mudanças
+
+- O sistema usa um só programa de bloqueio de tela, o do Xfce. Antes, dois programas podiam bloquear a tela, cada um com uma tela diferente.
+- As contas sem senha, das crianças e dos alunos, não bloqueiam mais a tela quando o computador fica parado.
+- O pendrive do Tabula se identifica como Tabula, e não mais como Debian.
+
 ## [0.2.0-alpha.1] - 2026-12-04
 
 Primeira versão de testes. Serve para experimentar em computadores e laboratórios de teste, ainda não para uso diário nas escolas.
