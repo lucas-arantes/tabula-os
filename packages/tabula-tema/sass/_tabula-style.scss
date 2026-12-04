@@ -47,11 +47,8 @@ $panel-hover:   if($light, $light-panel-hover, $dark-panel-hover);
   }
 }
 
-// The ID alone loses to Orchis's ".xfce4-panel.background button" padding.
 .xfce4-panel.background #whiskermenu-button {
-  min-width: 72px;
   margin: $space-xs;
-  padding: 0 $space-lg;
   border-radius: $radius-sm;
   background-color: $core-giz;
   color: $core-grafite;
@@ -60,5 +57,11 @@ $panel-hover:   if($light, $light-panel-hover, $dark-panel-hover);
   &:hover, &:checked {
     background-color: lighten($core-giz, 6%);
     color: $core-grafite;
+  }
+
+  // Whisker Menu styles its own button at a higher priority than any theme
+  // and removes the button's padding, so the space goes on the label.
+  label {
+    padding: 0 $space-md;
   }
 }
