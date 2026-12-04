@@ -1,11 +1,12 @@
 # Site do Tabula
 
-Páginas estáticas em HTML e CSS, sem JavaScript e sem etapa de build. Os links são relativos, então o site funciona em qualquer endereço: num domínio próprio, numa subpasta do GitHub Pages ou aberto direto do disco.
+Páginas estáticas em HTML e CSS, sem etapa de build. O único JavaScript é o do botão de tema; sem ele, o site funciona igual, só que sempre no tema claro. Os links são relativos, então o site funciona em qualquer endereço: num domínio próprio, numa subpasta do GitHub Pages ou aberto direto do disco.
 
 - `index.html`: página principal, em português.
 - `documentacao.html`: instalação, laboratório, Central da Escola, atualizações e como o Tabula é feito.
 - `en.html`: resumo em inglês.
 - `assets/css/site.css`: o único estilo. As cores vêm de `design/tokens.yaml`.
+- `assets/js/tema.js`: o botão de tema no topo. O site abre no tema claro; quem escolhe o escuro tem a escolha guardada no próprio navegador (`localStorage`), sem enviar nada a lugar nenhum.
 - `assets/fonts/`: Inter (regular, seminegrito e negrito), só com os caracteres latinos, sob a [SIL Open Font License 1.1](assets/fonts/OFL.txt).
 - `assets/img/`: logo e capturas de tela.
 

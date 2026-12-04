@@ -10,7 +10,8 @@ For each HTML page:
   - local links, images and stylesheets point at files that exist, and
     #fragments point at ids that exist in the target page;
   - nothing is loaded from another site (no CDNs, fonts, analytics): only
-    <a href> may point outside, and there is no <script> or inline style;
+    <a href> may point outside; scripts are local files (no inline code)
+    and there is no inline style;
   - the visible text has no em or en dashes (house style for public text).
 
 For the stylesheet:
@@ -38,7 +39,14 @@ import gen_tokens  # noqa: E402
 
 VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"}
 # Attributes that load something; they must stay on this site.
-LOADS = {("link", "href"), ("img", "src"), ("source", "src"), ("source", "srcset"), ("img", "srcset")}
+LOADS = {
+    ("link", "href"),
+    ("img", "src"),
+    ("img", "srcset"),
+    ("source", "src"),
+    ("source", "srcset"),
+    ("script", "src"),
+}
 
 # Text/background pairs the stylesheet uses, by token name: (fg, bg, minimum).
 # 4.5 is WCAG AA for body text, 3 for large text, focus rings and control borders.
@@ -111,6 +119,7 @@ class Page(HTMLParser):
         self.lang: str | None = None
         self.text: list[tuple[str, int]] = []
         self.skip_text = 0
+        self.in_script = False
 
     def error_at(self, message: str) -> None:
         self.errors.append(f"line {self.getpos()[0]}: {message}")
@@ -120,8 +129,8 @@ class Page(HTMLParser):
         a = dict(attrs)
         if tag == "html":
             self.lang = a.get("lang")
-        if tag == "script":
-            self.error_at("<script> is not allowed (the site works without JavaScript)")
+        if tag == "script" and not a.get("src"):
+            self.error_at("inline <script>; put the code in a file under assets/js/")
         if "style" in a:
             self.error_at(f"inline style on <{tag}>; use site.css")
         if "id" in a and a["id"]:
@@ -139,8 +148,9 @@ class Page(HTMLParser):
                 urls = [part.split()[0] for part in value.split(",") if part.strip()] if name == "srcset" else [value]
                 for url in urls:
                     self.refs.append((f"{tag}.{name}", url, line))
-        if tag in ("style", "title", "svg"):
-            self.skip_text += tag != "title"
+        if tag in ("style", "svg", "script"):
+            self.skip_text += 1
+        self.in_script = tag == "script"
         if tag not in VOID:
             self.stack.append((tag, line))
 
@@ -160,10 +170,13 @@ class Page(HTMLParser):
         open_tag, open_line = self.stack.pop()
         if open_tag != tag:
             self.error_at(f"</{tag}> closes <{open_tag}> opened on line {open_line}")
-        if tag in ("style", "svg"):
+        if tag in ("style", "svg", "script"):
             self.skip_text -= 1
+        self.in_script = False
 
     def handle_data(self, data: str) -> None:
+        if self.in_script and data.strip():
+            self.error_at("inline code in <script>; put it in a file under assets/js/")
         if not self.skip_text and data.strip():
             self.text.append((data, self.getpos()[0]))
 
