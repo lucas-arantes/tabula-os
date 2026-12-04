@@ -1,0 +1,41 @@
+# Acompanhar a turma com o Veyon
+
+O Veyon deixa o professor ver as telas dos alunos, mostrar a própria tela para a turma e travar os computadores para chamar a atenção. Ele só funciona com os computadores na mesma rede.
+
+## Computador do professor
+
+Se você preparou um [pendrive de laboratório](laboratorio.md), este computador já é o do professor. Se não, rode uma vez no Terminal:
+
+```bash
+sudo tabula-veyon professor
+```
+
+Isso cria a chave do professor e salva a parte pública em `/var/lib/tabula/veyon/tabula.pem`.
+
+## Computadores dos alunos
+
+Os computadores instalados com o pendrive de laboratório já confiam na chave do professor. Em um computador instalado de outro jeito, copie o arquivo `tabula.pem` para ele (por exemplo, num pendrive) e rode:
+
+```bash
+sudo tabula-veyon aluno tabula.pem
+```
+
+Nos computadores que não são de aluno, o Veyon fica desligado e não gasta memória.
+
+## Montar a lista da turma
+
+No computador do professor, adicione os computadores dos alunos pelo nome. Com o pendrive de laboratório conectado, a lista já está pronta no arquivo `instalados.txt`:
+
+```bash
+sudo tabula-veyon turma adicionar $(cut -d' ' -f1 /media/$USER/TABULALAB/instalados.txt)
+```
+
+Também dá para digitar os nomes:
+
+```bash
+sudo tabula-veyon turma adicionar tabula-lab-01 tabula-lab-02 tabula-lab-03
+```
+
+Depois, abra o **Veyon Master** pelo menu Iniciar. Os computadores aparecem na sala "Laboratório".
+
+Para conferir a função de um computador: `sudo tabula-veyon estado`.

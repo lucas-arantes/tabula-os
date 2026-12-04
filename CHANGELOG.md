@@ -1,0 +1,36 @@
+# Mudanças
+
+O Tabula segue o [Versionamento Semântico 2.0.0](https://semver.org/lang/pt-BR/), e este arquivo segue o formato [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
+
+## [0.2.0-alpha.1] - não publicada
+
+Primeira versão de testes. Serve para experimentar em computadores e laboratórios de teste, ainda não para uso diário nas escolas.
+
+### Novidades
+
+- Um só arquivo de instalação para escola e casa. O instalador pergunta onde o computador vai ser usado e quais faixas de idade vão usá-lo.
+- Modo Infantil: tela cheia com ícones grandes e letra bastão, com GCompris (com vozes em português), Tux Paint e PROGRAMAR, que abre os labirintos de programação do GCompris. Para sair, um adulto digita a senha.
+- Contas para crianças de 6 a 14 anos (área de trabalho simples, com atividades, desenho, digitação e editor de texto) e para adolescentes de 15 a 17 anos (escritório e programação em Python com o Thonny).
+- Modo laboratório: na escola, as contas dos alunos voltam ao estado original a cada entrada. A pasta "Meus Trabalhos" é mantida.
+- Filtro de sites para as contas das crianças e dos alunos, com o AdGuard DNS Família: bloqueia sites adultos e liga a busca segura no Google, no Bing e no YouTube.
+- Veyon para o professor acompanhar os computadores da turma.
+- Pendrive de laboratório: instala uma sala inteira sem perguntas, numerando os computadores.
+- Visual do Tabula: tema claro com a barra Lousa e o botão Iniciar em Giz, ícones, papéis de parede, tela de entrada, menu de inicialização e tela de carregamento.
+- Funciona sem internet e não coleta dados. As atualizações de segurança são instaladas sozinhas.
+
+### Testado
+
+- Em máquinas virtuais com 2 GB de memória: o sistema ao vivo inicia em BIOS, UEFI e UEFI com Secure Boot, e as sessões do adulto, do modo Infantil, do Fundamental e do Médio abrem.
+- Instalação completa pelo pendrive de laboratório, seguida da primeira inicialização do computador instalado.
+
+### Ainda não testado
+
+- A instalação pelo instalador gráfico (Calamares) do começo ao fim, incluindo as telas "Uso" e "Contas" e a instalação ao lado do Windows.
+- O Veyon entre dois computadores reais.
+- Computadores reais de escola, como os da Positivo.
+
+### Problemas conhecidos
+
+- Quando um site é bloqueado pelo filtro, aparece a página de bloqueio do AdGuard, que pode estar em inglês.
+- Algumas tarefas de administração ainda precisam do Terminal. Veja os [guias](docs/README.md).
+- O aplicativo de escritório padrão ainda não foi escolhido; por enquanto é o LibreOffice.

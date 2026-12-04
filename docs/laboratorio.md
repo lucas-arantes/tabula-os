@@ -1,0 +1,42 @@
+# Pendrive de laboratório
+
+Com um pendrive de laboratório, você instala o Tabula em todos os computadores de uma sala sem responder perguntas em cada um. Os computadores recebem os nomes `tabula-lab-01`, `tabula-lab-02` e assim por diante, já com as contas, o modo laboratório, o filtro de sites e o Veyon prontos.
+
+**Atenção:** a instalação de laboratório apaga todo o disco de cada computador.
+
+## 1. Preparar o pendrive
+
+Faça isso uma vez, no computador do professor, que já precisa ter o Tabula instalado. Você vai precisar do arquivo `.iso` do Tabula e de um pendrive de 8 GB ou mais.
+
+Conecte o pendrive, abra o Terminal e descubra o nome dele:
+
+```bash
+lsblk -o NAME,SIZE,MODEL,TRAN
+```
+
+O pendrive é o que tem `usb` na última coluna, por exemplo `sdb`. Depois rode, trocando o nome do arquivo e do pendrive:
+
+```bash
+sudo tabula-preparar-pendrive tabula-0.2.0-alpha.1-amd64.hybrid.iso /dev/sdb
+```
+
+O programa pergunta se o uso é na escola ou em casa, quais faixas de idade vão ter conta (por exemplo `infantil,fundamental`) e o nome e a senha da conta de adulto que cada computador vai ter.
+
+Para não apagar o disco errado, ele só aceita pendrives e pede que você digite `APAGAR` antes de gravar. No fim, o pendrive também leva a chave do Veyon deste computador, para que o professor possa acompanhar a turma.
+
+## 2. Instalar cada computador
+
+1. Conecte o pendrive e ligue o computador pelo pendrive (veja o passo 2 de [Instalar em um computador](instalar.md)).
+2. No menu do Tabula, escolha **"Instalar no laboratório (apaga o disco)"**.
+3. A tela mostra qual disco será apagado e conta 15 segundos. Para cancelar, aperte qualquer tecla: o Tabula abre normalmente, sem instalar nada.
+4. A instalação leva poucos minutos. No fim, o computador reinicia. Tire o pendrive e leve para o próximo.
+
+O instalador não continua se o computador tiver mais de um disco interno, para não arriscar apagar o disco errado.
+
+## 3. Depois
+
+O pendrive guarda a lista dos computadores instalados no arquivo `instalados.txt`. Para acompanhá-los pelo Veyon, conecte o pendrive no computador do professor e veja [Acompanhar a turma com o Veyon](veyon.md).
+
+## Se algo der errado
+
+A tela explica o problema e espera você apertar uma tecla. Cada tentativa deixa um registro na pasta `registros` do pendrive, que pode ser aberta em qualquer computador. Mande esse arquivo junto quando [relatar um problema](../CONTRIBUTING.md#relatar-um-problema).

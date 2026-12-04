@@ -4,8 +4,9 @@
 
 O Tabula é um sistema gratuito para computadores de escolas e famílias brasileiras. Vem todo em português, com aplicativos educativos já instalados, e roda bem nos computadores que a escola já tem, inclusive os que não aceitam o Windows 11.
 
-> **Situação atual:** em desenvolvimento. Ainda não há versão para baixar.
-> A primeira versão de testes é dedicada à Educação Infantil, em um computador por vez.
+> **Situação atual:** a primeira versão de testes, 0.2.0-alpha.1, está quase pronta, mas ainda não há arquivo para baixar.
+> Ela serve para experimentar em computadores e laboratórios de teste, ainda não para o dia a dia da escola.
+> Veja o que mudou em [CHANGELOG.md](CHANGELOG.md) e como instalar nos [guias](docs/README.md).
 
 *English summary: [README.en.md](README.en.md).*
 
@@ -15,23 +16,23 @@ O Tabula é um sistema gratuito para computadores de escolas e famílias brasile
 - Não há nada para pagar nem piratear. O sistema e os aplicativos são livres e gratuitos, inclusive para uso na escola.
 - Computadores antigos voltam a ficar rápidos: o Tabula funciona a partir de 2 GB de memória.
 - Os aplicativos educativos funcionam sem internet.
-- *(Planejado)* O laboratório se arruma sozinho. Quando o aluno sai, o computador volta ao estado original, e os trabalhos ficam guardados em "Meus Trabalhos".
+- O laboratório se arruma sozinho. A cada entrada, a conta do aluno volta ao estado original, e os trabalhos ficam guardados em "Meus Trabalhos".
+- As contas das crianças e dos alunos têm filtro de sites, e o professor acompanha a turma pelo Veyon.
 - Menu, barra de tarefas e janelas funcionam do jeito que professores e alunos já conhecem.
 - O Tabula não coleta dados sobre você nem sobre o uso do computador.
 
-## Perfis
+## Na escola ou em casa
 
-Cada computador é preparado para quem vai usá-lo.
+Um só arquivo de instalação serve para os dois casos. Na instalação, você escolhe onde o computador vai ser usado e quais faixas de idade vão usá-lo. Um mesmo computador pode ter contas para várias idades, cada uma com os aplicativos certos.
 
-| Perfil | Para quem | Situação |
+| Conta | Para quem | O que tem |
 |---|---|---|
-| Infantil | Crianças da Educação Infantil. Tela cheia com ícones grandes e letra bastão, sem acesso às configurações. | Em desenvolvimento |
-| Fundamental | Alunos do Ensino Fundamental. | Planejado |
-| Médio | Alunos do Ensino Médio. | Planejado |
-| Professor | Gestão da sala de aula, painel da escola e aplicativos de escritório. | Planejado |
-| Família | Uso em casa, com controle dos pais. | Planejado |
+| Infantil | Crianças de 2 a 5 anos | Tela cheia com ícones grandes e letra bastão, sem acesso às configurações: GCompris (com vozes em português), Tux Paint e labirintos de programação. |
+| Fundamental | Crianças de 6 a 14 anos | Área de trabalho simples, com atividades, desenho, treino de digitação e editor de texto. |
+| Médio | Adolescentes de 15 a 17 anos | Área de trabalho completa, com escritório e programação em Python. |
+| Adulto | Professor ou responsável | Escritório, acompanhamento da turma com o Veyon e o pendrive de laboratório. |
 
-O perfil Infantil começa com o GCompris, que traz atividades educativas para crianças de 2 a 10 anos, e o Tux Paint, para desenhar.
+Na escola, as contas dos alunos voltam ao estado original a cada entrada. Em casa, nada é apagado entre um uso e outro. A Central da Escola, com telas para essas configurações, está planejada.
 
 ## O que você vai precisar
 
@@ -40,16 +41,17 @@ O perfil Infantil começa com o GCompris, que traz atividades educativas para cr
 - 32 GB de espaço em disco.
 - Um pendrive de 8 GB para a instalação.
 
-Dá para experimentar o Tabula direto do pendrive, sem mexer no computador. Na hora de instalar, você vai escolher entre a **Instalação rápida**, que apaga o disco e deixa só o Tabula, e a opção **Ao lado do Windows**, em que você escolhe qual sistema usar ao ligar o computador.
+Dá para experimentar o Tabula direto do pendrive, sem mexer no computador. Na hora de instalar, você pode apagar o disco e deixar só o Tabula, ou instalar ao lado do Windows e escolher qual sistema usar ao ligar o computador. Para um laboratório inteiro, o [pendrive de laboratório](docs/laboratorio.md) instala todos os computadores sem perguntas.
 
 ## Como o Tabula é feito
 
 Para quem tem interesse técnico:
 
 - A base é o Debian 13 "Trixie" estável, com o ambiente de trabalho Xfce.
-- Cada personalização é um pacote Debian (`tabula-base`, `tabula-infantil`, …) distribuído por um repositório APT próprio. É o modelo das *Debian Pure Blends*, o mesmo do Debian Edu.
+- Cada personalização é um pacote Debian (`tabula-base`, `tabula-infantil`, `tabula-laboratorio`, …). É o modelo das *Debian Pure Blends*, o mesmo do Debian Edu. O repositório APT próprio ainda está por vir; por enquanto, os pacotes vêm dentro da ISO.
 - Sempre que possível, escolhemos e configuramos programas que já existem. Só escrevemos código novo onde não há alternativa: o lançador infantil, o assistente de primeiro uso, a Central da Escola (painel de administração) e o modo laboratório.
-- A imagem ISO híbrida é gerada com live-build, e a instalação usa o Calamares.
+- A imagem ISO híbrida é gerada com live-build, e a instalação usa o Calamares. A cada mudança, a integração contínua gera a ISO e testa a inicialização em máquinas virtuais com 2 GB de memória, além de uma instalação completa pelo pendrive de laboratório.
+- As versões seguem o [Versionamento Semântico 2.0.0](https://semver.org/lang/pt-BR/).
 
 ## Princípios
 

@@ -4,8 +4,8 @@
 
 Tabula is a free, open-source Linux distribution for Brazilian schools and families. It comes in Brazilian Portuguese with educational apps preinstalled, and it is built to run well on school computers that cannot run Windows 11.
 
-> **Status:** in development. Nothing to download yet. The first alpha targets
-> Educação Infantil (early childhood education) on a single PC.
+> **Status:** the first alpha, 0.2.0-alpha.1, is nearly ready; nothing to download yet.
+> It is for trying out on test computers and labs, not yet for daily school use.
 
 The main documentation is in Portuguese: see [README.md](README.md).
 
@@ -17,7 +17,7 @@ It follows the Debian Pure Blend approach used by Debian Edu: every customizatio
 
 We select, configure and document existing software wherever we can. Original code (Python + GTK) is limited to a full-screen kid launcher, a first-run assistant, an admin panel and the glue for lab mode.
 
-There are five profiles: Infantil, Fundamental, Médio, Professor (teachers) and Família (home use). The installer is a hybrid live ISO built with live-build, using Calamares to either erase the disk or install alongside Windows.
+One ISO serves schools and homes: the installer asks where the computer will be used and which age groups use it. Each age group gets a shared account with its own session (Infantil, Fundamental, Médio), next to the adult's account. In school mode, student accounts reset to a clean state at every login (keeping "Meus Trabalhos"), children's and students' accounts go through a DNS filter (AdGuard DNS Family), and teachers can follow the lab with Veyon. A "lab USB stick" installs a whole room without questions. The installer is a hybrid live ISO built with live-build, using Calamares. Versions follow Semantic Versioning 2.0.0.
 
 Tabula works offline, sends no telemetry, and ships with accessibility enabled by default.
 
