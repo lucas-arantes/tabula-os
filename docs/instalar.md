@@ -28,7 +28,7 @@ O Tabula abre sem mexer no computador. Na área de trabalho há dois ícones:
 O instalador faz algumas perguntas:
 
 1. Idioma, local e teclado já vêm em português do Brasil, com o fuso de São Paulo e o teclado ABNT2. Escolha sua cidade se o fuso for outro.
-2. Em "Uso", escolha "Na escola" ou "Em casa". Na escola, as contas dos alunos voltam ao estado original a cada entrada. Em casa, nada é apagado entre um uso e outro.
+2. Em "Uso", escolha "Na escola" ou "Em casa". Na escola, as contas dos alunos voltam ao estado original a cada entrada. Em casa, nada é apagado entre um uso e outro, e depois dá para pôr um limite de tempo por dia nas contas das crianças pela Central da Escola.
 3. Em "Contas", marque as faixas de idade que vão usar o computador: crianças de 2 a 5 anos, de 6 a 14 anos ou adolescentes de 15 a 17 anos. Cada faixa vira uma conta sem senha, com os aplicativos certos para a idade.
 4. No disco, há duas opções principais. Apagar o disco deixa só o Tabula no computador. Instalar ao lado mantém o Windows, e ao ligar você escolhe qual usar.
 5. Por fim, crie a conta do adulto que cuida do computador (na escola, o professor). Guarde bem a senha: ela é pedida para sair do modo Infantil e para mudar configurações.
@@ -39,5 +39,5 @@ A instalação leva alguns minutos. No fim, tire o pendrive e reinicie.
 
 - Se o computador tem só uma conta de criança ou aluno, ela entra sozinha ao ligar. Se tem mais de uma, a tela de entrada mostra todas para cada pessoa escolher a sua.
 - O trabalho das crianças fica na pasta "Meus Trabalhos", que nunca é apagada.
-- As contas das crianças e dos alunos passam por um filtro de sites: sites adultos ficam bloqueados e a busca segura do Google, do Bing e do YouTube fica ligada. A conta do adulto não tem filtro.
+- As contas das crianças e dos alunos passam por um filtro de sites: sites adultos ficam bloqueados e a busca segura fica sempre ligada em buscadores como Google, Bing e Yandex, no YouTube e em outros sites que têm busca segura. A conta do adulto não tem filtro. No modo casa, a Central da Escola permite tirar o filtro de uma conta.
 - As atualizações de segurança são instaladas sozinhas quando há internet.

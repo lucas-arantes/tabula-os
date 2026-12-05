@@ -8,7 +8,9 @@ from __future__ import annotations
 
 import datetime as dt
 import pwd
+import re
 import shlex
+import unicodedata
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -20,6 +22,15 @@ MODO = "etc/tabula/modo"
 CONTAS = "etc/tabula/contas"
 LABORATORIO = "etc/tabula/laboratorio"
 FILTRO_DESLIGADO = "etc/tabula/filtro/desligado"
+FILTRO_BLOQUEADOS = "etc/tabula/filtro/bloqueados"
+FILTRO_LIBERADOS = "etc/tabula/filtro/liberados"
+FILTRO_SEM_FILTRO = "etc/tabula/filtro/sem-filtro"
+FILTRO_LISTAS = "usr/sbin/tabula-filtro-listas"
+TEMPO = "etc/tabula/tempo"
+TEMPO_APLICAR = "usr/sbin/tabula-tempo-aplicar"
+# Keep equal to MINIMO/MAXIMO in tabula-tempo-aplicar.
+TEMPO_MINIMO = 15
+TEMPO_MAXIMO = 720
 VEYON = "etc/tabula/veyon"
 FONTE_TABULA = "etc/apt/sources.list.d/tabula.sources"
 LINHA = "usr/share/tabula/linha.conf"
@@ -69,6 +80,7 @@ class Perfil:
     laboratorio: bool
     filtro: bool
     criada: bool
+    tempo: bool = False
 
     def nome(self, modo: str | None) -> str:
         return self.nome_casa if modo == "casa" else self.nome_escola
@@ -92,6 +104,7 @@ def perfis(raiz: Path = RAIZ, usuario_existe: Callable[[str], bool] = usuario_ex
                 laboratorio=valores.get("LABORATORIO", "nao") == "sim",
                 filtro=valores.get("FILTRO", "sim") == "sim",
                 criada=usuario_existe(usuario),
+                tempo=valores.get("TEMPO", "nao") == "sim",
             )
         )
 
@@ -102,13 +115,42 @@ def perfis(raiz: Path = RAIZ, usuario_existe: Callable[[str], bool] = usuario_ex
     return sorted(encontrados, key=ordem)
 
 
-def modo(raiz: Path = RAIZ) -> str | None:
-    """ "escola" or "casa", or None before tabula-configurar ever ran."""
+def _primeira_linha(caminho: Path) -> str | None:
+    """The file's first line exactly as written (no blanks or CR stripped), or None.
+
+    Bytes, split before decoding: the shell tools read the first line with `head -n 1`, so what
+    follows it, invalid UTF-8 included, must not change the answer. read_text() would also turn
+    "\r\n" into "\n" (universal newlines)."""
     try:
-        valor = (raiz / MODO).read_text(encoding="utf-8").strip()
+        linha = caminho.read_bytes().split(b"\n", 1)[0]
     except OSError:
         return None
+    try:
+        return linha.decode("utf-8")
+    except UnicodeError:
+        return None
+
+
+def modo(raiz: Path = RAIZ) -> str | None:
+    """ "escola" or "casa", or None before tabula-configurar ever ran.
+
+    Only the first line counts, exactly as written: anything but a first line of exactly "casa" is
+    not home mode, as in tabula-filtro-aplicar and tabula-tempo-aplicar, so a damaged file never
+    turns the home-mode choices on."""
+    valor = _primeira_linha(raiz / MODO)
     return valor if valor in ("escola", "casa") else None
+
+
+def ids_contas(raiz: Path = RAIZ) -> list[str]:
+    """The profile ids in /etc/tabula/contas, as the shell tools split them.
+
+    Any ASCII blank separates ids (a CR from a hand edit included, as `tr -s '[:space:]'` does), and
+    a byte that is not UTF-8 never raises: such an id just matches no profile."""
+    try:
+        dados = (raiz / CONTAS).read_bytes()
+    except OSError:
+        return []
+    return list(dict.fromkeys(parte.decode("utf-8", errors="replace") for parte in dados.split()))
 
 
 def contas_laboratorio(raiz: Path = RAIZ) -> list[str]:
@@ -122,6 +164,113 @@ def contas_laboratorio(raiz: Path = RAIZ) -> list[str]:
 def filtro_ligado(raiz: Path = RAIZ) -> bool:
     """The web filter is on unless an administrator turned it off."""
     return not (raiz / FILTRO_DESLIGADO).exists()
+
+
+def filtro_listas_instalado(raiz: Path = RAIZ) -> bool:
+    """tabula-filtro (a Recommends) is installed, with lists and the per-account choice."""
+    return (raiz / FILTRO_LISTAS).is_file()
+
+
+def tempo_instalado(raiz: Path = RAIZ) -> bool:
+    """tabula-tempo (a Recommends) is installed."""
+    return (raiz / TEMPO_APLICAR).is_file()
+
+
+@dataclass(frozen=True)
+class Site:
+    """One entry of a website list."""
+
+    linha: str  # the line as stored; this is what "remover" gets
+    nome: str  # for display: punycode labels decoded
+
+
+def _decodificar(rotulo: str) -> str:
+    """One xn-- label decoded, or kept raw when it is not a plausible IDN label.
+
+    Plain punycode, not Python's "idna" codec: that one is IDNA2003 and rejects labels that idn2
+    (IDNA2008) stores, such as ß. Display only: control or format characters, an empty or ASCII-only
+    result and labels longer than DNS allows all keep the raw text."""
+    if len(rotulo) > 63:
+        return rotulo
+    try:
+        nome = rotulo[4:].encode("ascii").decode("punycode")
+    except UnicodeError:
+        return rotulo
+    if nome.isascii() or any(unicodedata.category(c).startswith("C") for c in nome):
+        return rotulo
+    return nome
+
+
+def _mostrar(linha: str) -> str:
+    """The name to show: punycode labels decoded, anything that does not decode kept raw."""
+    return ".".join(_decodificar(r) if r.startswith("xn--") else r for r in linha.split("."))
+
+
+def _sites(caminho: Path) -> list[Site]:
+    try:
+        texto = caminho.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return []
+    linhas = [texto_linha.strip() for texto_linha in texto.splitlines()]
+    return [Site(entrada, _mostrar(entrada)) for entrada in linhas if entrada and not entrada.startswith("#")]
+
+
+def sites_bloqueados(raiz: Path = RAIZ) -> list[Site]:
+    """This computer's blocked websites, as tabula-filtro-listas keeps them."""
+    return _sites(raiz / FILTRO_BLOQUEADOS)
+
+
+def sites_liberados(raiz: Path = RAIZ) -> list[Site]:
+    """This computer's allowed websites, as tabula-filtro-listas keeps them."""
+    return _sites(raiz / FILTRO_LIBERADOS)
+
+
+@dataclass(frozen=True)
+class ContaFiltro:
+    perfil: Perfil
+    situacao: str  # "filtrada", "sem-filtro" (home mode choice) or "filtrada-escola" (choice kept, ignored)
+
+
+def contas_filtro(raiz: Path = RAIZ, usuario_existe: Callable[[str], bool] = usuario_existe) -> list[ContaFiltro]:
+    """The shared accounts the filter covers, as tabula-filtro-aplicar --contas sees them."""
+    ids = ids_contas(raiz)
+    casa = modo(raiz) == "casa"
+    contas = []
+    for perfil in perfis(raiz, usuario_existe):
+        if perfil.id not in ids or not perfil.filtro or not perfil.criada:
+            continue
+        if (raiz / FILTRO_SEM_FILTRO / perfil.usuario).exists():
+            situacao = "sem-filtro" if casa else "filtrada-escola"
+        else:
+            situacao = "filtrada"
+        contas.append(ContaFiltro(perfil, situacao))
+    return contas
+
+
+def limite_tempo(usuario: str, raiz: Path = RAIZ) -> int | None:
+    """The saved daily limit of this account in minutes, or None when it has none (or it is invalid)."""
+    if not re.fullmatch(r"[a-z0-9-]+", usuario):
+        return None
+    valor = _primeira_linha(raiz / TEMPO / usuario)
+    if valor is None or not re.fullmatch(r"[1-9][0-9]{0,2}", valor):
+        return None
+    minutos = int(valor)
+    return minutos if TEMPO_MINIMO <= minutos <= TEMPO_MAXIMO else None
+
+
+def perfis_tempo(raiz: Path = RAIZ, usuario_existe: Callable[[str], bool] = usuario_existe) -> list[Perfil]:
+    """The shared accounts that can have a screen-time limit, as tabula-tempo-aplicar sees them:
+    listed in /etc/tabula/contas, created, and of a profile with TEMPO=sim. Youngest first."""
+    ids = ids_contas(raiz)
+    return [p for p in perfis(raiz, usuario_existe) if p.id in ids and p.criada and p.tempo]
+
+
+def limites_tempo(
+    raiz: Path = RAIZ, usuario_existe: Callable[[str], bool] = usuario_existe
+) -> list[tuple[Perfil, int]]:
+    """Saved daily limits of the accounts that can have one (perfis_tempo), youngest first.
+    Saved limits are listed in any mode; they only apply in home mode."""
+    return [(p, m) for p in perfis_tempo(raiz, usuario_existe) if (m := limite_tempo(p.usuario, raiz)) is not None]
 
 
 def veyon(raiz: Path = RAIZ) -> str | None:
@@ -213,5 +362,11 @@ def resumo(raiz: Path = RAIZ, usuario_existe: Callable[[str], bool] = usuario_ex
             f"filtro={'ligado' if filtro_ligado(raiz) else 'desligado'}",
             f"veyon={veyon(raiz) or 'desligado'}",
             f"linha={linha(raiz).linha or 'nenhuma'}",
+            "semfiltro="
+            + (
+                ",".join(c.perfil.usuario for c in contas_filtro(raiz, usuario_existe) if c.situacao == "sem-filtro")
+                or "nenhuma"
+            ),
+            "tempo=" + (",".join(f"{p.usuario}:{m}" for p, m in limites_tempo(raiz, usuario_existe)) or "nenhum"),
         ]
     )

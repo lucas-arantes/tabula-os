@@ -1,0 +1,6 @@
+Name: Tabula screen time: children's accounts with a limit cannot use the text consoles
+Default: yes
+Priority: 0
+Account-Type: Additional
+Account:
+	required	pam_access.so

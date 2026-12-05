@@ -66,5 +66,6 @@ Description: Tabula base system for all profiles
  with a familiar bottom panel and start menu, Brazilian Portuguese defaults,
  fonts metric-compatible with common office documents, zram swap for
  computers with little memory, automatic security updates, Firefox with
- telemetry and sponsored content turned off, and a disk scheduler that keeps
- the desktop responsive on hard drives.
+ telemetry and sponsored content turned off (and a few settings locked in
+ the children's and students' shared accounts), and a disk scheduler that
+ keeps the desktop responsive on hard drives.

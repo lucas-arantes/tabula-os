@@ -9,8 +9,11 @@ Two kinds of test:
 
   kernel  Boots the live kernel directly with a serial console and the
           tabula.autoteste option, so tabula-base prints a health report:
-          which session started, memory use, failed services. Passes when
-          the session started and enough memory is still available.
+          which session started, memory use, failed services, the language,
+          the web filter probe and screen time. Passes when the session
+          started in pt-BR, enough memory is still available and the filter
+          and screen-time services work. With --firefox it also checks
+          Firefox's settings for each kind of account.
 
 Uses only the Python standard library and qemu-system-x86_64. The kernel
 test also needs xorriso to copy the kernel out of the ISO.
@@ -18,6 +21,7 @@ test also needs xorriso to copy the kernel out of the ISO.
 Examples:
   tests/vm/boot_test.py iso out/tabula-0.1-amd64.hybrid.iso --firmware uefi
   tests/vm/boot_test.py kernel out/tabula-0.1-amd64.hybrid.iso --session infantil
+  tests/vm/boot_test.py kernel out/tabula-0.1-amd64.hybrid.iso --firefox --timeout 900
 """
 
 from __future__ import annotations
@@ -61,6 +65,33 @@ OVMF_CANDIDATES = {
 
 REPORT = re.compile(r"TABULA-AUTOTESTE (.*)")
 
+# The web filter (tabula-filtro) and screen time (tabula-tempo) services.
+FILTRO_TEMPO_UNITS = ("tabula-filtro-dns.service", "tabula-filtro.service", "tabula-tempo.service", "timekpr.service")
+# The live system has no mode and no shared accounts, so screen time is off.
+LIVE_TEMPO = "tempo modo=nenhum servico=inativo limites=nenhum console=nenhum cliente=nao"
+
+# The language of the system (/etc/locale.conf) and of the session. The live
+# system gets it from live-config (boot option locales=pt_BR.UTF-8), an
+# installed one from the image and the installer.
+LOCALE = "pt_BR.UTF-8"
+
+# Firefox prefs every shared account has locked (tabula.cfg).
+SHARED_LOCKS = {
+    "general.aboutConfig.enable",
+    "devtools.chrome.enabled",
+    "devtools.debugger.remote-enabled",
+    "browser.newtabpage.activity-stream.feeds.topsites",
+}
+FIREFOX_ADULT = "tabula-autoteste-adulto"
+FIREFOX_EXPECTED = {
+    "criancas": {"inicio": "padrao", "about-config": "nao"},
+    "alunos-fundamental": {"inicio": "file:///usr/share/tabula/inicio/fundamental.html", "about-config": "nao"},
+    "alunos-medio": {"inicio": "file:///usr/share/tabula/inicio/medio.html", "about-config": "nao"},
+    FIREFOX_ADULT: {"inicio": "padrao", "travadas": "nenhuma", "about-config": "sim"},
+}
+# Every account: politicas=ativas, privativa=sim. Shared accounts: SHARED_LOCKS within travadas;
+# accounts with a start page also have browser.startup.homepage in travadas.
+
 
 def log(message: str) -> None:
     print(f"[boot-test] {message}", flush=True)
@@ -71,6 +102,71 @@ def find_file(kind: str) -> str:
         if os.path.exists(path):
             return path
     raise SystemExit(f"error: no OVMF firmware found ({kind}); install ovmf")
+
+
+# Self-test checks
+
+
+def failed_filter_and_time_units(report: list[str]) -> list[str]:
+    return [r.split()[1] for r in report if r.startswith("unidade-falhou ") and r.split()[1] in FILTRO_TEMPO_UNITS]
+
+
+def check_filter_and_time_live(report: list[str]) -> list[str]:
+    """Filter and screen-time checks that hold on the live system (no shared accounts, no mode)."""
+    erros = []
+    if not any(r.startswith("filtro-sonda ") and "root=livre" in r.split() for r in report):
+        erros.append("the filter probe did not run or root is redirected (filtro-sonda)")
+    if LIVE_TEMPO not in report:
+        erros.append(f"expected '{LIVE_TEMPO}'")
+    if any(r.startswith("processo ") and r.endswith(("nome=timekprd", "nome=timekprc")) for r in report):
+        erros.append("timekpr runs on the live system")
+    erros += [f"failed unit {u}" for u in failed_filter_and_time_units(report)]
+    return erros
+
+
+def check_locale(report: list[str]) -> list[str]:
+    """The system and the session run in pt-BR, from the 'locale LANG=... sessao=...' line."""
+    lines = [r for r in report if r.startswith("locale ")]
+    if not lines:
+        return ["no language line (locale)"]
+    fields = dict(kv.split("=", 1) for kv in lines[-1].split()[1:] if "=" in kv)
+    erros = []
+    if fields.get("LANG") != LOCALE:
+        erros.append(f"system LANG={fields.get('LANG')}, expected {LOCALE}")
+    if fields.get("sessao") != LOCALE:
+        erros.append(f"session LANG={fields.get('sessao')}, expected {LOCALE}")
+    return erros
+
+
+def check_firefox(report: list[str]) -> list[str]:
+    """Firefox settings per account, from the lines of autoteste-firefox.py."""
+    if "firefox ausente" in report:
+        return ["Firefox is not installed (firefox ausente)"]
+    erros = [f"the probe failed: {r}" for r in report if r.startswith("firefox falha")]
+    if "firefox fim" not in report:
+        erros.append("the probe did not finish (no 'firefox fim')")
+    contas = {}
+    for line in report:
+        if line.startswith("firefox conta="):
+            fields = dict(kv.split("=", 1) for kv in line.split()[1:] if "=" in kv)
+            contas[fields["conta"]] = fields
+    for conta, expected in FIREFOX_EXPECTED.items():
+        fields = contas.get(conta)
+        if fields is None:
+            erros.append(f"no line for {conta}")
+            continue
+        for key, value in ({"politicas": "ativas", "privativa": "sim"} | expected).items():
+            if fields.get(key) != value:
+                erros.append(f"{conta}: {key}={fields.get(key)}, expected {value}")
+        if conta == FIREFOX_ADULT:
+            continue
+        needed = set(SHARED_LOCKS)
+        if expected["inicio"] != "padrao":
+            needed.add("browser.startup.homepage")
+        missing = sorted(needed - set(fields.get("travadas", "").split(",")))
+        if missing:
+            erros.append(f"{conta}: not locked: {', '.join(missing)}")
+    return erros
 
 
 # QEMU control
@@ -260,6 +356,8 @@ def run_kernel(args: argparse.Namespace, workdir: Path) -> bool:
         "timezone=America/Sao_Paulo username=tabula hostname=tabula "
         f"console=tty0 console=ttyS0,115200 tabula.autoteste tabula.sessao={args.session}"
     )
+    if args.firefox:
+        append += " tabula.autoteste.firefox"
     extra = ["-kernel", str(kernel), "-initrd", str(initrd), "-append", append, "-cdrom", str(args.iso)]
     cmd = qemu_command(args, workdir, extra)
     log(" ".join(cmd[:-6]) + " ...")
@@ -303,6 +401,17 @@ def run_kernel(args: argparse.Namespace, workdir: Path) -> bool:
     if not any(line.startswith("central modo=") for line in report):
         log("FAIL: the School Center did not report the settings (tabula-central --resumo)")
         return False
+    erros = check_locale(report) + check_filter_and_time_live(report)
+    for message in erros:
+        log(f"FAIL: {message}")
+    if erros:
+        return False
+    if args.firefox:
+        erros = check_firefox(report)
+        for message in erros:
+            log(f"FAIL: firefox {message}")
+        if erros:
+            return False
     failed = [line for line in report if line.startswith("unidade-falhou")]
     if failed:
         log(f"warning: {len(failed)} failed service(s)")
@@ -326,6 +435,9 @@ def main() -> int:
         "--session", choices=["adulto", "infantil", "fundamental", "medio"], default="adulto"
     )
     sub.choices["kernel"].add_argument("--min-available", type=int, default=400, help="MB that must stay free")
+    sub.choices["kernel"].add_argument(
+        "--firefox", action="store_true", help="also check Firefox settings per account (slower)"
+    )
     args = parser.parse_args()
 
     if not args.iso.is_file():

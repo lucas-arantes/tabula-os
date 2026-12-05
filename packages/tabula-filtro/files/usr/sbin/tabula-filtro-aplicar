@@ -1,32 +1,83 @@
 #!/bin/sh
 # Sends the DNS queries of the filtered shared accounts to the local relay
-# (tabula-filtro-dns, 127.0.0.1:5354), which forwards them to AdGuard DNS
+# (tabula-filtro-dns, 127.0.0.1:535), which forwards them to AdGuard DNS
 # Family. The adult account and the system are not affected.
 #
 # An account is filtered when its profile file sets FILTRO=sim (the default)
 # and tabula-configurar created it. tabula-configurar runs this again whenever
 # accounts change.
 #
-# Usage: tabula-filtro-aplicar [--desligar | --estado]
+# In home mode (/etc/tabula/modo says "casa"), the administrator can leave a
+# single account without the filter: the file
+# /etc/tabula/filtro/sem-filtro/<USUARIO> records that choice. School mode
+# filters every shared account: it ignores these choices but keeps them, so
+# they come back when the computer returns to home mode.
 #
-# When an administrator turned the filter off in the Central da Escola
-# (/etc/tabula/filtro/desligado exists), applying it turns it off instead,
-# so it stays off after a restart.
+# When an administrator turned the whole filter off in the Central da Escola
+# (/etc/tabula/filtro/desligado exists), applying it turns it off instead, in
+# both modes, so it stays off after a restart.
+#
+# Usage:
+#   tabula-filtro-aplicar                         apply (boot, account or mode changes)
+#   tabula-filtro-aplicar --desligar              remove the rules until the next apply
+#   tabula-filtro-aplicar --estado                one line: who is filtered, list sizes
+#   tabula-filtro-aplicar --contas                each shared account and its filter state
+#   tabula-filtro-aplicar --conta USUARIO ligar|desligar
+#                                                 home mode: filter this account or not
+#   tabula-filtro-aplicar --sondar                look up the test addresses as each
+#                                                 shared account (self-test)
+#
 set -eu
 
 PERFIS=/usr/share/tabula/perfis
 CONTAS=/etc/tabula/contas
 DESLIGADO=/etc/tabula/filtro/desligado
+MODO=/etc/tabula/modo
+SEM_FILTRO=/etc/tabula/filtro/sem-filtro
+LISTAS=/usr/sbin/tabula-filtro-listas
+# Root-only directory: a lock in the world-writable /run/lock could be held by anyone.
+TRAVA=/run/tabula-filtro-aplicar.lock
 TABELA=tabula_filtro
-PORTA=5354
+# Below 1024, so only root can bind it: on an unprivileged port any account
+# could take it while the relay restarts and answer every filtered lookup.
+PORTA=535
+
+# printf, not echo: dash's echo would read backslashes in a typed account name.
+die() { printf 'tabula-filtro-aplicar: %s\n' "$*" >&2; exit 1; }
+recusar() { printf '%s\n' "$*" >&2; exit 3; }
+uso() { sed -n '/^# Usage:/,/^#$/p' "$0" | sed -e '/^#$/d' -e 's/^# \{0,1\}//'; exit 2; }
+
+exigir_root() {
+    [ "$(id -u)" -eq 0 ] || die "rode como administrador"
+}
+
+travar() {
+    exec 9>"$TRAVA"
+    flock -w 30 9 || die "outra mudança no filtro está em andamento; tente de novo"
+}
 
 desligar() {
     nft delete table inet "$TABELA" 2>/dev/null || true
 }
 
-uids() {
+# Anything but a first line of exactly "casa" counts as school mode (fail
+# safe: filtered). IFS= keeps blanks around the word, as estado.py does.
+modo() {
+    m=
+    { IFS= read -r m < "$MODO"; } 2>/dev/null || true
+    if [ "$m" = casa ]; then echo casa; else echo escola; fi
+}
+
+# Prints "USUARIO SITUACAO" for each shared account that exists and whose
+# profile sets FILTRO=sim. SITUACAO: filtrada; sem-filtro (home mode choice);
+# filtrada-escola (a home mode choice kept but ignored in school mode).
+contas() {
     [ -f "$CONTAS" ] || return 0
-    while read -r perfil; do
+    m=$(modo)
+    # Profile ids are separated by any blank, a CR from a hand edit included,
+    # and each counts once, as in the Central's estado.py.
+    tr -s '[:space:]' '[\n*]' < "$CONTAS" | awk 'NF && !visto[$0]++' | while IFS= read -r perfil; do
+        case "$perfil" in *[!a-z0-9-]* | "") continue ;; esac
         conf="$PERFIS/$perfil.conf"
         [ -f "$conf" ] || continue
         (
@@ -34,41 +85,39 @@ uids() {
             # shellcheck disable=SC1090
             . "$conf"
             [ "${FILTRO:-sim}" = sim ] || exit 0
-            getent passwd "$USUARIO" | cut -d: -f3
+            [ -n "${USUARIO:-}" ] || exit 0
+            getent passwd "$USUARIO" >/dev/null || exit 0
+            if [ -e "$SEM_FILTRO/$USUARIO" ]; then
+                if [ "$m" = casa ]; then echo "$USUARIO sem-filtro"; else echo "$USUARIO filtrada-escola"; fi
+            else
+                echo "$USUARIO filtrada"
+            fi
         )
-    done < "$CONTAS"
+    done
 }
 
-case "${1:-}" in
-    --desligar)
+uids() {
+    contas | while read -r usuario situacao; do
+        [ "$situacao" = sem-filtro ] || id -u "$usuario"
+    done
+}
+
+# The accounts in one situation, separated by spaces.
+nomes() { # SITUACAO...
+    contas | awk -v s=" $* " 'index(s, " " $2 " ") { printf "%s%s", (n++ ? " " : ""), $1 }'
+}
+
+# Applies the rules for the current accounts and choices. Call it under the lock.
+aplicar() {
+    lista=$(uids | paste -sd, -)
+    if [ -e "$DESLIGADO" ] || [ -z "$lista" ]; then
         desligar
-        exit 0
-        ;;
-    --estado)
-        if nft list table inet "$TABELA" >/dev/null 2>&1; then
-            echo "Filtro ligado para as contas: $(uids | xargs -r -n1 getent passwd | cut -d: -f1 | tr '\n' ' ')"
-        elif [ -e "$DESLIGADO" ]; then
-            echo "Filtro desligado pelo administrador."
-        else
-            echo "Filtro desligado."
-        fi
-        exit 0
-        ;;
-    "") ;;
-    *)
-        sed -n '10p' "$0" | sed 's/^# //'
-        exit 2
-        ;;
-esac
-
-[ "$(id -u)" -eq 0 ] || { echo "tabula-filtro-aplicar: rode como administrador" >&2; exit 1; }
-
-lista=$(uids | paste -sd, -)
-desligar
-[ ! -e "$DESLIGADO" ] || exit 0
-[ -n "$lista" ] || exit 0
-
-nft -f - <<NFT
+        return 0
+    fi
+    # One transaction: the old rules are replaced without an unfiltered gap.
+    nft -f - <<NFT
+table inet $TABELA
+delete table inet $TABELA
 table inet $TABELA {
     chain dns {
         type nat hook output priority -100; policy accept;
@@ -82,3 +131,118 @@ table inet $TABELA {
     }
 }
 NFT
+}
+
+conta() { # USUARIO ligar|desligar
+    case "$1" in
+        *[!a-z0-9-]* | "") recusar "O nome de conta \"$1\" não é válido." ;;
+    esac
+    contas | cut -d' ' -f1 | grep -qxF -e "$1" ||
+        recusar "A conta \"$1\" não é uma conta compartilhada com filtro neste computador."
+    if [ "$2" = desligar ]; then
+        [ "$(modo)" = casa ] ||
+            recusar "No modo escola, todas as contas compartilhadas têm filtro. Para escolher conta por conta, passe o computador para o modo casa."
+        install -d -m 0755 "$SEM_FILTRO"
+        echo "Sem filtro, escolhido em $(date -Iseconds)." > "$SEM_FILTRO/$1"
+        chmod 0644 "$SEM_FILTRO/$1"
+    else
+        rm -f "$SEM_FILTRO/$1"
+    fi
+    aplicar || die "a escolha foi guardada, mas não deu para aplicar o filtro agora"
+    if [ "$2" = desligar ]; then
+        echo "Filtro desligado para $1."
+    else
+        echo "Filtro ligado para $1."
+    fi
+    if [ -e "$DESLIGADO" ]; then
+        echo "O filtro de sites está desligado neste computador. A escolha passa a valer quando ele for ligado."
+    fi
+}
+
+contar() { # bloqueados|liberados
+    if [ -x "$LISTAS" ]; then
+        "$LISTAS" listar "$1" 2>/dev/null | wc -l | tr -d ' '
+    else
+        echo 0
+    fi
+}
+
+estado() {
+    if [ -e "$DESLIGADO" ]; then
+        echo "Filtro desligado pelo administrador."
+        return 0
+    fi
+    sites=" Sites bloqueados: $(contar bloqueados). Sites liberados: $(contar liberados)."
+    sem=$(nomes sem-filtro)
+    if nft list table inet "$TABELA" >/dev/null 2>&1; then
+        linha="Filtro ligado para as contas: $(nomes filtrada filtrada-escola)."
+        [ -z "$sem" ] || linha="$linha Sem filtro (modo casa): $sem."
+        guardada=$(nomes filtrada-escola)
+        [ -z "$guardada" ] || linha="$linha Escolha do modo casa guardada: $guardada."
+        echo "$linha$sites"
+    elif [ -z "$(uids)" ] && [ -n "$sem" ]; then
+        echo "Nenhuma conta está filtrada. Sem filtro (modo casa): $sem.$sites"
+    elif [ -z "$(contas)" ]; then
+        echo "Filtro sem contas para filtrar."
+    else
+        echo "Filtro com problema: as regras não estão aplicadas. Rode: sudo tabula-filtro-aplicar"
+    fi
+}
+
+# Looks up the probe names as one account. "filtrado": the queries reach the
+# relay and its list file is loaded; "sem-lista": the relay answers but the
+# list file is not loaded; "livre": the queries do not reach the relay.
+sonda_como() { # USUARIO, or "" for root
+    if [ -n "$1" ]; then como="runuser -u $1 --"; else como=; fi
+    # shellcheck disable=SC2086
+    a=$($como timeout 10 getent ahostsv4 sonda.tabula.test 2>/dev/null | awk '{print $1; exit}')
+    [ "$a" = 198.51.100.53 ] || { echo livre; return; }
+    # shellcheck disable=SC2086
+    b=$($como timeout 10 getent ahostsv4 bloqueado.sonda.tabula.test 2>/dev/null | awk '{print $1; exit}')
+    if [ -z "$b" ]; then echo filtrado; else echo sem-lista; fi
+}
+
+sondar() {
+    saida=
+    for usuario in $(contas | cut -d' ' -f1); do
+        saida="$saida$usuario=$(sonda_como "$usuario") "
+    done
+    echo "${saida}root=$(sonda_como "")"
+}
+
+case "${1:-}" in
+    "")
+        [ $# -eq 0 ] || uso
+        exigir_root
+        travar
+        aplicar
+        ;;
+    --desligar)
+        [ $# -eq 1 ] || uso
+        exigir_root
+        travar
+        desligar
+        ;;
+    --conta)
+        [ $# -eq 3 ] || uso
+        case "$3" in ligar | desligar) ;; *) uso ;; esac
+        exigir_root
+        travar
+        conta "$2" "$3"
+        ;;
+    --contas)
+        [ $# -eq 1 ] || uso
+        contas
+        ;;
+    --estado)
+        [ $# -eq 1 ] || uso
+        exigir_root
+        estado
+        ;;
+    --sondar)
+        [ $# -eq 1 ] || uso
+        exigir_root
+        sondar
+        ;;
+    *) uso ;;
+esac

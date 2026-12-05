@@ -1,0 +1,355 @@
+#!/bin/sh
+# Keeps this computer's lists of websites for the filtered accounts. Blocked
+# websites get no answer (NXDOMAIN); allowed websites are looked up through
+# AdGuard's unfiltered servers instead of AdGuard DNS Family. Both apply to
+# the address and every address ending in it, and only to filtered accounts.
+# A pasted URL is reduced to its host name.
+#
+# Usage:
+#   tabula-filtro-listas bloquear ENDERECO     block a website
+#   tabula-filtro-listas liberar ENDERECO      allow a website AdGuard blocks
+#   tabula-filtro-listas remover ENDERECO      take a website off both lists
+#   tabula-filtro-listas listar [bloqueados|liberados]
+#   tabula-filtro-listas verificar bloqueados|liberados ENDERECO
+#   tabula-filtro-listas gerar                 rewrite the relay's file
+#
+# The lists are /etc/tabula/filtro/bloqueados and /etc/tabula/filtro/liberados,
+# one address per line. After editing them by hand, run
+# "systemctl reload tabula-filtro-dns".
+set -eu
+export LC_ALL=C
+
+FILTRO=/etc/tabula/filtro
+BLOQUEADOS=$FILTRO/bloqueados
+LIBERADOS=$FILTRO/liberados
+GERADO_DIR=/run/tabula-filtro-dns
+GERADO=$GERADO_DIR/listas.conf
+VALIDAR=/usr/share/tabula-filtro/dominios.awk
+PSL=/usr/share/publicsuffix/public_suffix_list.dat
+# Root-only directory: a lock in the world-writable /run/lock could be held by anyone.
+TRAVA=/run/tabula-filtro-listas.lock
+# AdGuard DNS non-filtering servers: allowed websites skip the Family filter.
+SEM_FILTRO_IPS="94.140.14.140 94.140.14.141"
+# Always blocked, so the self-test can tell the list file was loaded.
+SONDA_BLOQUEADA=bloqueado.sonda.tabula.test
+LIMITE=1000
+TAB=$(printf '\t')
+NL='
+'
+CR=$(printf '\r')
+
+# printf, not echo: dash's echo would read backslashes in a typed address.
+die() { printf 'tabula-filtro-listas: %s\n' "$*" >&2; exit 1; }
+recusar() { printf '%s\n' "$*" >&2; exit 3; }
+uso() { sed -n '/^# Usage:/,/^#$/p' "$0" | sed -e '/^#$/d' -e 's/^# \{0,1\}//'; exit 2; }
+
+exigir_root() {
+    [ "$(id -u)" -eq 0 ] || die "rode como administrador, por exemplo: sudo tabula-filtro-listas bloquear exemplo.com.br"
+}
+
+travar() {
+    exec 9>"$TRAVA"
+    flock -w 30 9 || die "outra mudança nas listas está em andamento; tente de novo"
+}
+
+# The sentence shown for a refused address. CODIGO comes from dominios.awk or
+# from the checks below; ENDERECO is the address as the sentence names it;
+# LISTA is the list the address was meant for (only "outra-lista" uses it).
+mensagem() { # CODIGO ENDERECO [LISTA]
+    case "$1" in
+        vazio) echo "Digite o endereço de um site, por exemplo exemplo.com.br." ;;
+        url) echo "Digite só o endereço do site, como exemplo.com.br." ;;
+        curinga) echo "Não precisa de *: exemplo.com.br já vale para www.exemplo.com.br e os outros endereços terminados em .exemplo.com.br." ;;
+        caractere) echo "O endereço tem um caractere que não existe em nomes de sites (espaço, =, _ ou outro símbolo)." ;;
+        acento) echo "Não deu para entender o endereço com acento. Confira se está escrito certo." ;;
+        comprido) echo "O endereço é comprido demais (o máximo são 253 letras)." ;;
+        rotulo) echo "O endereço tem uma parte vazia ou mal formada entre os pontos." ;;
+        sem-final) echo "Falta o final do endereço, como .com.br ou .org." ;;
+        ip) echo "Isso é um número IP. O filtro trabalha só com nomes de sites." ;;
+        reservado) echo "Esse endereço não existe na internet, então não dá para bloquear nem liberar." ;;
+        sufixo) echo "Esse é um final usado por muitos sites, não um site. Digite o endereço completo, como exemplo.com.br." ;;
+        busca-segura) printf 'Não dá para liberar %s: buscadores como Google, Bing e Yandex, o YouTube e outros sites que têm busca segura não podem ser liberados, porque isso desligaria a busca segura.\n' "$2" ;;
+        outra-lista)
+            if [ "${3:-}" = liberados ]; then
+                printf '%s está na lista de sites bloqueados. Tire de lá antes de liberar.\n' "$2"
+            else
+                printf '%s está na lista de sites liberados. Tire de lá antes de bloquear.\n' "$2"
+            fi
+            ;;
+        limite) echo "A lista já tem $LIMITE sites. Tire alguns antes de pôr outros." ;;
+        multilinha) echo "O endereço tem mais de uma linha." ;;
+        *) printf 'O endereço %s não é válido.\n' "$2" ;;
+    esac
+}
+
+# One candidate per line in, one out: trims and drops what a pasted URL adds
+# around the host name (scheme, user, path, query, fragment, port).
+limpar() {
+    sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' \
+        -e 's|^[A-Za-z][A-Za-z0-9+.-]*://||' -e 's|[/?#].*||' \
+        -e 's|^[^@]*@||' -e 's|:[0-9]*$||'
+}
+
+# Lines with accents or other non-ASCII bytes become punycode (idn2 needs a UTF-8 locale).
+ascii() {
+    while IFS= read -r linha || [ -n "$linha" ]; do
+        case "$linha" in
+            *[!\ -~]*) LC_ALL=C.UTF-8 idn2 --quiet -- "$linha" 2>/dev/null || printf '%s\n' "$linha" ;;
+            *) printf '%s\n' "$linha" ;;
+        esac
+    done
+}
+
+normalizar() { # LISTA; stdin: candidates
+    limpar | ascii | awk -v lista="$1" -v psl="$PSL" -f "$VALIDAR"
+}
+
+# The non-blank, non-comment lines of a list file, trimmed, as written.
+linhas() {
+    [ -f "$1" ] || return 0
+    sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' "$1" | grep -v -e '^$' -e '^#' || true
+}
+
+# The valid entries of a list file, normalized and sorted; with "aviso",
+# each invalid line is reported on stderr (the journal, under the unit).
+entradas() { # ARQUIVO LISTA [aviso]
+    linhas "$1" | normalizar "$2" | while IFS="$TAB" read -r tipo valor resto; do
+        if [ "$tipo" = ok ]; then
+            printf '%s\n' "$valor"
+        elif [ "${3:-}" = aviso ]; then
+            printf 'tabula-filtro-listas: ignorando "%s" em %s: %s\n' "$resto" "$1" "$(mensagem "$valor" "$resto")" >&2
+        fi
+    done | sort -u
+}
+
+arquivo_da() { # LISTA
+    if [ "$1" = liberados ]; then echo "$LIBERADOS"; else echo "$BLOQUEADOS"; fi
+}
+
+outra() { # LISTA
+    if [ "$1" = liberados ]; then echo bloqueados; else echo liberados; fi
+}
+
+# Prints the normalized address, or refuses (exit 3) with the reason.
+checar() { # LISTA ENDERECO
+    case "$2" in
+        *"$NL"* | *"$CR"*) recusar "$(mensagem multilinha "$2")" ;;
+    esac
+    [ "${#2}" -le 1024 ] || recusar "$(mensagem comprido "$2")"
+    r=$(printf '%s\n' "$2" | normalizar "$1") || die "não deu para conferir o endereço (falta $VALIDAR?)"
+    tipo=${r%%"$TAB"*}
+    resto=${r#*"$TAB"}
+    if [ "$tipo" != ok ]; then
+        codigo=${resto%%"$TAB"*}
+        entrada=${resto#*"$TAB"}
+        if [ "$codigo" = caractere ]; then
+            # Accented input that idn2 could not convert reaches awk as it was typed.
+            case "$(printf '%s' "$2" | tr -d '\t')" in
+                *[!\ -~]*) codigo=acento ;;
+            esac
+        fi
+        if [ "$codigo" = busca-segura ]; then
+            # Name the website as it would be stored, not as it was pasted.
+            r=$(printf '%s\n' "$2" | normalizar bloqueados) || true
+            case "$r" in ok"$TAB"*) entrada=${r#ok"$TAB"} ;; esac
+        fi
+        recusar "$(mensagem "$codigo" "$entrada")"
+    fi
+    d=$resto
+    if entradas "$(arquivo_da "$(outra "$1")")" "$(outra "$1")" | grep -qxF -e "$d"; then
+        recusar "$(mensagem outra-lista "$d" "$1")"
+    fi
+    printf '%s\n' "$d"
+}
+
+cabecalho() { # LISTA
+    if [ "$1" = liberados ]; then
+        echo "# Sites liberados para as contas com filtro, mesmo que o AdGuard bloqueie, um por linha."
+        echo "# Liberar exemplo.com.br também libera www.exemplo.com.br e os outros"
+    else
+        echo "# Sites bloqueados para as contas com filtro, um por linha."
+        echo "# Bloquear exemplo.com.br também bloqueia www.exemplo.com.br e os outros"
+    fi
+    echo "# endereços terminados em .exemplo.com.br."
+    [ "$1" != liberados ] || echo "# Buscadores como Google, Bing e Yandex, o YouTube e outros sites que têm busca segura não podem ser liberados."
+    echo "# A Central da Escola reescreve este arquivo e apaga comentários fora deste"
+    echo "# cabeçalho. Depois de editar à mão, rode: sudo systemctl reload tabula-filtro-dns"
+}
+
+# Replaces a list file with the header and the sorted, unique lines on stdin.
+# A subshell, so its EXIT trap stays its own. Every step is checked by hand,
+# not left to set -e (which an "if" or "||" around a caller turns off): a
+# failed write (full disk) must leave the list as it was, never a cut copy.
+reescrever() ( # ARQUIVO LISTA; stdin: lines
+    arquivo=$1
+    tmp=
+    trap 'rm -f "$tmp"' EXIT
+    nao_gravou() { die "não deu para gravar $arquivo; a lista ficou como estava"; }
+    cab=$(cabecalho "$2")
+    install -d -m 0755 "$FILTRO" || nao_gravou
+    tmp=$(mktemp "$FILTRO/.lista.XXXXXX") || nao_gravou
+    { printf '%s\n' "$cab" && sort -u; } > "$tmp" || nao_gravou
+    chmod 0644 "$tmp" || nao_gravou
+    mv -f "$tmp" "$arquivo" || nao_gravou
+    trap - EXIT
+)
+
+aplicar() {
+    if systemctl --quiet is-active tabula-filtro-dns.service 2>/dev/null; then
+        systemctl reload tabula-filtro-dns.service ||
+            die "a lista foi salva, mas o filtro não recarregou; reinicie o computador para a mudança valer"
+    fi
+    # Not running (installer chroot, container, stopped): the next start generates the file.
+}
+
+adicionar() { # LISTA ENDERECO
+    exigir_root
+    travar
+    [ -r "$PSL" ] || die "falta $PSL; reinstale o pacote publicsuffix"
+    d=$(checar "$1" "$2") || exit "$?"
+    arquivo=$(arquivo_da "$1")
+    atuais=$(entradas "$arquivo" "$1")
+    if printf '%s\n' "$atuais" | grep -qxF -e "$d"; then
+        printf '%s já estava na lista.\n' "$d"
+        exit 0
+    fi
+    if [ "$(printf '%s\n' "$atuais" | sed '/^$/d' | wc -l)" -ge "$LIMITE" ]; then
+        recusar "$(mensagem limite "$d")"
+    fi
+    # Hand-edited lines that are not valid stay, so nothing typed is lost.
+    { linhas "$arquivo"; printf '%s\n' "$d"; } | reescrever "$arquivo" "$1"
+    aplicar
+    if [ "$1" = liberados ]; then
+        printf 'Liberado: %s (e os endereços terminados em .%s).\n' "$d" "$d"
+    else
+        printf 'Bloqueado: %s (e os endereços terminados em .%s).\n' "$d" "$d"
+    fi
+}
+
+# Drops from one list every line written as X, or whose normalized form is N,
+# and sets tirou=sim when it dropped one. Uses $x, $n and the temp directory
+# $tmpd. Call it as a plain command (not in "if" or "||"), so that set -e
+# stops the script on any failed step.
+tirar() { # ARQUIVO LISTA
+    [ -f "$1" ] || return 0
+    linhas "$1" > "$tmpd/bruto"
+    # Normalized with the looser rules of the block list, so that variants of
+    # a name the allow list refuses (www.google.com) still match it.
+    normalizar bloqueados < "$tmpd/bruto" > "$tmpd/norm" ||
+        die "não deu para conferir a lista $1 (falta $VALIDAR?); nada mudou"
+    # One normalized line per raw line, or the filter below would drop the wrong lines.
+    [ "$(wc -l < "$tmpd/norm")" -eq "$(wc -l < "$tmpd/bruto")" ] ||
+        die "não deu para conferir a lista $1; nada mudou"
+    X="$x" N="$n" awk -F "$TAB" 'NR == FNR { r[FNR] = ($1 == "ok") ? $2 : ""; next }
+        !($0 == ENVIRON["X"] || (ENVIRON["N"] != "" && r[FNR] == ENVIRON["N"]))' "$tmpd/norm" "$tmpd/bruto" > "$tmpd/fica"
+    [ "$(wc -l < "$tmpd/fica")" -lt "$(wc -l < "$tmpd/bruto")" ] || return 0
+    reescrever "$1" "$2" < "$tmpd/fica"
+    tirou=sim
+}
+
+remover() { # ENDERECO
+    case "$1" in
+        *"$NL"* | *"$CR"*) recusar "$(mensagem multilinha "$1")" ;;
+    esac
+    [ "${#1}" -le 1024 ] || recusar "$(mensagem comprido "$1")"
+    exigir_root
+    travar
+    x=$(printf '%s\n' "$1" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')
+    [ -n "$x" ] || recusar "$(mensagem vazio "$x")"
+    n=$(printf '%s\n' "$x" | normalizar bloqueados) || n=
+    case "$n" in
+        ok"$TAB"*) n=${n#ok"$TAB"} ;;
+        *) n= ;;
+    esac
+    tmpd=$(mktemp -d)
+    trap 'rm -rf "$tmpd"' EXIT
+    tirou=
+    tirar "$BLOQUEADOS" bloqueados
+    tirar "$LIBERADOS" liberados
+    if [ -z "$tirou" ]; then
+        printf '%s não estava em nenhuma lista.\n' "${n:-$x}"
+        exit 0
+    fi
+    aplicar
+    printf 'Tirado da lista: %s.\n' "${n:-$x}"
+}
+
+listar() { # [bloqueados|liberados]
+    case "${1:-}" in
+        "")
+            {
+                entradas "$BLOQUEADOS" bloqueados aviso | sed 's/^/bloqueado /'
+                entradas "$LIBERADOS" liberados aviso | sed 's/^/liberado /'
+            } | sort
+            ;;
+        bloqueados | liberados) entradas "$(arquivo_da "$1")" "$1" aviso ;;
+        *) uso ;;
+    esac
+}
+
+# Writes the relay's servers file from both lists. It never takes the lock:
+# it runs inside "systemctl reload", which a locked add or remove waits on.
+gerar() {
+    install -d -m 0755 "$GERADO_DIR"
+    bloq=$(entradas "$BLOQUEADOS" bloqueados aviso)
+    lib=$(entradas "$LIBERADOS" liberados aviso)
+    tmp=$(mktemp "$GERADO_DIR/.listas.XXXXXX")
+    tmpb=$(mktemp "$GERADO_DIR/.bloqueados.XXXXXX")
+    trap 'rm -f "$tmp" "$tmpb"' EXIT
+    # A domain in both lists stays blocked: an allow line would win (fail open).
+    printf '%s\n' "$bloq" > "$tmpb"
+    lib=$(printf '%s\n' "$lib" | awk 'NR == FNR { b[$0]; next }
+        $0 == "" { next }
+        ($0 in b) { printf "tabula-filtro-listas: \"%s\" está nas duas listas; fica bloqueado\n", $0 > "/dev/stderr"; next }
+        { print }' "$tmpb" -)
+    {
+        echo "# Generated by tabula-filtro-listas from $BLOQUEADOS and"
+        echo "# $LIBERADOS at every start and reload of tabula-filtro-dns. Do not edit."
+        printf 'server=/%s/\n' "$SONDA_BLOQUEADA"
+        printf '%s\n' "$bloq" | sed -e '/^$/d' -e 's|.*|server=/&/|'
+        printf '%s\n' "$lib" | awk -v ips="$SEM_FILTRO_IPS" 'NF {
+            n = split(ips, ip, " ")
+            for (i = 1; i <= n; i++) print "server=/" $0 "/" ip[i]
+        }'
+    } > "$tmp"
+    chmod 0644 "$tmp"
+    # Replaced, never deleted: dnsmasq keeps the old entries if the file is missing.
+    mv -f "$tmp" "$GERADO"
+    rm -f "$tmpb"
+    trap - EXIT
+}
+
+[ $# -ge 1 ] || uso
+acao=$1
+shift
+case "$acao" in
+    bloquear)
+        [ $# -eq 1 ] || uso
+        adicionar bloqueados "$1"
+        ;;
+    liberar)
+        [ $# -eq 1 ] || uso
+        adicionar liberados "$1"
+        ;;
+    remover)
+        [ $# -eq 1 ] || uso
+        remover "$1"
+        ;;
+    listar)
+        [ $# -le 1 ] || uso
+        listar "${1:-}"
+        ;;
+    verificar)
+        [ $# -eq 2 ] || uso
+        case "$1" in
+            bloqueados | liberados) checar "$1" "$2" ;;
+            *) uso ;;
+        esac
+        ;;
+    gerar)
+        [ $# -eq 0 ] || uso
+        exigir_root
+        gerar
+        ;;
+    *) uso ;;
+esac

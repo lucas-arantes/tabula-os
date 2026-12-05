@@ -1,0 +1,16 @@
+# Tabula: a copy of the Debian entry with pt-BR text added, hidden from
+# the shared accounts.
+[Desktop Entry]
+Version=1.0
+Type=Application
+Exec=/usr/bin/veyon-configurator
+Icon=veyon-configurator
+Terminal=false
+Name=Veyon Configurator
+Comment=Configuration tool for Veyon (Virtual Eye On Networks)
+Comment[pt_BR]=Configure o Veyon neste computador
+Comment[de]=Einrichtungswerkzeug für Veyon (Virtual Eye On Networks)
+Categories=Qt;Education;Network;Settings;System;RemoteAccess;
+Keywords=classroom,control,computer,room,lab,monitoring,teacher,student,settings,configuration
+Keywords[pt_BR]=sala de aula;controle;computador;laboratório;professor;aluno;configurações;
+NotShowIn=X-Tabula-Compartilhada;

@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Timekpr-nExT Client
+Exec=/usr/bin/timekprc
+# Tabula starts the client only in children's accounts with a limit
+# (tabula-tempo-cliente.desktop).
+Hidden=true

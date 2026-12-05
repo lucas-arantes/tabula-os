@@ -7,6 +7,13 @@
 #   ajudante contas PERFIL[,PERFIL...]      add the accounts of these profiles
 #   ajudante filtro ligar|desligar          for every filtered account, kept
 #                                           after a restart
+#   ajudante filtro-conta USUARIO ligar|desligar
+#                                           home mode: this account with or
+#                                           without the filter
+#   ajudante filtro-site bloquear|liberar|remover ENDERECO
+#                                           this computer's lists of websites
+#   ajudante tempo definir USUARIO MINUTOS  home mode: a child's daily
+#   ajudante tempo remover USUARIO          screen-time limit
 #   ajudante laboratorio-modelo USUARIO     this account's current home becomes
 #                                           its template
 #   ajudante atualizar                      look for updates now
@@ -16,9 +23,27 @@ PERFIS=/usr/share/tabula/perfis
 LABORATORIO=/etc/tabula/laboratorio
 FILTRO_DESLIGADO=/etc/tabula/filtro/desligado
 
+# A literal newline and carriage return, to refuse addresses with more than one line.
+nl='
+'
+cr=$(printf '\r')
+
 die() {
     echo "tabula-central: $*" >&2
     exit 1
+}
+
+# Refuses something an adult typed. Exit code 3 tells the Central that nothing
+# changed, and it shows this sentence as it is.
+recusar() {
+    echo "$*" >&2
+    exit 3
+}
+
+conta_valida() {
+    case "$1" in
+        "" | -* | *[!a-z0-9-]*) die "nome de conta inválido: $1" ;;
+    esac
 }
 
 [ "$(id -u)" -eq 0 ] || die "precisa rodar como administrador (pelo pkexec)"
@@ -60,11 +85,46 @@ case "$acao" in
             *) die "uso: filtro ligar|desligar" ;;
         esac
         ;;
+    filtro-conta)
+        [ $# -eq 2 ] || die "uso: filtro-conta USUARIO ligar|desligar"
+        conta_valida "$1"
+        case "$2" in ligar | desligar) ;; *) die "uso: filtro-conta USUARIO ligar|desligar" ;; esac
+        [ -x /usr/sbin/tabula-filtro-listas ] ||
+            die "esta versão do filtro de sites não escolhe por conta; atualize o computador"
+        exec /usr/sbin/tabula-filtro-aplicar --conta "$1" "$2"
+        ;;
+    filtro-site)
+        [ $# -eq 2 ] || die "uso: filtro-site bloquear|liberar|remover ENDERECO"
+        case "$1" in bloquear | liberar | remover) ;; *) die "uso: filtro-site bloquear|liberar|remover ENDERECO" ;; esac
+        [ -n "$2" ] || die "falta o endereço"
+        # tabula-filtro-listas checks the address itself; this only keeps one
+        # argument from turning into several lines of its input.
+        case "$2" in *"$nl"* | *"$cr"*) recusar "O endereço tem mais de uma linha." ;; esac
+        [ ${#2} -le 1024 ] || recusar "O endereço é comprido demais (o máximo são 253 letras)."
+        [ -x /usr/sbin/tabula-filtro-listas ] || die "a lista de sites não está instalada; atualize o computador"
+        exec /usr/sbin/tabula-filtro-listas "$1" "$2"
+        ;;
+    tempo)
+        [ -x /usr/sbin/tabula-tempo-aplicar ] || die "o tempo de tela não está instalado"
+        case "${1:-}" in
+            definir)
+                [ $# -eq 3 ] || die "uso: tempo definir USUARIO MINUTOS"
+                conta_valida "$2"
+                case "$3" in "" | *[!0-9]*) die "limite inválido: $3" ;; esac
+                [ ${#3} -le 3 ] || die "limite inválido: $3"
+                exec /usr/sbin/tabula-tempo-aplicar --definir "$2" "$3"
+                ;;
+            remover)
+                [ $# -eq 2 ] || die "uso: tempo remover USUARIO"
+                conta_valida "$2"
+                exec /usr/sbin/tabula-tempo-aplicar --remover "$2"
+                ;;
+            *) die "uso: tempo definir USUARIO MINUTOS | tempo remover USUARIO" ;;
+        esac
+        ;;
     laboratorio-modelo)
         [ $# -eq 1 ] || die "uso: laboratorio-modelo USUARIO"
-        case "$1" in
-            *[!a-z0-9-]* | "") die "nome de conta inválido: $1" ;;
-        esac
+        conta_valida "$1"
         [ -f "$LABORATORIO/$1" ] || die "a conta $1 não está no modo laboratório"
         [ -x /usr/sbin/tabula-laboratorio-restaurar ] || die "o modo laboratório não está instalado"
         exec /usr/sbin/tabula-laboratorio-restaurar --salvar-modelo "$1"

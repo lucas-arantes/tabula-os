@@ -1,0 +1,483 @@
+"""Builds the Central window on fake systems and checks what each page offers.
+
+Needs GTK and a display (xvfb-run in CI); skipped without them. Strings are the
+English msgids: the translations folder is pointed at an empty one before the
+window module is imported.
+"""
+
+import os
+import tempfile
+import time
+from pathlib import Path
+
+import pytest
+
+gi = pytest.importorskip("gi")
+gi.require_version("Gtk", "3.0")
+gi.require_version("Gdk", "3.0")
+from gi.repository import Gdk, Gio, Gtk  # noqa: E402
+
+if not Gtk.init_check([])[0]:
+    pytest.skip("no display", allow_module_level=True)
+
+os.environ["TABULA_CENTRAL_LOCALEDIR"] = tempfile.mkdtemp(prefix="tabula-central-sem-traducao-")
+
+from tabula_central import estado  # noqa: E402
+from tabula_central.window import LARGURA_LATERAL, CentralWindow  # noqa: E402
+
+PERFIS = {
+    "infantil": 'USUARIO=criancas\nNOME_ESCOLA="Educação Infantil"\nNOME_CASA="Crianças pequenas"\n'
+    "SESSAO=tabula-infantil\nLABORATORIO=sim\nFILTRO=sim\nTEMPO=sim\n",
+    "fundamental": 'USUARIO=alunos-fundamental\nNOME_ESCOLA="Alunos do Fundamental"\nNOME_CASA="Crianças"\n'
+    "SESSAO=tabula-fundamental\nLABORATORIO=sim\nFILTRO=sim\nTEMPO=sim\n",
+    "medio": 'USUARIO=alunos-medio\nNOME_ESCOLA="Alunos do Médio"\nNOME_CASA="Adolescentes"\n'
+    "SESSAO=xfce\nLABORATORIO=sim\nFILTRO=sim\n",
+}
+CRIADAS = ("criancas", "alunos-fundamental")
+
+
+def escrever(raiz: Path, caminho: str, texto: str = "") -> Path:
+    arquivo = raiz / caminho
+    arquivo.parent.mkdir(parents=True, exist_ok=True)
+    arquivo.write_text(texto, encoding="utf-8")
+    return arquivo
+
+
+@pytest.fixture(scope="module")
+def app() -> Gtk.Application:
+    aplicacao = Gtk.Application(
+        application_id="io.github.lucas_arantes.tabula.CentralTeste", flags=Gio.ApplicationFlags.NON_UNIQUE
+    )
+    aplicacao.register(None)
+    return aplicacao
+
+
+@pytest.fixture
+def registro(monkeypatch: pytest.MonkeyPatch) -> dict:
+    """Records what the window would run, and answers every confirmation with yes."""
+    feito: dict = {"chamadas": [], "confirmacoes": []}
+
+    def executar(self, argumentos, sucesso, depois=None):
+        feito["chamadas"].append(list(argumentos))
+
+    def confirmar(self, pergunta, detalhe, botao):
+        feito["confirmacoes"].append((pergunta, detalhe, botao))
+        return True
+
+    monkeypatch.setattr(CentralWindow, "_executar", executar)
+    monkeypatch.setattr(CentralWindow, "_confirmar", confirmar)
+    return feito
+
+
+def montar(raiz: Path, modo: str, *, listas: bool = True, tempo: bool = True) -> Path:
+    """Case 2/3: both profiles created, a home-mode opt-out for alunos-fundamental, 60 minutes for criancas."""
+    for nome, texto in PERFIS.items():
+        escrever(raiz, f"{estado.PERFIS}/{nome}.conf", texto)
+    escrever(raiz, estado.MODO, modo + "\n")
+    escrever(raiz, estado.CONTAS, "infantil\nfundamental\n")
+    if listas:
+        escrever(raiz, estado.FILTRO_LISTAS, "#!/bin/sh\n")
+    if tempo:
+        escrever(raiz, estado.TEMPO_APLICAR, "#!/bin/sh\n")
+    escrever(raiz, f"{estado.FILTRO_SEM_FILTRO}/alunos-fundamental")
+    escrever(raiz, f"{estado.TEMPO}/criancas", "60\n")
+    escrever(raiz, estado.FILTRO_BLOQUEADOS, "# Sites bloqueados.\nxn--aa-4iaz.com.br\nexemplo.com\n")
+    return raiz
+
+
+def janela(app: Gtk.Application, raiz: Path, usuarios=CRIADAS) -> CentralWindow:
+    return CentralWindow(app, raiz, usuario_existe=lambda nome: nome in usuarios)
+
+
+def widgets(raiz: Gtk.Widget) -> list[Gtk.Widget]:
+    """Every widget under this one, depth first, in the order they were packed."""
+    encontrados = [raiz]
+    filhos = raiz.get_children() if isinstance(raiz, Gtk.Container) else []
+    if not filhos and isinstance(raiz, Gtk.Bin) and raiz.get_child() is not None:
+        filhos = [raiz.get_child()]
+    for filho in filhos:
+        encontrados += widgets(filho)
+    return encontrados
+
+
+def nome_acessivel(widget: Gtk.Widget) -> str:
+    return widget.get_accessible().get_name() or ""
+
+
+class Pagina:
+    """What a page shows: label texts, buttons, switches and spin buttons."""
+
+    def __init__(self, janela: CentralWindow, nome: str):
+        self.todos = widgets(janela._paginas[nome])
+
+    @property
+    def textos(self) -> list[str]:
+        return [w.get_text() for w in self.todos if type(w) is Gtk.Label]
+
+    def tem_texto(self, trecho: str) -> bool:
+        return any(trecho in texto for texto in self.textos)
+
+    def botoes(self, nome: str) -> list[Gtk.Button]:
+        return [w for w in self.todos if isinstance(w, Gtk.Button) and nome in (w.get_label(), nome_acessivel(w))]
+
+    def botao(self, nome: str) -> Gtk.Button:
+        achados = self.botoes(nome)
+        assert len(achados) == 1, (nome, [b.get_label() for b in self.todos if isinstance(b, Gtk.Button)])
+        return achados[0]
+
+    def chaves(self) -> dict[str, Gtk.Switch]:
+        return {nome_acessivel(w): w for w in self.todos if isinstance(w, Gtk.Switch)}
+
+    def giros(self) -> dict[str, Gtk.SpinButton]:
+        return {nome_acessivel(w): w for w in self.todos if isinstance(w, Gtk.SpinButton)}
+
+    def entrada(self, nome: str) -> Gtk.Entry:
+        achadas = [w for w in self.todos if type(w) is Gtk.Entry and nome_acessivel(w) == nome]
+        assert len(achadas) == 1
+        return achadas[0]
+
+
+def capturar(janela: CentralWindow, pasta: str) -> None:
+    """With TABULA_CENTRAL_CAPTURAS set, saves a PNG of every page (for looking, not asserted)."""
+    destino = Path(pasta)
+    destino.mkdir(parents=True, exist_ok=True)
+    janela.show_all()
+    janela._pilha.set_transition_type(Gtk.StackTransitionType.NONE)
+    for nome in janela._paginas:
+        janela.mostrar_pagina(nome)
+        # A few rounds, so the new page is laid out and drawn before the copy.
+        for _rodada in range(5):
+            janela.queue_draw()
+            while Gtk.events_pending():
+                Gtk.main_iteration()
+            Gdk.Display.get_default().sync()
+            time.sleep(0.02)
+        alocacao = janela.get_allocation()
+        imagem = Gdk.pixbuf_get_from_window(janela.get_window(), 0, 0, alocacao.width, alocacao.height)
+        if imagem is not None:
+            imagem.savev(str(destino / f"{nome}.png"), "png", [], [])
+
+
+@pytest.fixture(autouse=True)
+def _limpar_eventos():
+    yield
+    while Gtk.events_pending():
+        Gtk.main_iteration()
+
+
+def test_unconfigured_computer_builds_every_page(app, registro, tmp_path: Path) -> None:
+    j = janela(app, tmp_path, ())
+    j.recarregar()
+    for nome in ("contas", "laboratorio", "filtro", "tempo", "atualizacoes", "veyon", "relatorio"):
+        assert nome in j._paginas
+        assert Pagina(j, nome).textos
+    assert Pagina(j, "tempo").tem_texto("Screen time is not installed on this computer.")
+    if os.environ.get("TABULA_CENTRAL_CAPTURAS"):
+        capturar(j, os.path.join(os.environ["TABULA_CENTRAL_CAPTURAS"], "vazio"))
+    j.destroy()
+    assert registro["chamadas"] == []
+
+
+def test_school_mode_shows_home_choices_read_only(app, registro, tmp_path: Path) -> None:
+    j = janela(app, montar(tmp_path, "escola"))
+    filtro = Pagina(j, "filtro")
+    assert filtro.chaves() == {"Website filter": filtro.chaves()["Website filter"]}, "no per-account switch"
+    assert filtro.tem_texto("In school mode every shared account is filtered.")
+    assert "Filtered accounts: Educação Infantil, Alunos do Fundamental" in filtro.textos
+    assert "Kept for home mode" in filtro.textos
+    assert "Crianças (Alunos do Fundamental): no website filter in home mode." in filtro.textos
+    assert filtro.tem_texto("Blocked websites")
+
+    tempo = Pagina(j, "tempo")
+    assert "Screen time works only in home mode." in tempo.textos
+    assert "Kept for home mode" in tempo.textos
+    assert "Crianças pequenas (Educação Infantil): 60 minutes a day in home mode." in tempo.textos
+    assert tempo.giros() == {}
+    for pagina in (filtro, tempo):
+        assert pagina.botoes("Remove limit") == []
+        assert pagina.botoes("Save limit") == []
+        assert not [b for b in pagina.todos if isinstance(b, Gtk.Button) and "Keep the filter" in (b.get_label() or "")]
+    if os.environ.get("TABULA_CENTRAL_CAPTURAS"):
+        capturar(j, os.path.join(os.environ["TABULA_CENTRAL_CAPTURAS"], "escola"))
+    j.destroy()
+
+
+def test_home_mode_choices_go_to_the_helper(app, registro, tmp_path: Path) -> None:
+    j = janela(app, montar(tmp_path, "casa"))
+    filtro = Pagina(j, "filtro")
+    chaves = filtro.chaves()
+    assert chaves["Filter for Crianças pequenas"].get_active()
+    assert not chaves["Filter for Crianças"].get_active()
+    assert not filtro.tem_texto("In school mode every shared account is filtered.")
+
+    chaves["Filter for Crianças pequenas"].set_active(False)
+    assert registro["chamadas"][-1] == ["filtro-conta", "criancas", "desligar"]
+    assert registro["confirmacoes"][-1][0] == "Turn the filter off for Crianças pequenas?"
+    chaves["Filter for Crianças"].set_active(True)
+    assert registro["chamadas"][-1] == ["filtro-conta", "alunos-fundamental", "ligar"]
+
+    filtro = Pagina(j, "filtro")
+    filtro.entrada("Blocked websites").set_text(" https://www.exemplo.com.br/x ")
+    filtro.botao("Block").clicked()
+    assert registro["chamadas"][-1] == ["filtro-site", "bloquear", "https://www.exemplo.com.br/x"]
+    filtro.entrada("Allowed websites").set_text("   ")
+    filtro.botao("Allow").clicked()
+    assert registro["chamadas"][-1][:2] != ["filtro-site", "liberar"], "blank text sends nothing"
+    filtro.entrada("Allowed websites").set_text("exemplo.org")
+    filtro.entrada("Allowed websites").activate()
+    assert registro["chamadas"][-1] == ["filtro-site", "liberar", "exemplo.org"]
+
+    assert "açaí.com.br" in filtro.textos
+    assert "xn--aa-4iaz.com.br" not in filtro.textos
+    filtro.botao("Remove açaí.com.br").clicked()
+    assert registro["chamadas"][-1] == ["filtro-site", "remover", "xn--aa-4iaz.com.br"]
+    assert "No websites yet." in filtro.textos  # the allowed list is empty
+
+    tempo = Pagina(j, "tempo")
+    giros = tempo.giros()
+    assert set(giros) == {"Daily limit for Crianças pequenas", "Daily limit for Crianças"}
+    assert giros["Daily limit for Crianças pequenas"].get_value_as_int() == 60
+    assert giros["Daily limit for Crianças"].get_value_as_int() == 60
+    assert "60 minutes a day" in tempo.textos and "No limit" in tempo.textos
+    giros["Daily limit for Crianças pequenas"].set_value(90)
+    tempo.botao("Save limit for Crianças pequenas").clicked()
+    assert registro["chamadas"][-1] == ["tempo", "definir", "criancas", "90"]
+    tempo.botao("Remove limit for Crianças pequenas").clicked()
+    assert registro["chamadas"][-1] == ["tempo", "remover", "criancas"]
+    assert tempo.botoes("Remove limit for Crianças") == [], "no limit, nothing to remove"
+    if os.environ.get("TABULA_CENTRAL_CAPTURAS"):
+        capturar(j, os.path.join(os.environ["TABULA_CENTRAL_CAPTURAS"], "casa"))
+    j.destroy()
+
+
+def test_home_mode_without_children_accounts(app, registro, tmp_path: Path) -> None:
+    j = janela(app, montar(tmp_path, "casa"), ())
+    assert Pagina(j, "tempo").tem_texto("There are no children's accounts on this computer.")
+    j.destroy()
+
+
+def test_older_filter_and_no_screen_time(app, registro, tmp_path: Path) -> None:
+    j = janela(app, montar(tmp_path, "casa", listas=False, tempo=False))
+    filtro = Pagina(j, "filtro")
+    assert not filtro.tem_texto("Blocked websites")
+    assert "Filtered accounts: Crianças pequenas, Crianças" in filtro.textos
+    assert list(filtro.chaves()) == ["Website filter"]
+    assert Pagina(j, "tempo").textos[1:] == ["Screen time is not installed on this computer."]
+    j.destroy()
+
+
+def test_global_switch_off_in_school_mode(app, registro, tmp_path: Path) -> None:
+    raiz = montar(tmp_path, "escola")
+    escrever(raiz, estado.FILTRO_DESLIGADO, "Desligado.\n")
+    j = janela(app, raiz)
+    filtro = Pagina(j, "filtro")
+    assert not filtro.tem_texto("In school mode every shared account is filtered.")
+    assert "The filter is off, so the choices below only count when it is turned on again." in filtro.textos
+    assert not filtro.chaves()["Website filter"].get_active()
+    j.destroy()
+
+
+def test_mode_dialog_names_what_comes_back(app, registro, tmp_path: Path) -> None:
+    j = janela(app, montar(tmp_path, "escola"))
+    casa = [w for w in Pagina(j, "contas").todos if isinstance(w, Gtk.RadioButton) and w.get_label() == "Home"]
+    casa[0].set_active(True)
+    pergunta, detalhe, _botao = registro["confirmacoes"][-1]
+    assert pergunta == "Change this computer to home mode?"
+    assert "go back to having no website filter" in detalhe
+    assert "as you chose before: Crianças." in detalhe
+    assert "Screen-time limits saved before apply again: Crianças pequenas: 60 minutes a day." in detalhe
+    assert registro["chamadas"][-1] == ["modo", "casa"]
+    j.destroy()
+
+
+def test_mode_dialog_names_what_is_kept(app, registro, tmp_path: Path) -> None:
+    raiz = montar(tmp_path, "casa")
+    j = janela(app, raiz)
+    escola = [w for w in Pagina(j, "contas").todos if isinstance(w, Gtk.RadioButton) and w.get_label() == "School"]
+    escola[0].set_active(True)
+    _pergunta, detalhe, _botao = registro["confirmacoes"][-1]
+    assert "Every shared account gets the website filter. Choices made in home mode are kept." in detalhe
+    assert "Screen time turns off. The saved limits are kept for home mode." in detalhe
+    assert registro["chamadas"][-1] == ["modo", "escola"]
+    j.destroy()
+
+
+def test_mode_dialog_with_the_whole_filter_off(app, registro, tmp_path: Path) -> None:
+    """Like tabula-configurar: with the filter switched off, no account is said to be filtered."""
+    raiz = montar(tmp_path, "casa")
+    escrever(raiz, estado.FILTRO_DESLIGADO, "Desligado.\n")
+    j = janela(app, raiz)
+    escola = [w for w in Pagina(j, "contas").todos if isinstance(w, Gtk.RadioButton) and w.get_label() == "School"]
+    escola[0].set_active(True)
+    _pergunta, detalhe, _botao = registro["confirmacoes"][-1]
+    assert "Every shared account gets the website filter" not in detalhe
+    assert (
+        "Choices about the website filter made in home mode are kept. The website filter is turned off on this "
+        "computer." in detalhe
+    )
+    j.destroy()
+
+
+@pytest.mark.parametrize("modo", ["escola", "casa"])
+def test_mode_dialog_skips_tools_not_installed(app, registro, tmp_path: Path, modo: str) -> None:
+    """Choices left behind by a removed tool are not named, as in tabula-configurar."""
+    j = janela(app, montar(tmp_path, modo, listas=False, tempo=False))
+    outro = "Home" if modo == "escola" else "School"
+    botao = [w for w in Pagina(j, "contas").todos if isinstance(w, Gtk.RadioButton) and w.get_label() == outro]
+    botao[0].set_active(True)
+    _pergunta, detalhe, _botao = registro["confirmacoes"][-1]
+    assert detalhe == "The shared accounts get the names of that mode, and lab resets are turned on or off with it."
+    j.destroy()
+
+
+def test_filter_texts_name_the_safe_search_sites_the_same_way(app, registro, tmp_path: Path) -> None:
+    j = janela(app, montar(tmp_path, "casa"))
+    filtro = Pagina(j, "filtro")
+    introducao = [t for t in filtro.textos if t.startswith("The filter blocks adult websites")]
+    liberados = [t for t in filtro.textos if t.startswith("These websites open in the filtered accounts")]
+    assert len(introducao) == len(liberados) == 1
+    for texto in introducao + liberados:
+        assert "earch sites such as Google, Bing and Yandex" in texto
+        assert "YouTube and " in texto and "other sites that have" in texto
+        assert "DuckDuckGo" not in texto
+    j.destroy()
+
+
+def esperar(janela: CentralWindow) -> None:
+    """Runs the main loop until the helper run started by the window is over."""
+    limite = time.monotonic() + 10
+    while janela._ocupado and time.monotonic() < limite:
+        Gtk.main_iteration_do(False)
+        time.sleep(0.01)
+    while Gtk.events_pending():
+        Gtk.main_iteration()
+    assert not janela._ocupado
+
+
+def test_refused_address_stays_in_the_field(app, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Exit 3 ("Nada mudou") keeps what was typed so it can be fixed; success clears it."""
+    pasta = tmp_path / "bin"
+    pasta.mkdir()
+    codigo = tmp_path / "codigo"
+    pkexec = pasta / "pkexec"
+    pkexec.write_text(f'#!/bin/sh\necho "the reason"\nexit "$(cat {codigo})"\n', encoding="utf-8")
+    pkexec.chmod(0o755)
+    monkeypatch.setenv("PATH", f"{pasta}:{os.environ.get('PATH', '/usr/bin:/bin')}")
+    j = janela(app, montar(tmp_path / "raiz", "casa"))
+
+    codigo.write_text("3\n")
+    Pagina(j, "filtro").entrada("Blocked websites").set_text("rascunho do bloqueio")
+    filtro = Pagina(j, "filtro")
+    filtro.entrada("Allowed websites").set_text("https://www.youtube.com/watch?v=x")
+    filtro.botao("Allow").clicked()
+    esperar(j)
+    assert j._aviso_texto.get_text() == "Nothing changed: the reason"
+    filtro = Pagina(j, "filtro")
+    assert filtro.entrada("Allowed websites").get_text() == "https://www.youtube.com/watch?v=x"
+    assert filtro.entrada("Blocked websites").get_text() == "rascunho do bloqueio", "other lists keep theirs too"
+
+    codigo.write_text("0\n")
+    filtro.entrada("Allowed websites").set_text("exemplo.org")
+    filtro.entrada("Allowed websites").activate()
+    esperar(j)
+    assert j._aviso_texto.get_text() == "The list of allowed websites was updated."
+    filtro = Pagina(j, "filtro")
+    assert filtro.entrada("Allowed websites").get_text() == ""
+    assert filtro.entrada("Blocked websites").get_text() == "rascunho do bloqueio"
+    j.destroy()
+
+
+def test_screen_time_controls_line_up(app, registro, tmp_path: Path) -> None:
+    """Each spin button has its unit, and the controls stay in line whether or not a row has a limit."""
+    j = janela(app, montar(tmp_path, "casa"))
+    j._pilha.set_transition_type(Gtk.StackTransitionType.NONE)
+    j.show_all()
+    j.mostrar_pagina("tempo")
+    for _rodada in range(5):
+        while Gtk.events_pending():
+            Gtk.main_iteration()
+        time.sleep(0.02)
+    tempo = Pagina(j, "tempo")
+    assert tempo.textos.count("minutes") == 2
+    giros = tempo.giros()
+    salvar = [tempo.botao(f"Save limit for {conta}") for conta in ("Crianças pequenas", "Crianças")]
+    lista = giros["Daily limit for Crianças"].get_ancestor(Gtk.ListBox)
+
+    def x(widget: Gtk.Widget) -> int:
+        return widget.translate_coordinates(lista, 0, 0)[0]
+
+    assert x(giros["Daily limit for Crianças pequenas"]) == x(giros["Daily limit for Crianças"])
+    assert x(salvar[0]) == x(salvar[1])
+    j.destroy()
+
+
+def desenhar(j: CentralWindow) -> None:
+    for _rodada in range(5):
+        while Gtk.events_pending():
+            Gtk.main_iteration()
+        time.sleep(0.02)
+
+
+def test_screen_time_controls_stay_put_when_the_last_limit_goes(app, registro, tmp_path: Path) -> None:
+    """The remove column keeps its width with no limit at all, so Save never slides under the pointer."""
+    raiz = montar(tmp_path, "casa")
+    j = janela(app, raiz)
+    j._pilha.set_transition_type(Gtk.StackTransitionType.NONE)
+    j.show_all()
+    j.mostrar_pagina("tempo")
+    desenhar(j)
+
+    def posicoes() -> list[int]:
+        tempo = Pagina(j, "tempo")
+        salvar = [tempo.botao(f"Save limit for {conta}") for conta in ("Crianças pequenas", "Crianças")]
+        lista = salvar[0].get_ancestor(Gtk.ListBox)
+        return [b.translate_coordinates(lista, 0, 0)[0] for b in salvar]
+
+    com_limite = posicoes()
+    (raiz / estado.TEMPO / "criancas").unlink()
+    j.recarregar()
+    desenhar(j)
+    tempo = Pagina(j, "tempo")
+    assert tempo.botoes("Remove limit for Crianças pequenas") == []
+    assert not any(b.get_mapped() for b in tempo.botoes("Remove limit")), "the placeholder is never shown"
+    assert posicoes() == com_limite
+    j.destroy()
+
+
+def test_sidebar_keeps_its_width_on_every_page(app, registro, tmp_path: Path) -> None:
+    j = janela(app, montar(tmp_path, "casa"))
+    j._pilha.set_transition_type(Gtk.StackTransitionType.NONE)
+    j.show_all()
+    larguras = set()
+    for nome in j._paginas:
+        j.mostrar_pagina(nome)
+        desenhar(j)
+        larguras.add(j._pilha.translate_coordinates(j, 0, 0)[0])
+    assert len(larguras) == 1
+    assert larguras.pop() >= LARGURA_LATERAL
+    j.destroy()
+
+
+def test_report_page_names_who_helps_in_each_mode(app, registro, tmp_path: Path) -> None:
+    j = janela(app, montar(tmp_path, "casa"))
+    relatorio = Pagina(j, "relatorio")
+    assert "Then give the file to whoever helps you with this computer, saying what happened." in relatorio.textos
+    assert not relatorio.tem_texto("school")
+    j.destroy()
+    j = janela(app, montar(tmp_path, "escola"))
+    assert "Then give the file to whoever looks after the school's computers." in Pagina(j, "relatorio").textos
+    j.destroy()
+    escrever(tmp_path, estado.CONTATO, "# endereço\najuda@exemplo.org\n")
+    j = janela(app, tmp_path)
+    assert "Then send the file to ajuda@exemplo.org, saying what happened." in Pagina(j, "relatorio").textos
+    j.destroy()
+
+
+def test_screen_time_page_follows_the_account_list(app, registro, tmp_path: Path) -> None:
+    """An account missing from /etc/tabula/contas cannot get a limit (tabula-tempo-aplicar refuses it)."""
+    raiz = montar(tmp_path, "casa")
+    escrever(raiz, estado.CONTAS, "infantil\r\n")
+    j = janela(app, raiz)
+    tempo = Pagina(j, "tempo")
+    assert set(tempo.giros()) == {"Daily limit for Crianças pequenas"}
+    j.destroy()

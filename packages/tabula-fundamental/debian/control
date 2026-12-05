@@ -27,4 +27,5 @@ Description: Tabula profile for children aged 6 to 14 (Ensino Fundamental)
  This package adds the Fundamental account type: a simple Xfce desktop
  whose menu shows only the apps for this age group (learning activities,
  drawing, typing practice, a word processor, the web browser and the file
- manager). The installer or tabula-configurar creates the shared account.
+ manager). Firefox opens on a Tabula start page with sites for learning.
+ The installer or tabula-configurar creates the shared account.

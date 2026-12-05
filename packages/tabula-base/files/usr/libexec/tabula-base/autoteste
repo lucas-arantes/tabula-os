@@ -35,12 +35,23 @@ say "sessao-ok alvo=$alvo segundos=$espera"
 pid=$(pgrep -o -f "$alvo")
 if [ -n "$pid" ]; then
     say "ambiente $(tr '\0' '\n' < "/proc/$pid/environ" | grep '^XDG_CONFIG_DIRS=' || echo XDG_CONFIG_DIRS=padrao)"
+    lingua_sessao=$(tr '\0' '\n' < "/proc/$pid/environ" | sed -n 's/^LANG=//p')
 fi
+# The system language (/etc/locale.conf, which /etc/default/locale points to
+# on Debian 13) and the one the session got. Both must be pt_BR.UTF-8.
+lingua=$(sed -n "s/^LANG=[\"']*\([^\"']*\).*/\1/p" /etc/locale.conf /etc/default/locale 2>/dev/null | head -n 1)
+say "locale LANG=${lingua:-nenhum} sessao=${lingua_sessao:-nenhum}"
 free -m | awk '/^Mem:/  { print "memoria total=" $2 " usada=" $3 " disponivel=" $7 }
                /^Swap:/ { print "swap total=" $2 " usada=" $3 }' |
     while read -r linha; do say "$linha"; done
 ps -eo rss=,comm= --sort=-rss | head -n 8 |
     while read -r rss comando; do say "processo rss-kb=$rss nome=$comando"; done
+# Firefox settings per kind of account (tabula.autoteste.firefox only: it
+# starts Firefox several times, which takes a while).
+if grep -qw 'tabula\.autoteste\.firefox' /proc/cmdline && command -v python3 >/dev/null; then
+    python3 /usr/libexec/tabula-base/autoteste-firefox.py |
+        while read -r linha; do say "$linha"; done
+fi
 # Screen lockers running in the session. The live session must have none:
 # nobody knows the live account's password.
 bloqueio=
@@ -50,8 +61,27 @@ done
 say "bloqueio-tela ${bloqueio:-nenhum}"
 say "nome $(hostname)"
 [ -f /etc/tabula/modo ] && say "modo $(cat /etc/tabula/modo) contas $(tr '\n' ',' < /etc/tabula/contas 2>/dev/null)"
-[ -d /etc/tabula/laboratorio ] && say "laboratorio $(find /etc/tabula/laboratorio -mindepth 1 -printf '%f,')"
+# Accounts the lab reset restores at each login. The directory exists but is
+# empty when no account is marked (home mode, for one): "nenhum" then.
+if [ -d /etc/tabula/laboratorio ]; then
+    marcas=$(find /etc/tabula/laboratorio -mindepth 1 -printf '%f,')
+    say "laboratorio ${marcas:-nenhum}"
+fi
 command -v tabula-filtro-aplicar >/dev/null && say "filtro $(tabula-filtro-aplicar --estado)"
+# Looks up two test names as each shared account: shows the per-account
+# redirect works and the website lists are loaded, with no internet needed.
+command -v tabula-filtro-listas >/dev/null && say "filtro-sonda $(tabula-filtro-aplicar --sondar)"
+# Screen time (tabula-tempo): the mode, timekpr's state, the limits in use and
+# whether the warnings client runs (waits for it while a limit is in force).
+if command -v tabula-tempo-aplicar >/dev/null; then
+    cliente=nao
+    for _ in $(seq 90); do
+        pgrep -x timekprc >/dev/null 2>&1 && { cliente=sim; break; }
+        [ -s /var/lib/tabula-tempo/ativo ] || break
+        sleep 1
+    done
+    say "tempo $(tabula-tempo-aplicar --estado) cliente=$cliente"
+fi
 command -v tabula-veyon >/dev/null && say "veyon $(tabula-veyon estado)"
 command -v tabula-central >/dev/null && say "central $(tabula-central --resumo 2>&1 | head -n 1)"
 # Tabula's own package repository: its suite, its key, and whether

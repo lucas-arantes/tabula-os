@@ -23,13 +23,16 @@ Depends: gir1.2-gtk-3.0,
          ${python3:Depends}
 Recommends: pciutils,
             tabula-filtro,
-            tabula-laboratorio
+            tabula-laboratorio,
+            tabula-tempo
 Description: Tabula's School Center, settings for the adult in charge
  One window for the adult who looks after a Tabula computer: school or home
- mode and the shared accounts, the lab templates, the website filter,
- updates, the classroom (Veyon) role, and a problem report to send to
- whoever helps.
+ mode and the shared accounts, the lab templates, the website filter with its
+ lists of blocked and allowed websites, screen time for the children's
+ accounts at home, updates, the classroom (Veyon) role, and a problem report
+ to send to whoever helps.
  .
  It changes nothing by itself: changes go through the existing Tabula tools
- (tabula-configurar, tabula-filtro-aplicar, tabula-laboratorio-restaurar),
- after an administrator types their password.
+ (tabula-configurar, tabula-filtro-aplicar, tabula-filtro-listas,
+ tabula-tempo-aplicar, tabula-laboratorio-restaurar), after an administrator
+ types their password.

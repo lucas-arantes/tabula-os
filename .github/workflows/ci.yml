@@ -35,11 +35,11 @@ jobs:
           apt-get update -qq
           apt-get install -y -qq --no-install-recommends \
             python3 python3-gi gir1.2-gtk-3.0 python3-pytest python3-yaml python3-venv \
-            shellcheck desktop-file-utils gettext >/dev/null
+            shellcheck desktop-file-utils gettext nodejs xvfb xauth >/dev/null
           python3 -m venv --system-site-packages /opt/venv
           /opt/venv/bin/pip install -q ruff
       - name: Lint
-        run: PATH=/opt/venv/bin:$PATH tools/lint.sh
+        run: PATH=/opt/venv/bin:$PATH xvfb-run -a tools/lint.sh
 
   packages:
     runs-on: ubuntu-24.04
@@ -79,6 +79,38 @@ jobs:
           git checkout -q FETCH_HEAD
       - name: Publish, sign and update from a test repository
         run: tests/apt/repositorio.sh
+
+  # Tests that need root and change /etc, each in a fresh container.
+  root-tests:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - test: tests/filtro/listas.sh
+            options: --cap-add=NET_ADMIN --sysctl net.ipv6.conf.all.disable_ipv6=0
+          - test: tests/central/ajudante.sh
+            options: ""
+          - test: tests/base/configurar.sh
+            options: ""
+          - test: tests/base/aplicativos.sh
+            options: ""
+    container:
+      image: debian:trixie
+      options: ${{ matrix.options }}
+    steps:
+      # actions/checkout cannot fetch from a SHA-256 repository yet.
+      - name: Check out
+        run: |
+          apt-get update -qq
+          apt-get install -y -qq --no-install-recommends git ca-certificates >/dev/null
+          git config --global --add safe.directory "$PWD"
+          git init -q --object-format=sha256 .
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          git fetch -q --depth 1 origin "$GITHUB_SHA" || git fetch -q --depth 1 origin "$GITHUB_REF"
+          git checkout -q FETCH_HEAD
+      - name: Run
+        run: ${{ matrix.test }}
 
   iso:
     needs: [lint, packages]
@@ -130,7 +162,7 @@ jobs:
           - iso --firmware bios
           - iso --firmware uefi
           - iso --firmware uefi-sb
-          - kernel --session adulto
+          - kernel --session adulto --firefox --timeout 900
           - kernel --session infantil
           - kernel --session fundamental
     steps:
@@ -172,10 +204,15 @@ jobs:
 
   # Installs Tabula from a lab USB stick image onto an empty disk, without
   # questions, then boots the installed system and checks its self-test.
+  # Runs once in school mode and once in home mode (with a screen-time limit).
   lab-install:
     needs: iso
     runs-on: ubuntu-24.04
     timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        modo: [escola, casa]
     steps:
       # actions/checkout cannot fetch from a SHA-256 repository yet.
       - name: Check out
@@ -200,10 +237,10 @@ jobs:
           name: iso
           path: out
       - name: Lab install test
-        run: python3 tests/vm/lab_test.py out/*.iso --logs out/lab-test
+        run: python3 tests/vm/lab_test.py out/*.iso --modo ${{ matrix.modo }} --logs out/lab-test
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: lab-test
+          name: lab-test-${{ matrix.modo }}
           path: out/lab-test
           retention-days: 14

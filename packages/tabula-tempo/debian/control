@@ -1,0 +1,34 @@
+Source: tabula-tempo
+Section: admin
+Priority: optional
+Maintainer: Projeto Tabula <lucas-arantes@users.noreply.github.com>
+Build-Depends: debhelper-compat (= 13),
+               gettext
+Standards-Version: 4.7.2
+Rules-Requires-Root: no
+Homepage: https://github.com/lucas-arantes/tabula-os
+Vcs-Browser: https://github.com/lucas-arantes/tabula-os
+Vcs-Git: https://github.com/lucas-arantes/tabula-os.git
+
+Package: tabula-tempo
+Architecture: all
+Depends: libpam-modules,
+         libpam-runtime,
+         passwd,
+         procps,
+         systemd-timesyncd | time-daemon,
+         tabula-base,
+         timekpr-next (>= 0.5.4),
+         ${misc:Depends}
+Description: Tabula screen time for children's accounts at home
+ Tabula is a Debian Pure Blend for Brazilian schools and families.
+ .
+ In home mode a parent can give the children's accounts (Infantil and
+ Fundamental) a daily time limit in the Central da Escola. timekpr-next
+ counts the time, warns the child and ends the session when the time is up.
+ Other accounts, including the adult's, are never limited, and school mode
+ turns the limits off. While a limit is in force, that account cannot log in
+ on a text console, where the time would not be counted.
+ .
+ It also carries a Brazilian Portuguese translation of timekpr-next's
+ messages.

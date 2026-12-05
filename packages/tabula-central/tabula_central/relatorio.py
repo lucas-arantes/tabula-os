@@ -2,7 +2,8 @@
 
 It holds the Tabula version and settings, the hardware, the last update and
 the services that failed. It never reads anyone's files, browsing or
-passwords, and the adult sees the whole text before saving it.
+passwords, lists no website of the filter lists (only how many there are) and
+records no time spent, and the adult sees the whole text before saving it.
 """
 
 from __future__ import annotations
@@ -54,6 +55,11 @@ def _disco(raiz: Path) -> str:
     return f"{uso.free / gb:.1f} GB livres de {uso.total / gb:.1f} GB"
 
 
+def _quantos(n: int, singular: str, plural: str) -> str:
+    """A count with its words agreeing: 1 site bloqueado, 0 or 2 sites bloqueados."""
+    return f"{n} {singular if n == 1 else plural}"
+
+
 def gerar(
     raiz: Path = estado.RAIZ,
     agora: dt.datetime | None = None,
@@ -65,8 +71,17 @@ def gerar(
     agora = agora or dt.datetime.now()
     linha = estado.linha(raiz)
     ultima = estado.ultima_atualizacao(raiz)
-    perfis = estado.perfis(raiz, usuario_existe or estado.usuario_existe)
+    existe = usuario_existe or estado.usuario_existe
+    perfis = estado.perfis(raiz, existe)
     modo = estado.modo(raiz)
+    contas_filtro = estado.contas_filtro(raiz, existe)
+    limites = ", ".join(f"{p.usuario} {m} min/dia" for p, m in estado.limites_tempo(raiz, existe))
+    if not estado.tempo_instalado(raiz):
+        tempo = "não instalado"
+    elif modo == "casa":
+        tempo = limites or "sem limites"
+    else:
+        tempo = f"desligado (modo {modo or 'não configurado'})" + (f"; limites guardados: {limites}" if limites else "")
 
     texto = [
         "Relatório do Tabula",
@@ -85,6 +100,15 @@ def gerar(
         "Contas: " + (", ".join(p.usuario for p in perfis if p.criada) or "nenhuma"),
         "Laboratório (volta ao modelo): " + (", ".join(estado.contas_laboratorio(raiz)) or "nenhuma"),
         f"Filtro de sites: {'ligado' if estado.filtro_ligado(raiz) else 'desligado'}",
+        "Contas sem filtro (modo casa): "
+        + (", ".join(c.perfil.usuario for c in contas_filtro if c.situacao == "sem-filtro") or "nenhuma"),
+        "Escolhas sem filtro guardadas para o modo casa: "
+        + (", ".join(c.perfil.usuario for c in contas_filtro if c.situacao == "filtrada-escola") or "nenhuma"),
+        "Listas do filtro: "
+        + _quantos(len(estado.sites_bloqueados(raiz)), "site bloqueado", "sites bloqueados")
+        + ", "
+        + _quantos(len(estado.sites_liberados(raiz)), "liberado", "liberados"),
+        f"Tempo de tela: {tempo}",
         f"Veyon: {estado.veyon(raiz) or 'desligado'}",
         "",
         "## Computador",
@@ -99,6 +123,9 @@ def gerar(
             if any(tipo in linha for tipo in ("VGA", "3D controller", "Network", "Ethernet", "Audio"))
         ]
         texto += [f"Placa: {placa}" for placa in placas]
+        texto += ["", "## Tempo de tela (timekpr)"]
+        # By full path: /usr/sbin is not in every user's PATH.
+        texto += _comando("/usr/sbin/tabula-tempo-aplicar", "--estado") or ["não instalado"]
         falhas = _comando("systemctl", "--failed", "--plain", "--no-legend")
         texto += ["", "## Serviços com falha"]
         texto += [f"- {falha.split()[0]}" for falha in falhas] or ["nenhum"]

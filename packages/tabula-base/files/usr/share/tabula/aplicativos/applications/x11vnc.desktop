@@ -1,0 +1,17 @@
+# Tabula: a copy of the Debian entry with pt-BR text added, hidden from
+# the shared accounts.
+[Desktop Entry]
+Name=X11VNC Server
+Name[pt_BR]=Servidor X11VNC
+Comment=Share this desktop by VNC
+Comment[pt_BR]=Compartilhe esta área de trabalho por VNC
+Exec=x11vnc -gui tray=setpass -rfbport PROMPT -bg -o %%HOME/.x11vnc.log.%%VNCDISPLAY
+Icon=computer
+Terminal=false
+Type=Application
+StartupNotify=false
+#StartupWMClass=x11vnc_port_prompt
+Categories=Network;RemoteAccess;
+Keywords=VNC;Server;Screencast
+Keywords[pt_BR]=VNC;servidor;compartilhar a tela;
+NotShowIn=X-Tabula-Compartilhada;

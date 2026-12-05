@@ -14,6 +14,11 @@ from .i18n import _
 
 # pkexec's exit codes when nobody typed the password.
 PKEXEC_CANCELADO = (126, 127)
+# The helper's exit code when it refused what was typed: nothing changed, and its
+# last line says why, in words for the adult.
+RECUSADO = 3
+# The sidebar's width in pixels, wider than its longest title in the theme's heavier weight.
+LARGURA_LATERAL = 200
 
 
 def _rotulo(texto: str, classe: str | None = None, markup: bool = False) -> Gtk.Label:
@@ -32,6 +37,11 @@ def _rotulo(texto: str, classe: str | None = None, markup: bool = False) -> Gtk.
 
 def _data(valor: dt.date) -> str:
     return valor.strftime("%d/%m/%Y")
+
+
+def _nome_guardado(p: estado.Perfil) -> str:
+    """An account's names in both modes, for choices kept for home mode while in school mode."""
+    return _("{nome_casa} ({nome_escola})").format(nome_casa=p.nome("casa"), nome_escola=p.nome("escola"))
 
 
 class Pagina(Gtk.ScrolledWindow):
@@ -54,14 +64,23 @@ class Pagina(Gtk.ScrolledWindow):
 
 
 class CentralWindow(Gtk.ApplicationWindow):
-    def __init__(self, application: Gtk.Application, raiz: Path = estado.RAIZ):
+    def __init__(
+        self,
+        application: Gtk.Application,
+        raiz: Path = estado.RAIZ,
+        *,
+        usuario_existe: Callable[[str], bool] = estado.usuario_existe,
+    ):
         super().__init__(application=application, title=_("School Center"))
         self.get_style_context().add_class("tabula-central")
         self.set_default_size(900, 620)
         self.set_icon_name("preferences-system")
         self._raiz = raiz
+        self._usuario_existe = usuario_existe
         self._ocupado = False
         self._relatorio_texto = ""
+        # What is typed in each website list's field, by list, so a page rebuild keeps it.
+        self._rascunhos: dict[str, str] = {}
 
         cabecalho = Gtk.HeaderBar(title=_("School Center"), show_close_button=True)
         cabecalho.set_subtitle(_("Settings for the adult who looks after this computer"))
@@ -79,6 +98,7 @@ class CentralWindow(Gtk.ApplicationWindow):
             ("contas", _("Accounts and mode"), self._pagina_contas),
             ("laboratorio", _("Lab"), self._pagina_laboratorio),
             ("filtro", _("Website filter"), self._pagina_filtro),
+            ("tempo", _("Screen time"), self._pagina_tempo),
             ("atualizacoes", _("Updates"), self._pagina_atualizacoes),
             ("veyon", _("Classroom (Veyon)"), self._pagina_veyon),
             ("relatorio", _("Report a problem"), self._pagina_relatorio),
@@ -89,6 +109,9 @@ class CentralWindow(Gtk.ApplicationWindow):
 
         lateral = Gtk.StackSidebar(stack=self._pilha)
         lateral.get_style_context().add_class("lateral")
+        # A fixed width: the theme sets the selected row in a heavier weight, so the longest
+        # titles grew the sidebar by a few pixels when chosen and the page moved with it.
+        lateral.set_size_request(LARGURA_LATERAL, -1)
         corpo = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL)
         corpo.pack_start(lateral, False, False, 0)
         corpo.pack_start(Gtk.Separator(orientation=Gtk.Orientation.VERTICAL), False, False, 0)
@@ -130,8 +153,11 @@ class CentralWindow(Gtk.ApplicationWindow):
         dialogo.destroy()
         return resposta == Gtk.ResponseType.OK
 
-    def _executar(self, argumentos: list[str], sucesso: str) -> None:
-        """Runs the helper through pkexec, then shows the result and reloads."""
+    def _executar(self, argumentos: list[str], sucesso: str, depois: Callable[[int], None] | None = None) -> None:
+        """Runs the helper through pkexec, then shows the result and reloads.
+
+        `depois`, when given, gets the exit code just before the pages are rebuilt.
+        """
         if self._ocupado:
             return
         self._ocupado = True
@@ -156,12 +182,17 @@ class CentralWindow(Gtk.ApplicationWindow):
                 self._avisar(sucesso, Gtk.MessageType.INFO)
             elif codigo in PKEXEC_CANCELADO:
                 self._avisar(_("Nothing changed: the administrator password was not typed."), Gtk.MessageType.WARNING)
+            elif codigo == RECUSADO:
+                ultima = (saida or "").strip().splitlines()[-1:] or [""]
+                self._avisar(_("Nothing changed: {detalhe}").format(detalhe=ultima[0]), Gtk.MessageType.WARNING)
             else:
                 ultima = (saida or "").strip().splitlines()[-1:] or [""]
                 self._avisar(
                     _("Something went wrong and nothing may have changed. {detalhe}").format(detalhe=ultima[0]),
                     Gtk.MessageType.ERROR,
                 )
+            if depois is not None:
+                depois(codigo)
             self.recarregar()
 
         processo.communicate_utf8_async(None, None, terminou)
@@ -192,9 +223,59 @@ class CentralWindow(Gtk.ApplicationWindow):
         def mudou(botao: Gtk.RadioButton, novo: str) -> None:
             if not botao.get_active() or novo == (modo_atual or "escola"):
                 return
+            # What else changes with the mode: the home-mode choices kept or brought back.
+            # Only the choices of tools that are installed count, as in tabula-configurar.
+            extras = []
+            contas = (
+                estado.contas_filtro(self._raiz, self._usuario_existe)
+                if estado.filtro_listas_instalado(self._raiz)
+                else []
+            )
+            limites = (
+                estado.limites_tempo(self._raiz, self._usuario_existe) if estado.tempo_instalado(self._raiz) else []
+            )
+            lista_limites = "; ".join(
+                _("{conta}: {minutos} minutes a day").format(conta=p.nome("casa"), minutos=m) for p, m in limites
+            )
+            if novo == "casa":
+                voltam = [c.perfil.nome("casa") for c in contas if c.situacao == "filtrada-escola"]
+                if voltam:
+                    extras.append(
+                        _("These accounts go back to having no website filter, as you chose before: {contas}.").format(
+                            contas=", ".join(voltam)
+                        )
+                    )
+                if limites:
+                    extras.append(
+                        _("Screen-time limits saved before apply again: {limites}.").format(limites=lista_limites)
+                    )
+            else:
+                if any(c.situacao == "sem-filtro" for c in contas):
+                    if estado.filtro_ligado(self._raiz):
+                        extras.append(
+                            _("Every shared account gets the website filter. Choices made in home mode are kept.")
+                        )
+                    else:
+                        # With the whole filter switched off, no account is filtered.
+                        extras.append(
+                            _(
+                                "Choices about the website filter made in home mode are kept. The website filter "
+                                "is turned off on this computer."
+                            )
+                        )
+                if limites:
+                    extras.append(_("Screen time turns off. The saved limits are kept for home mode."))
             if self._confirmar(
                 _("Change this computer to {modo} mode?").format(modo=_("school") if novo == "escola" else _("home")),
-                _("The shared accounts get the names of that mode, and lab resets are turned on or off with it."),
+                " ".join(
+                    [
+                        _(
+                            "The shared accounts get the names of that mode, and lab resets are turned on or off "
+                            "with it."
+                        ),
+                        *extras,
+                    ]
+                ),
                 _("Change mode"),
             ):
                 self._executar(["modo", novo], _("The mode was changed."))
@@ -213,7 +294,7 @@ class CentralWindow(Gtk.ApplicationWindow):
         )
         lista = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE)
         lista.get_style_context().add_class("lista")
-        perfis = estado.perfis(self._raiz)
+        perfis = estado.perfis(self._raiz, self._usuario_existe)
         for perfil in perfis:
             linha = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
             textos = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
@@ -267,7 +348,7 @@ class CentralWindow(Gtk.ApplicationWindow):
             False,
             0,
         )
-        perfis = estado.perfis(self._raiz)
+        perfis = estado.perfis(self._raiz, self._usuario_existe)
         nomes = {p.usuario: p.nome(estado.modo(self._raiz)) for p in perfis}
         # Youngest first, like the accounts page; accounts without a profile last.
         ordem = [p.usuario for p in perfis]
@@ -299,8 +380,9 @@ class CentralWindow(Gtk.ApplicationWindow):
         caixa.pack_start(
             _rotulo(
                 _(
-                    "The filter blocks adult websites and turns on safe search in Google, Bing and YouTube for the "
-                    "children's and students' accounts. The adult account is never filtered."
+                    "The filter blocks adult websites in the children's and students' accounts, and keeps safe "
+                    "search on in search sites such as Google, Bing and Yandex, in YouTube and in other sites that "
+                    "have it. The adult account is never filtered."
                 )
             ),
             False,
@@ -332,26 +414,353 @@ class CentralWindow(Gtk.ApplicationWindow):
         chave.connect("notify::active", mudou)
         linha.pack_end(chave, False, False, 0)
         caixa.pack_start(linha, False, False, 0)
-        filtradas = [p.nome(estado.modo(self._raiz)) for p in estado.perfis(self._raiz) if p.criada and p.filtro]
-        if filtradas:
+        if not ligado:
             caixa.pack_start(
-                _rotulo(_("Filtered accounts: {contas}").format(contas=", ".join(filtradas)), "detalhe"),
+                _rotulo(_("The filter is off, so the choices below only count when it is turned on again."), "detalhe"),
                 False,
                 False,
                 0,
             )
+
+        modo_atual = estado.modo(self._raiz)
+        if not estado.filtro_listas_instalado(self._raiz):
+            # An older tabula-filtro, without lists or per-account choices.
+            filtradas = [
+                p.nome(modo_atual) for p in estado.perfis(self._raiz, self._usuario_existe) if p.criada and p.filtro
+            ]
+            if filtradas:
+                caixa.pack_start(
+                    _rotulo(_("Filtered accounts: {contas}").format(contas=", ".join(filtradas)), "detalhe"),
+                    False,
+                    False,
+                    0,
+                )
+            return
+
+        casa = modo_atual == "casa"
+        contas = estado.contas_filtro(self._raiz, self._usuario_existe)
+        caixa.pack_start(_rotulo(_("Accounts"), "subtitulo"), False, False, 6)
+        if casa:
+            self._contas_filtro_casa(caixa, contas)
+        else:
+            self._contas_filtro_escola(caixa, contas, ligado)
+
+        self._secao_sites(
+            caixa,
+            _("Blocked websites"),
+            _(
+                "These websites do not open in the filtered accounts. Blocking a website also blocks the addresses "
+                "that end in it: blocking exemplo.com.br also blocks www.exemplo.com.br. You can paste the address "
+                "straight from the browser."
+            ),
+            estado.sites_bloqueados(self._raiz),
+            "bloquear",
+            _("Block"),
+            _("The list of blocked websites was updated."),
+        )
+        self._secao_sites(
+            caixa,
+            _("Allowed websites"),
+            _(
+                "These websites open in the filtered accounts even when AdGuard blocks them. Search sites such as "
+                "Google, Bing and Yandex, YouTube and other sites that have safe search cannot be allowed, because "
+                "that would turn safe search off. Parts of a website that come from other addresses may still be "
+                "blocked."
+            ),
+            estado.sites_liberados(self._raiz),
+            "liberar",
+            _("Allow"),
+            _("The list of allowed websites was updated."),
+        )
         caixa.pack_start(
             _rotulo(
                 _(
-                    "A blocked website shows a connection error, not a warning page: that is how the filter "
-                    "works. Choosing websites to allow or block comes in a later version."
+                    "A website blocked by these lists shows a “Server not found” page. A website blocked by AdGuard "
+                    "shows AdGuard's warning page or a security warning. A browser that is already open can take "
+                    "about a minute to notice a change."
                 ),
                 "detalhe",
             ),
             False,
             False,
+            6,
+        )
+
+    def _contas_filtro_casa(self, caixa: Gtk.Box, contas: list[estado.ContaFiltro]) -> None:
+        """Home mode: one switch per shared account."""
+        caixa.pack_start(
+            _rotulo(
+                _(
+                    "Choose which accounts have the filter. The adult account never has it. These accounts have no "
+                    "password, so whoever opens one of them gets its choice."
+                )
+            ),
+            False,
+            False,
             0,
         )
+        if not contas:
+            return
+        lista = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE)
+        lista.get_style_context().add_class("lista")
+        for conta in contas:
+            nome = conta.perfil.nome("casa")
+            filtrada = conta.situacao == "filtrada"
+            linha = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+            linha.pack_start(_rotulo(nome), True, True, 0)
+            chave = Gtk.Switch(active=filtrada, valign=Gtk.Align.CENTER)
+            chave.get_accessible().set_name(_("Filter for {nome}").format(nome=nome))
+
+            def mudou(
+                interruptor: Gtk.Switch,
+                _param: object,
+                usuario: str = conta.perfil.usuario,
+                nome: str = nome,
+                antes: bool = filtrada,
+            ) -> None:
+                novo = interruptor.get_active()
+                if novo == antes:
+                    return
+                if novo:
+                    self._executar(
+                        ["filtro-conta", usuario, "ligar"], _("The filter is on for {nome}.").format(nome=nome)
+                    )
+                elif self._confirmar(
+                    _("Turn the filter off for {nome}?").format(nome=nome),
+                    _(
+                        "Anyone who opens the {nome} account, children included, will be able to open any website, "
+                        "and the lists of blocked and allowed websites will not apply there."
+                    ).format(nome=nome),
+                    _("Turn off"),
+                ):
+                    self._executar(
+                        ["filtro-conta", usuario, "desligar"], _("The filter is off for {nome}.").format(nome=nome)
+                    )
+                else:
+                    self.recarregar()
+
+            chave.connect("notify::active", mudou)
+            linha.pack_end(chave, False, False, 0)
+            lista.add(linha)
+        caixa.pack_start(lista, False, False, 0)
+
+    def _contas_filtro_escola(self, caixa: Gtk.Box, contas: list[estado.ContaFiltro], ligado: bool) -> None:
+        """School mode (or not set up yet): every shared account is filtered; home-mode choices read-only."""
+        if ligado:
+            caixa.pack_start(_rotulo(_("In school mode every shared account is filtered.")), False, False, 0)
+        if contas:
+            caixa.pack_start(
+                _rotulo(
+                    _("Filtered accounts: {contas}").format(contas=", ".join(c.perfil.nome("escola") for c in contas)),
+                    "detalhe",
+                ),
+                False,
+                False,
+                0,
+            )
+        guardadas = [c.perfil for c in contas if c.situacao == "filtrada-escola"]
+        if not guardadas:
+            return
+        self._guardado_para_casa(caixa)
+        for perfil in guardadas:
+            caixa.pack_start(
+                _rotulo(_("{conta}: no website filter in home mode.").format(conta=_nome_guardado(perfil)), "detalhe"),
+                False,
+                False,
+                0,
+            )
+
+    def _guardado_para_casa(self, caixa: Gtk.Box) -> None:
+        """The heading for home-mode choices shown, read-only, in school mode."""
+        caixa.pack_start(_rotulo(_("Kept for home mode"), "subtitulo"), False, False, 6)
+        caixa.pack_start(
+            _rotulo(
+                _(
+                    "These are home-mode choices. They do not apply in school mode and apply again when the computer "
+                    "goes back to home mode. To change them, switch to home mode."
+                )
+            ),
+            False,
+            False,
+            0,
+        )
+
+    def _secao_sites(
+        self,
+        caixa: Gtk.Box,
+        titulo: str,
+        explicacao: str,
+        sites: list[estado.Site],
+        acao: str,
+        rotulo_botao: str,
+        sucesso: str,
+    ) -> None:
+        """One of the website lists: its entries, each removable, and a field to add one."""
+        caixa.pack_start(_rotulo(titulo, "subtitulo"), False, False, 6)
+        caixa.pack_start(_rotulo(explicacao), False, False, 0)
+        if sites:
+            lista = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE)
+            lista.get_style_context().add_class("lista")
+            for site in sites:
+                linha = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+                linha.pack_start(_rotulo(site.nome), True, True, 0)
+                remover = Gtk.Button(label=_("Remove"))
+                remover.get_accessible().set_name(_("Remove {site}").format(site=site.nome))
+                remover.connect(
+                    "clicked",
+                    lambda _b, s=site: self._executar(
+                        ["filtro-site", "remover", s.linha], _("The website was taken off the list.")
+                    ),
+                )
+                linha.pack_end(remover, False, False, 0)
+                lista.add(linha)
+            caixa.pack_start(lista, False, False, 0)
+        else:
+            caixa.pack_start(_rotulo(_("No websites yet."), "detalhe"), False, False, 0)
+
+        entrada = Gtk.Entry(placeholder_text=_("Website address, for example exemplo.com.br"))
+        entrada.get_accessible().set_name(titulo)
+        # A refused address stays in the field to be fixed; an added one is cleared.
+        entrada.set_text(self._rascunhos.get(acao, ""))
+        botao = Gtk.Button(label=rotulo_botao)
+
+        def digitado(campo: Gtk.Entry) -> None:
+            self._rascunhos[acao] = campo.get_text()
+
+        def acrescentado(codigo: int) -> None:
+            if codigo == 0:
+                self._rascunhos.pop(acao, None)
+
+        def acrescentar(_widget: Gtk.Widget) -> None:
+            endereco = entrada.get_text().strip()
+            if endereco:
+                self._executar(["filtro-site", acao, endereco], sucesso, acrescentado)
+
+        entrada.connect("changed", digitado)
+        entrada.connect("activate", acrescentar)
+        botao.connect("clicked", acrescentar)
+        linha = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+        linha.pack_start(entrada, True, True, 0)
+        linha.pack_start(botao, False, False, 0)
+        caixa.pack_start(linha, False, False, 0)
+
+    def _pagina_tempo(self, caixa: Gtk.Box) -> None:
+        if not estado.tempo_instalado(self._raiz):
+            caixa.pack_start(_rotulo(_("Screen time is not installed on this computer.")), False, False, 0)
+            return
+        limites = estado.limites_tempo(self._raiz, self._usuario_existe)
+        if estado.modo(self._raiz) != "casa":
+            caixa.pack_start(_rotulo(_("Screen time works only in home mode.")), False, False, 0)
+            if limites:
+                self._guardado_para_casa(caixa)
+                for perfil, minutos in limites:
+                    caixa.pack_start(
+                        _rotulo(
+                            _("{conta}: {minutos} minutes a day in home mode.").format(
+                                conta=_nome_guardado(perfil), minutos=minutos
+                            ),
+                            "detalhe",
+                        ),
+                        False,
+                        False,
+                        0,
+                    )
+            return
+
+        for texto in (
+            _(
+                "Choose how long each child's account can be used each day. The limit is the same every day and "
+                "starts again at midnight. When the time is up, the session closes and anything not saved is lost."
+            ),
+            _(
+                "Warnings appear on the screen before that. Children who cannot read yet do not understand them: "
+                "agree on the time with them, or stay close when it is running out."
+            ),
+            _(
+                "The limit applies to the account, whichever child opens it. In an account without a limit, any "
+                "child can use the computer with no limit."
+            ),
+        ):
+            caixa.pack_start(_rotulo(texto), False, False, 0)
+
+        elegiveis = estado.perfis_tempo(self._raiz, self._usuario_existe)
+        if not elegiveis:
+            caixa.pack_start(
+                _rotulo(_("There are no children's accounts on this computer. Create one in Accounts and mode.")),
+                False,
+                False,
+                0,
+            )
+            return
+        guardados = {p.usuario: m for p, m in limites}
+        lista = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE)
+        lista.get_style_context().add_class("lista")
+        # One size group per column, so the controls line up from row to row like a grid,
+        # whether or not a row has a limit to remove.
+        colunas = [Gtk.SizeGroup(mode=Gtk.SizeGroupMode.HORIZONTAL) for _coluna in range(3)]
+        for perfil in elegiveis:
+            conta = perfil.nome("casa")
+            limite = guardados.get(perfil.usuario)
+            linha = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+            textos = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+            textos.pack_start(_rotulo(conta), False, False, 0)
+            situacao = _("{minutos} minutes a day").format(minutos=limite) if limite else _("No limit")
+            textos.pack_start(_rotulo(situacao, "detalhe"), False, False, 0)
+            linha.pack_start(textos, True, True, 0)
+
+            ajuste = Gtk.Adjustment(
+                value=limite or 60,
+                lower=estado.TEMPO_MINIMO,
+                upper=estado.TEMPO_MAXIMO,
+                step_increment=15,
+                page_increment=60,
+            )
+            minutos = Gtk.SpinButton(adjustment=ajuste, digits=0, numeric=True, valign=Gtk.Align.CENTER)
+            minutos.get_accessible().set_name(_("Daily limit for {conta}").format(conta=conta))
+            unidade = _rotulo(_("minutes"))
+            unidade.set_valign(Gtk.Align.CENTER)
+            valor = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+            valor.pack_start(minutos, False, False, 0)
+            valor.pack_start(unidade, False, False, 0)
+            salvar = Gtk.Button(label=_("Save limit"), valign=Gtk.Align.CENTER)
+            salvar.get_accessible().set_name(_("Save limit for {conta}").format(conta=conta))
+            salvar.connect(
+                "clicked",
+                lambda _b, usuario=perfil.usuario, spin=minutos: self._executar(
+                    ["tempo", "definir", usuario, str(spin.get_value_as_int())], _("Screen time limit saved.")
+                ),
+            )
+            if limite:
+                tirar: Gtk.Widget = Gtk.Button(label=_("Remove limit"), valign=Gtk.Align.CENTER)
+                tirar.get_accessible().set_name(_("Remove limit for {conta}").format(conta=conta))
+                tirar.connect(
+                    "clicked",
+                    lambda _b, usuario=perfil.usuario: self._executar(
+                        ["tempo", "remover", usuario], _("Screen time limit removed.")
+                    ),
+                )
+            else:
+                # An empty cell as wide as the button, even when no row has a limit: the controls
+                # never move, so a second click after removing a limit cannot land on Save.
+                # A stack is as wide as its widest page, shown or not; the button page stays hidden.
+                tirar = Gtk.Stack()
+                tirar.add_named(Gtk.Button(label=_("Remove limit"), sensitive=False), "medida")
+                tirar.add_named(Gtk.Box(), "vazio")
+                tirar.show_all()
+                tirar.set_visible_child_name("vazio")
+            for coluna, controle in zip(colunas, (valor, salvar, tirar), strict=True):
+                coluna.add_widget(controle)
+                linha.pack_start(controle, False, False, 0)
+            lista.add(linha)
+        caixa.pack_start(lista, False, False, 0)
+        for texto in (
+            _(
+                "Time already used today may count. If the child already used more than the new limit today, the "
+                "session closes in about a minute."
+            ),
+            _("To give more time just for today, raise the limit and lower it again tomorrow."),
+        ):
+            caixa.pack_start(_rotulo(texto, "detalhe"), False, False, 0)
 
     def _pagina_atualizacoes(self, caixa: Gtk.Box) -> None:
         linha = estado.linha(self._raiz)
@@ -454,7 +863,7 @@ class CentralWindow(Gtk.ApplicationWindow):
             False,
             0,
         )
-        self._relatorio_texto = relatorio.gerar(self._raiz)
+        self._relatorio_texto = relatorio.gerar(self._raiz, usuario_existe=self._usuario_existe)
         visor = Gtk.TextView(editable=False, monospace=True, wrap_mode=Gtk.WrapMode.WORD_CHAR)
         visor.get_buffer().set_text(self._relatorio_texto)
         rolagem = Gtk.ScrolledWindow(min_content_height=220)
@@ -479,6 +888,8 @@ class CentralWindow(Gtk.ApplicationWindow):
         contato = estado.contato(self._raiz)
         if contato:
             depois = _("Then send the file to {email}, saying what happened.").format(email=contato)
+        elif estado.modo(self._raiz) == "casa":
+            depois = _("Then give the file to whoever helps you with this computer, saying what happened.")
         else:
             depois = _("Then give the file to whoever looks after the school's computers.")
         caixa.pack_start(_rotulo(depois, "detalhe"), False, False, 0)

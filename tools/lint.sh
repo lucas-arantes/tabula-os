@@ -13,6 +13,7 @@ fail() { echo "FAIL: $*"; failed=1; }
 step "shell scripts (shellcheck)"
 mapfile -t scripts < <(grep -rlE '^#!/bin/(ba)?sh' --exclude-dir=.git --exclude-dir=.planning \
     --exclude-dir=out --exclude-dir=build --exclude-dir=design --exclude-dir=.debhelper \
+    --exclude-dir=__pycache__ \
     packages tools iso tests)
 mapfile -t sourced < <(find packages -path '*/Xsession.d/*' -type f; echo packages/tabula-instalador/helpers/tabula-common)
 if command -v shellcheck >/dev/null; then
@@ -29,6 +30,7 @@ ruff format --check packages tests tools || fail "ruff format"
 for app in tabula-lancador tabula-central; do
     (cd "packages/$app" && python3 -m pytest -q -p no:cacheprovider tests) || fail "pytest $app"
 done
+python3 -m pytest -q -p no:cacheprovider tests/vm || fail "pytest tests/vm"
 
 step "xml"
 while IFS= read -r f; do
@@ -53,6 +55,15 @@ for f in files:
     yaml.safe_load(open(f, encoding="utf-8"))
 print(f"{len(files)} files ok")
 PY
+
+step "firefox (autoconfig)"
+command -v node >/dev/null || echo "(node not installed: the autoconfig file is checked but not run)"
+python3 -m pytest -q -p no:cacheprovider tests/firefox || fail "firefox autoconfig"
+
+step "screen time (tabula-tempo)"
+sh packages/tabula-tempo/tests/traducao.sh || fail "tabula-tempo translation"
+sh packages/tabula-tempo/tests/aplicar.sh || fail "tabula-tempo-aplicar"
+sh packages/tabula-tempo/tests/cliente.sh || fail "tabula-tempo cliente"
 
 step "version"
 python3 tools/versao.py --check || fail version

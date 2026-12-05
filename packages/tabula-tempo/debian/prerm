@@ -1,0 +1,8 @@
+#!/bin/sh
+set -e
+# Without this package nothing would keep timekpr-next off or lift old limits.
+if [ "$1" = remove ]; then
+    if command -v tabula-tempo-aplicar >/dev/null 2>&1; then tabula-tempo-aplicar --desligar || true; fi
+    pam-auth-update --package --remove tabula-tempo
+fi
+#DEBHELPER#

@@ -1,0 +1,20 @@
+#!/bin/sh
+# Brazilian Portuguese as the default language of the image, so the system
+# copied to disk starts in pt-BR even before the installer sets it.
+#
+# live-build runs the hooks in name order, and its own
+# 1020-create-locales-files hook writes LANG=C.UTF-8 to /etc/default/locale
+# (on Debian 13 a link to /etc/locale.conf). This hook is numbered after it,
+# and before live-build's clean-up hooks (5000 and up), so pt_BR wins.
+set -e
+sed -i 's/^# *\(pt_BR.UTF-8 UTF-8\)/\1/' /etc/locale.gen
+locale-gen
+update-locale LANG=pt_BR.UTF-8
+# Write the files directly too: only LANG, nothing left from before.
+printf 'LANG=pt_BR.UTF-8\n' > /etc/locale.conf
+if [ ! -L /etc/default/locale ]; then
+    printf 'LANG=pt_BR.UTF-8\n' > /etc/default/locale
+fi
+# Stop the build if the language did not stick.
+locale -a | grep -qx 'pt_BR.utf8'
+grep -qx 'LANG=pt_BR.UTF-8' /etc/default/locale

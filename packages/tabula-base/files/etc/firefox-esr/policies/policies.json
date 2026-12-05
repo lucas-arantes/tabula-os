@@ -2,7 +2,6 @@
   "policies": {
     "DisableTelemetry": true,
     "DisableFirefoxStudies": true,
-    "DisablePocket": true,
     "DontCheckDefaultBrowser": true,
     "DNSOverHTTPS": {
       "Enabled": false,
@@ -20,7 +19,9 @@
     "FirefoxHome": {
       "SponsoredTopSites": false,
       "SponsoredPocket": false,
-      "Pocket": false
+      "SponsoredStories": false,
+      "Pocket": false,
+      "Stories": false
     },
     "FirefoxSuggest": {
       "SponsoredSuggestions": false,

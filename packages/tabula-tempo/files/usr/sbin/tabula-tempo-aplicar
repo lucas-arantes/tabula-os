@@ -1,0 +1,368 @@
+#!/bin/sh
+# Applies the daily screen-time limits that a parent set in the Central da
+# Escola to timekpr-next, which counts the time, warns the child and ends the
+# session when it runs out. Limits work only in home mode and only for the
+# accounts of profiles with TEMPO=sim (Infantil and Fundamental). No other
+# account, the adult's included, is ever limited. An account whose limit is in
+# force cannot log in on a text console (group tabula-tempo, pam_access).
+#
+# Usage:
+#   tabula-tempo-aplicar [--inicio | --desligar | --estado]
+#   tabula-tempo-aplicar --definir USUARIO MINUTOS
+#   tabula-tempo-aplicar --remover USUARIO
+#
+# The limits a parent saved stay in /etc/tabula/tempo/<USUARIO> (minutes a
+# day, one line). School mode keeps them but does not apply them, so they come
+# back when the computer returns to home mode.
+set -eu
+
+RAIZ=${TABULA_TEMPO_RAIZ:-}
+PERFIS=$RAIZ/usr/share/tabula/perfis
+CONTAS=$RAIZ/etc/tabula/contas
+MODO=$RAIZ/etc/tabula/modo
+LIMITES=$RAIZ/etc/tabula/tempo
+ESTADO=$RAIZ/var/lib/tabula-tempo
+TIMEKPR=$RAIZ/var/lib/timekpr/config
+MODELO=$RAIZ/usr/share/tabula-tempo/timekpr.USUARIO.conf
+CMDLINE=$RAIZ/proc/cmdline
+GRUPO=tabula-tempo
+MINIMO=15
+MAXIMO=720          # keep equal to estado.TEMPO_MINIMO/TEMPO_MAXIMO
+SEM_LIMITE=86400    # timekpr's own "whole day" default
+
+# printf, not echo: dash's echo would read backslashes in a typed account name.
+die()     { printf 'tabula-tempo-aplicar: %s\n' "$*" >&2; exit 1; }
+aviso()   { printf 'tabula-tempo-aplicar: %s\n' "$*" >&2; }
+recusar() { printf '%s\n' "$*" >&2; exit 3; }
+uso()     { sed -n '/^# Usage:/,/^#$/p' "$0" | sed -e '/^#$/d' -e 's/^# \{0,1\}//' >&2; exit 2; }
+
+nome_valido()     { case "$1" in "" | -* | *[!a-z0-9-]*) return 1 ;; esac; }
+minutos_validos() { case "$1" in "" | 0* | *[!0-9]*) return 1 ;; esac
+                    [ "${#1}" -le 3 ] && [ "$1" -ge "$MINIMO" ] && [ "$1" -le "$MAXIMO" ]; }
+modo_atual()      { m=$(head -n 1 "$MODO" 2>/dev/null || true)
+                    case "$m" in escola | casa) echo "$m" ;; *) echo nenhum ;; esac; }
+usuario_existe()  { if [ -n "$RAIZ" ]; then grep -q "^$1:" "$RAIZ/etc/passwd" 2>/dev/null
+                    else getent passwd "$1" >/dev/null; fi; }
+membros()         { if [ -n "$RAIZ" ]; then awk -F: -v g="$GRUPO" '$1 == g { print $4 }' "$RAIZ/etc/group" 2>/dev/null
+                    else getent group "$GRUPO" | cut -d: -f4; fi | tr ',' '\n' | grep -v '^$' || true; }
+sistema()         { [ -z "$RAIZ" ] && [ -d /run/systemd/system ] && ! systemd-detect-virt --quiet --chroot; }
+
+NL='
+'
+
+# contem LIST NAME: whether the newline-separated LIST has NAME as a line.
+contem() { printf '%s\n' "$1" | grep -qxF -e "$2"; }
+
+# mais LIST NAME: LIST with NAME added at the end, once.
+mais() {
+    if contem "$1" "$2"; then
+        printf '%s' "$1"
+    else
+        printf '%s' "${1:+$1$NL}$2"
+    fi
+}
+
+raiz_obrigatoria() {
+    [ -n "$RAIZ" ] || [ "$(id -u)" -eq 0 ] || die "rode como administrador"
+}
+
+# Usernames of the created accounts whose profile allows a limit (TEMPO=sim),
+# one per line, in the order of /etc/tabula/contas. Profile ids are separated
+# by any blank, a CR from a hand edit included, and each counts once, as in
+# tabula-filtro-aplicar and the Central's estado.py.
+elegiveis() {
+    [ -f "$CONTAS" ] || return 0
+    lista=
+    # A here-document, not a pipe, so the loop runs in this shell and keeps $lista.
+    while IFS= read -r perfil; do
+        case "$perfil" in "" | *[!a-z0-9-]*) continue ;; esac
+        conf=$PERFIS/$perfil.conf
+        [ -f "$conf" ] || continue
+        u=$(
+            unset USUARIO TEMPO
+            # shellcheck disable=SC1090
+            . "$conf"
+            if [ "${TEMPO:-nao}" = sim ]; then printf '%s\n' "${USUARIO:-}"; fi
+        ) || continue
+        if nome_valido "$u" && usuario_existe "$u"; then
+            lista=$(mais "$lista" "$u")
+        fi
+    done <<IDS
+$(tr -s '[:space:]' '[\n*]' < "$CONTAS" | awk 'NF && !visto[$0]++')
+IDS
+    if [ -n "$lista" ]; then printf '%s\n' "$lista"; fi
+}
+
+# limite_salvo USUARIO: the daily minutes a parent saved, if valid.
+limite_salvo() {
+    arquivo=$LIMITES/$1
+    [ -f "$arquivo" ] || return 1
+    v=$(head -n 1 "$arquivo" 2>/dev/null || true)
+    if minutos_validos "$v"; then
+        printf '%s\n' "$v"
+        return 0
+    fi
+    aviso "ignorando o limite de $1: $arquivo não tem um número de minutos válido"
+    return 1
+}
+
+# gravar FILE CONTENT: replace FILE atomically; empty CONTENT removes it.
+gravar() {
+    if [ -z "$2" ]; then
+        rm -f "$1"
+        return 0
+    fi
+    if [ -f "$1" ] && printf '%s\n' "$2" | cmp -s - "$1"; then
+        return 0
+    fi
+    tmp=$(mktemp "${1%/*}/.tabula-tempo.XXXXXX")
+    printf '%s\n' "$2" > "$tmp"
+    chmod 0644 "$tmp"
+    mv -f "$tmp" "$1"
+}
+
+# escrever_timekpr USUARIO SEGUNDOS: timekpr's per-user file, written only
+# when its content changes, so timekpr notices (and tells the child) only
+# real changes. The temporary name starts with a dot, so timekpr's
+# timekpr.*.conf glob never sees it.
+escrever_timekpr() {
+    [ -d "$TIMEKPR" ] || install -d -m 0755 "$TIMEKPR"
+    tmp=$(mktemp "$TIMEKPR/.tabula-tempo.XXXXXX")
+    # $1 passed nome_valido, so it is safe in a sed expression.
+    sed -e "s/@USUARIO@/$1/g" -e "s/@SEGUNDOS@/$2/g" "$MODELO" > "$tmp"
+    if cmp -s "$tmp" "$TIMEKPR/timekpr.$1.conf"; then
+        rm -f "$tmp"
+        return 0
+    fi
+    chmod 0644 "$tmp"
+    mv -f "$tmp" "$TIMEKPR/timekpr.$1.conf"
+}
+
+grupo_existe() {
+    if [ -n "$RAIZ" ]; then grep -q "^$GRUPO:" "$RAIZ/etc/group" 2>/dev/null
+    else getent group "$GRUPO" >/dev/null; fi
+}
+
+# gpasswd_ -a|-d USUARIO. In test mode the command is logged, not run.
+gpasswd_() {
+    if [ -n "$RAIZ" ]; then
+        echo "gpasswd $1 $2 $GRUPO" >> "$RAIZ/gpasswd.log"
+    else
+        gpasswd "$1" "$2" "$GRUPO" >/dev/null 2>&1 ||
+            aviso "não foi possível atualizar o grupo $GRUPO para $2"
+    fi
+}
+
+# sincronizar_console ATIVOS: the tabula-tempo group (kept off the text
+# consoles by pam_access) holds exactly the accounts with a limit in force.
+sincronizar_console() {
+    if ! grupo_existe; then
+        aviso "falta o grupo tabula-tempo; reinstale o pacote tabula-tempo"
+        return 0
+    fi
+    atuais=$(membros)
+    for u in $atuais; do
+        if ! contem "$1" "$u"; then gpasswd_ -d "$u"; fi
+    done
+    for u in $1; do
+        if ! contem "$atuais" "$u"; then gpasswd_ -a "$u"; fi
+    done
+}
+
+# geridas CONTAS: CONTAS plus every account with a saved limit file. Only
+# these names are ever written to timekpr's configuration.
+geridas() {
+    lista=$1
+    for arquivo in "$LIMITES"/*; do
+        [ -f "$arquivo" ] || continue
+        u=${arquivo##*/}
+        if nome_valido "$u"; then lista=$(mais "$lista" "$u"); fi
+    done
+    if [ -n "$lista" ]; then printf '%s\n' "$lista"; fi
+}
+
+ligar_timekpr() {
+    systemctl is-enabled --quiet timekpr.service 2>/dev/null ||
+        systemctl --no-reload enable --quiet timekpr.service 2>/dev/null || true
+}
+
+bloquear() {
+    install -d -m 0755 "$ESTADO"
+    exec 9> "$ESTADO/trava"
+    flock 9
+}
+
+# aplicar [inicio]: bring timekpr, the console group and the services in line
+# with the mode and the saved limits. "inicio" is the boot unit, which must
+# not wait for other units.
+aplicar() {
+    m=$(modo_atual)
+    antes=$(cat "$ESTADO/ativo" 2>/dev/null || true)
+    contas=
+    if [ "$m" = casa ]; then contas=$(elegiveis); fi
+
+    ativos=
+    for u in $contas; do
+        if min=$(limite_salvo "$u"); then
+            escrever_timekpr "$u" "$((min * 60))"
+            ativos=$(mais "$ativos" "$u")
+        fi
+    done
+
+    # Lift the limit of every other account Tabula manages, but only where
+    # timekpr already has a file: never create one for an account it does
+    # not know.
+    for u in $(geridas "$contas"); do
+        if ! contem "$ativos" "$u" && [ -f "$TIMEKPR/timekpr.$u.conf" ]; then
+            escrever_timekpr "$u" "$SEM_LIMITE"
+        fi
+    done
+
+    gravar "$ESTADO/contas" "$contas"
+    gravar "$ESTADO/ativo" "$ativos"
+    sincronizar_console "$ativos"
+
+    if sistema; then
+        if [ "${1:-}" = inicio ]; then
+            # A unit someone disabled by hand still starts. --no-block: this
+            # runs before timekpr.service in the boot transaction.
+            if [ -n "$ativos" ]; then
+                ligar_timekpr
+                systemctl start --no-block timekpr.service || true
+            fi
+            return 0
+        fi
+        # The client goes before the daemon, so the child sees no "cannot
+        # connect" notice.
+        for u in $antes; do
+            if ! contem "$ativos" "$u"; then pkill -x -u "$u" timekprc 2>/dev/null || true; fi
+        done
+        if [ -n "$ativos" ]; then
+            ligar_timekpr
+            systemctl start timekpr.service || aviso "não foi possível ligar o controle de tempo (timekpr)"
+        else
+            systemctl stop timekpr.service 2>/dev/null || true
+        fi
+    elif [ -z "$RAIZ" ] && [ -n "$ativos" ]; then
+        # Installer chroot: the service starts at first boot.
+        systemctl --no-reload enable --quiet timekpr.service 2>/dev/null || true
+    fi
+}
+
+# Self-test hook (VM tests only): with tabula.autoteste and tabula.tempo=N on
+# the kernel command line, give N minutes to each eligible account that has
+# no saved limit. A limit a parent saved is never changed.
+autoteste() {
+    [ -f "$CMDLINE" ] || return 0
+    argumentos=$(tr ' ' '\n' < "$CMDLINE")
+    contem "$argumentos" tabula.autoteste || return 0
+    n=$(printf '%s\n' "$argumentos" | sed -n 's/^tabula\.tempo=//p' | tail -n 1)
+    minutos_validos "$n" || return 0
+    [ "$(modo_atual)" = casa ] || return 0
+    for u in $(elegiveis); do
+        if [ ! -e "$LIMITES/$u" ]; then
+            install -d -m 0755 "$LIMITES"
+            gravar "$LIMITES/$u" "$n"
+        fi
+    done
+}
+
+desligar() {
+    todas=$(elegiveis)
+    for u in $(cat "$ESTADO/contas" 2>/dev/null || true); do
+        if nome_valido "$u"; then todas=$(mais "$todas" "$u"); fi
+    done
+    for u in $(geridas "$todas"); do
+        if [ -f "$TIMEKPR/timekpr.$u.conf" ]; then escrever_timekpr "$u" "$SEM_LIMITE"; fi
+    done
+    rm -f "$ESTADO/ativo" "$ESTADO/contas"
+    sincronizar_console ""
+    if sistema; then
+        pkill -x timekprc 2>/dev/null || true
+        systemctl stop timekpr.service 2>/dev/null || true
+        systemctl disable --quiet timekpr.service 2>/dev/null || true
+    fi
+}
+
+# One line for the Central's report and the self-test (frozen format).
+estado() {
+    if [ -n "$RAIZ" ] || [ ! -d /run/systemd/system ]; then
+        servico=desconhecido
+    elif systemctl is-active --quiet timekpr.service; then
+        servico=ativo
+    else
+        servico=inativo
+    fi
+    limites=
+    divergente=
+    for u in $(cat "$ESTADO/ativo" 2>/dev/null || true); do
+        nome_valido "$u" || continue
+        min=$(head -n 1 "$LIMITES/$u" 2>/dev/null || true)
+        if minutos_validos "$min"; then
+            limites="$limites$u:$min,"
+            s=$((min * 60))
+            linha="LIMITS_PER_WEEKDAYS = $s;$s;$s;$s;$s;$s;$s"
+            if ! grep -qxF -e "$linha" "$TIMEKPR/timekpr.$u.conf" 2>/dev/null; then
+                divergente="$divergente$u,"
+            fi
+        else
+            # No valid minutes to report (file removed or edited since the
+            # last apply): keep limites= in its frozen format.
+            divergente="$divergente$u,"
+        fi
+    done
+    console=
+    for u in $(membros); do console="$console$u,"; done
+    echo "modo=$(modo_atual) servico=$servico limites=${limites:-nenhum} console=${console:-nenhum}${divergente:+ divergente=$divergente}"
+}
+
+case "${1:-}" in
+    "")
+        [ $# -le 1 ] || uso
+        raiz_obrigatoria
+        bloquear
+        aplicar
+        ;;
+    --inicio)
+        [ $# -eq 1 ] || uso
+        raiz_obrigatoria
+        bloquear
+        autoteste
+        aplicar inicio
+        ;;
+    --definir)
+        [ $# -eq 3 ] || uso
+        raiz_obrigatoria
+        nome_valido "$2" || recusar "O nome de conta \"$2\" não é válido."
+        minutos_validos "$3" || recusar "O limite precisa ser um número inteiro de minutos, de 15 a 720."
+        [ "$(modo_atual)" = casa ] ||
+            recusar "O tempo de tela só funciona no modo casa. Passe o computador para o modo casa na Central da Escola."
+        elegiveis | grep -qxF -e "$2" ||
+            recusar "A conta $2 não pode ter limite de tempo de tela. Só as contas das crianças (Infantil e Fundamental) podem."
+        bloquear
+        install -d -m 0755 "$LIMITES"
+        gravar "$LIMITES/$2" "$3"
+        aplicar
+        ;;
+    --remover)
+        [ $# -eq 2 ] || uso
+        raiz_obrigatoria
+        nome_valido "$2" || recusar "O nome de conta \"$2\" não é válido."
+        bloquear
+        rm -f "$LIMITES/$2"
+        aplicar
+        ;;
+    --desligar)
+        [ $# -eq 1 ] || uso
+        raiz_obrigatoria
+        bloquear
+        desligar
+        ;;
+    --estado)
+        [ $# -eq 1 ] || uso
+        estado
+        ;;
+    *)
+        uso
+        ;;
+esac

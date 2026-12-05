@@ -1,0 +1,17 @@
+#!/bin/sh
+set -e
+case "$1" in
+    remove|purge|abort-install|disappear)
+        for f in timekpr-admin timekpr-admin-su; do
+            dpkg-divert --quiet --package tabula-tempo --rename \
+                --remove "/usr/share/applications/$f.desktop"
+        done
+        dpkg-divert --quiet --package tabula-tempo --rename \
+            --remove /usr/share/locale/pt_BR/LC_MESSAGES/timekpr.mo
+        ;;
+esac
+if [ "$1" = purge ]; then
+    rm -rf /var/lib/tabula-tempo /etc/tabula/tempo
+    groupdel tabula-tempo 2>/dev/null || true
+fi
+#DEBHELPER#

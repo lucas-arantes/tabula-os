@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Tabula Fundamental: no custom actions, so the desktop and Thunar have no
+  "Abrir terminal aqui" entry. The menu has no terminal either.
+-->
+<actions>
+</actions>

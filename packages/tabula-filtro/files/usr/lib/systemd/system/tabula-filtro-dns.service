@@ -4,7 +4,14 @@ After=network.target
 Before=tabula-filtro.service
 
 [Service]
-ExecStart=/usr/sbin/dnsmasq --keep-in-foreground --conf-file=/etc/tabula/filtro/dnsmasq.conf --user=nobody --group=nogroup --pid-file=/run/tabula-filtro-dns.pid
+RuntimeDirectory=tabula-filtro-dns
+RuntimeDirectoryMode=0755
+# The lists file must exist before dnsmasq reads it; a failure here only
+# leaves the lists out (dnsmasq runs without the file), never the relay.
+ExecStartPre=-/usr/sbin/tabula-filtro-listas gerar
+ExecStart=/usr/sbin/dnsmasq --keep-in-foreground --conf-file=/etc/tabula/filtro/dnsmasq.conf --servers-file=/run/tabula-filtro-dns/listas.conf --address=/sonda.tabula.test/198.51.100.53 --address=/sonda.tabula.test/2001:db8::53 --user=nobody --group=nogroup --pid-file=/run/tabula-filtro-dns.pid
+ExecReload=/usr/sbin/tabula-filtro-listas gerar
+ExecReload=/bin/kill -HUP $MAINPID
 Restart=on-failure
 
 [Install]

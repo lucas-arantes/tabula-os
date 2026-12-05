@@ -1,0 +1,209 @@
+#!/bin/bash
+# Tests tabula-configurar as root in a debian:trixie container (CI, or
+# tests/base/configurar.sh --container), with stubs for the filter and
+# screen-time tools:
+#
+# 1. creates the accounts and writes the mode as one line;
+# 2. tells what comes back when the computer goes back to home mode, and what
+#    is put aside in school mode, keeping the choices;
+# 3. a new account starts with the filter and without a screen-time limit;
+# 4. a garbage or missing mode file counts as school mode, is rewritten, and
+#    is no mode change;
+# 5. a failed screen-time step only warns;
+# 6. the school notice does not claim filtering while the whole filter is off;
+# 7. the choices of tools that are not installed are not named;
+# 8. inside the installer's chroot, screen time is still set up and the
+#    filter is left to the new system;
+# 9. only the choices the tools act on are named: no invalid minutes, no
+#    TEMPO=nao account, no account outside the shared profiles.
+set -uo pipefail
+
+ROOT=$(cd "$(dirname "$0")/../.." && pwd)
+if [ "${1:-}" = --container ]; then
+    engine=$(command -v podman || command -v docker)
+    exec "$engine" run --rm -v "$ROOT:/src:z" -w /src docker.io/library/debian:trixie tests/base/configurar.sh
+fi
+[ -f /.dockerenv ] || [ -f /run/.containerenv ] || [ "${TABULA_IN_CONTAINER:-}" = 1 ] ||
+    { echo "rode num contêiner: tests/base/configurar.sh --container" >&2; exit 1; }
+[ "$(id -u)" -eq 0 ] || { echo "precisa de root" >&2; exit 1; }
+
+export LC_ALL=C.UTF-8
+falhou=0
+step() { echo "==> $*"; }
+falha() {
+    echo "FALHOU: $*"
+    falhou=1
+}
+
+step "setup"
+export DEBIAN_FRONTEND=noninteractive
+apt-get update -qq
+apt-get install -y -qq --no-install-recommends adduser passwd >/dev/null || { echo "apt-get falhou" >&2; exit 1; }
+
+# Stubs log their name and arguments. Only the screen-time stub honours
+# STUB_SAIDA, so a test can make that step fail.
+stub() { # caminho saida
+    cat > "$1" <<STUB
+#!/bin/sh
+printf '%s\n' "\$(basename "\$0") \$*" >> /tmp/chamadas
+[ -z "\${STUB_MENSAGEM:-}" ] || echo "\$STUB_MENSAGEM" >&2
+exit $2
+STUB
+    chmod 755 "$1"
+}
+stub /usr/sbin/tabula-filtro-aplicar 0
+# Only its presence counts: it tells that per-account filter choices exist.
+stub /usr/sbin/tabula-filtro-listas 0
+# shellcheck disable=SC2016 # expanded by the stub, not here
+stub /usr/sbin/tabula-tempo-aplicar '"${STUB_SAIDA:-0}"'
+# Not inside the installer's chroot, so the filter step runs.
+printf '#!/bin/sh\nexit 1\n' > /usr/local/bin/systemd-detect-virt
+chmod 755 /usr/local/bin/systemd-detect-virt
+
+install -d /usr/share/tabula/perfis
+for perfil in infantil fundamental medio; do
+    cp "$ROOT/packages/tabula-$perfil/files/usr/share/tabula/perfis/$perfil.conf" /usr/share/tabula/perfis/
+done
+install -m 755 "$ROOT/packages/tabula-base/files/usr/sbin/tabula-configurar" /usr/sbin/tabula-configurar
+
+# Runs tabula-configurar: stdout in $saida, stderr in $erro, exit code in $codigo.
+rodar() {
+    : > /tmp/chamadas
+    saida=$(/usr/sbin/tabula-configurar "$@" 2>/tmp/erro)
+    codigo=$?
+    erro=$(cat /tmp/erro)
+}
+
+# The notices, exactly as tabula-configurar prints them.
+casa_filtro() { echo "No modo casa, estas contas voltam a ficar sem filtro de sites, como você escolheu antes: $1. Para mudar, use a Central da Escola."; }
+casa_tempo() { echo "No modo casa, voltam a valer os limites de tempo de tela salvos para: $1."; }
+ESCOLA_FILTRO="No modo escola, todas as contas compartilhadas têm filtro. As escolhas do modo casa ficam guardadas."
+ESCOLA_FILTRO_DESLIGADO="No modo escola, as escolhas do modo casa sobre o filtro ficam guardadas. O filtro de sites está desligado neste computador."
+ESCOLA_TEMPO="No modo escola, não há limite de tempo de tela. Os limites salvos ficam guardados para o modo casa."
+
+tem_linha() { grep -qxF -- "$2" <<<"$1"; }
+sem_aviso() { ! grep -q '^No modo' <<<"$1"; }
+
+step "1. school mode, two accounts"
+rodar --modo escola --contas infantil,fundamental
+[ "$codigo" -eq 0 ] || falha "1: saída $codigo ($erro)"
+getent passwd criancas >/dev/null || falha "1: conta criancas"
+getent passwd alunos-fundamental >/dev/null || falha "1: conta alunos-fundamental"
+[ "$(cat /etc/tabula/modo; echo x)" = "$(printf 'escola\nx')" ] || falha "1: /etc/tabula/modo não é 'escola\\n'"
+[ "$(cat /tmp/chamadas)" = "$(printf 'tabula-filtro-aplicar \ntabula-tempo-aplicar ')" ] ||
+    falha "1: chamadas: $(cat /tmp/chamadas)"
+sem_aviso "$saida" || falha "1: aviso de modo inesperado: $saida"
+
+step "2. back to home mode: the kept choices are named"
+install -d /etc/tabula/filtro/sem-filtro /etc/tabula/tempo
+: > /etc/tabula/filtro/sem-filtro/alunos-fundamental
+echo 60 > /etc/tabula/tempo/criancas
+# A choice for an account that does not exist is not named.
+: > /etc/tabula/filtro/sem-filtro/fantasma
+echo 60 > /etc/tabula/tempo/fantasma
+rodar --modo casa
+[ "$codigo" -eq 0 ] || falha "2: saída $codigo ($erro)"
+tem_linha "$saida" "$(casa_filtro alunos-fundamental)" || falha "2: aviso do filtro: $saida"
+tem_linha "$saida" "$(casa_tempo criancas)" || falha "2: aviso do tempo: $saida"
+rm -f /etc/tabula/filtro/sem-filtro/fantasma /etc/tabula/tempo/fantasma
+
+step "3. school mode: the choices are put aside, not deleted"
+rodar --modo escola
+[ "$codigo" -eq 0 ] || falha "3: saída $codigo ($erro)"
+tem_linha "$saida" "$ESCOLA_FILTRO" || falha "3: aviso do filtro: $saida"
+tem_linha "$saida" "$ESCOLA_TEMPO" || falha "3: aviso do tempo: $saida"
+[ -f /etc/tabula/filtro/sem-filtro/alunos-fundamental ] || falha "3: sem-filtro/alunos-fundamental sumiu"
+[ -f /etc/tabula/tempo/criancas ] || falha "3: tempo/criancas sumiu"
+
+step "4. same mode again: no notice"
+rodar --modo escola
+[ "$codigo" -eq 0 ] || falha "4: saída $codigo ($erro)"
+sem_aviso "$saida" || falha "4: aviso de modo inesperado: $saida"
+
+step "5. a new account starts filtered and without a limit"
+: > /etc/tabula/filtro/sem-filtro/alunos-medio
+echo 90 > /etc/tabula/tempo/alunos-medio
+rodar --contas medio
+[ "$codigo" -eq 0 ] || falha "5: saída $codigo ($erro)"
+getent passwd alunos-medio >/dev/null || falha "5: conta alunos-medio"
+[ ! -e /etc/tabula/filtro/sem-filtro/alunos-medio ] || falha "5: sem-filtro/alunos-medio ficou"
+[ ! -e /etc/tabula/tempo/alunos-medio ] || falha "5: tempo/alunos-medio ficou"
+[ -f /etc/tabula/tempo/criancas ] || falha "5: tempo/criancas de uma conta antiga sumiu"
+
+step "6. a garbage mode file counts as school mode"
+echo lixo > /etc/tabula/modo
+rodar
+[ "$codigo" -eq 0 ] || falha "6: saída $codigo ($erro)"
+[ "$(cat /etc/tabula/modo; echo x)" = "$(printf 'escola\nx')" ] || falha "6: /etc/tabula/modo é $(cat /etc/tabula/modo)"
+# Garbage was already school mode: nothing comes back or is put aside.
+sem_aviso "$saida" || falha "6: aviso de modo inesperado: $saida"
+# The same with no mode file at all.
+rm -f /etc/tabula/modo
+rodar --modo escola
+[ "$codigo" -eq 0 ] || falha "6: saída $codigo ($erro)"
+sem_aviso "$saida" || falha "6: aviso de modo inesperado sem /etc/tabula/modo: $saida"
+
+step "7. a failed screen-time step only warns"
+export STUB_SAIDA=1
+rodar --modo escola
+unset STUB_SAIDA
+[ "$codigo" -eq 0 ] || falha "7: saída $codigo"
+tem_linha "$erro" "tabula-configurar: não foi possível ajustar o tempo de tela" || falha "7: sem aviso: $erro"
+
+step "8. --help"
+ajuda=$(/usr/sbin/tabula-configurar --help; echo "codigo=$?")
+esperado=$(printf '\nUsage:\n  tabula-configurar --modo escola|casa [--contas infantil,fundamental,medio]\n  tabula-configurar --listar\ncodigo=2')
+[ "$ajuda" = "$esperado" ] || falha "8: --help: $ajuda"
+[ "$(/usr/sbin/tabula-configurar --help | wc -l)" -eq 4 ] || falha "8: --help não tem 4 linhas"
+
+step "9. whole filter off: the school notice does not claim filtering"
+install -d /etc/tabula/filtro
+: > /etc/tabula/filtro/desligado
+rodar --modo casa
+tem_linha "$saida" "$(casa_filtro alunos-fundamental)" || falha "9: aviso do filtro no modo casa: $saida"
+rodar --modo escola
+[ "$codigo" -eq 0 ] || falha "9: saída $codigo ($erro)"
+tem_linha "$saida" "$ESCOLA_FILTRO_DESLIGADO" || falha "9: aviso do filtro desligado: $saida"
+! tem_linha "$saida" "$ESCOLA_FILTRO" || falha "9: diz que todas as contas têm filtro: $saida"
+tem_linha "$saida" "$ESCOLA_TEMPO" || falha "9: aviso do tempo: $saida"
+rm -f /etc/tabula/filtro/desligado
+
+step "10. tools not installed: their choices are not named"
+mv /usr/sbin/tabula-filtro-listas /usr/sbin/tabula-tempo-aplicar /tmp/
+rodar --modo casa
+[ "$codigo" -eq 0 ] || falha "10: saída $codigo ($erro)"
+sem_aviso "$saida" || falha "10: aviso no modo casa sem as ferramentas: $saida"
+rodar --modo escola
+sem_aviso "$saida" || falha "10: aviso no modo escola sem as ferramentas: $saida"
+mv /tmp/tabula-filtro-listas /tmp/tabula-tempo-aplicar /usr/sbin/
+
+step "11. inside the installer's chroot: screen time only"
+printf '#!/bin/sh\nexit 0\n' > /usr/local/bin/systemd-detect-virt
+rodar --modo escola
+[ "$codigo" -eq 0 ] || falha "11: saída $codigo ($erro)"
+[ "$(cat /tmp/chamadas)" = "tabula-tempo-aplicar " ] || falha "11: chamadas: $(cat /tmp/chamadas)"
+printf '#!/bin/sh\nexit 1\n' > /usr/local/bin/systemd-detect-virt
+
+step "12. only the choices the tools act on are named"
+echo 60 > /etc/tabula/tempo/alunos-medio            # Médio: TEMPO=nao
+echo abc > /etc/tabula/tempo/alunos-fundamental     # not a number of minutes
+echo 60 > /etc/tabula/tempo/root                    # not a shared account
+: > /etc/tabula/filtro/sem-filtro/root
+rodar --modo casa
+[ "$codigo" -eq 0 ] || falha "12: saída $codigo ($erro)"
+tem_linha "$saida" "$(casa_filtro alunos-fundamental)" || falha "12: aviso do filtro: $saida"
+tem_linha "$saida" "$(casa_tempo criancas)" || falha "12: aviso do tempo: $saida"
+# Only invalid limits left (a CR, as from a hand edit): no screen-time notice at all.
+printf '60\r\n' > /etc/tabula/tempo/criancas
+rodar --modo escola
+[ "$codigo" -eq 0 ] || falha "12: saída $codigo ($erro)"
+! grep -q 'tempo de tela' <<<"$saida" || falha "12: aviso do tempo com limites inválidos: $saida"
+tem_linha "$saida" "$ESCOLA_FILTRO" || falha "12: aviso do filtro no modo escola: $saida"
+rm -f /etc/tabula/tempo/alunos-medio /etc/tabula/tempo/alunos-fundamental /etc/tabula/tempo/root \
+    /etc/tabula/filtro/sem-filtro/root
+echo 60 > /etc/tabula/tempo/criancas
+
+if [ "$falhou" -eq 0 ]; then
+    echo "PASS: tabula-configurar"
+fi
+exit "$falhou"

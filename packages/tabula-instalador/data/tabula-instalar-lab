@@ -221,6 +221,19 @@ XKBVARIANT=""
 XKBOPTIONS=""
 BACKSPACE="guess"
 KB
+# The system language, as Calamares' localecfg writes it. The copied image
+# should already be in pt-BR, but the installed system must not depend on it.
+# (grep without -q reads all of locale's output, so pipefail sees no SIGPIPE.)
+if ! no_alvo locale -a 2>/dev/null | grep -x 'pt_BR.utf8' >/dev/null; then
+    sed -i 's/^# *\(pt_BR.UTF-8 UTF-8\)/\1/' "$ALVO/etc/locale.gen"
+    no_alvo locale-gen >/dev/null
+fi
+echo "LANG=pt_BR.UTF-8" > "$ALVO/etc/locale.conf"
+# On Debian 13 /etc/default/locale is a link to /etc/locale.conf. Only a
+# real file is written: a link followed from here may point outside $ALVO.
+if [ ! -L "$ALVO/etc/default/locale" ]; then
+    echo "LANG=pt_BR.UTF-8" > "$ALVO/etc/default/locale"
+fi
 
 # The live system's own user must not survive into the installed one.
 no_alvo userdel -r tabula >/dev/null 2>&1 || true

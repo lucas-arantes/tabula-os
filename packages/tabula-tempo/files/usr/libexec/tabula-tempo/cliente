@@ -1,0 +1,107 @@
+#!/bin/sh
+# Starts timekpr-next's client (timekprc) in the session of a child's account
+# with a daily screen-time limit, so the child is warned before the time runs
+# out. Xfce sessions start it from autostart; the Infantil session starts it
+# itself. In any other account it exits at once.
+#
+# A parent can set or remove the limit while the child is logged in, so it
+# checks again every minute until the session closes.
+set -u
+
+PERFIS=/usr/share/tabula/perfis
+ATIVO=/var/lib/tabula-tempo/ativo
+usuario=$(id -un)
+
+# Only the account of a profile with TEMPO=sim can ever get a limit. This does
+# not depend on the mode or on a limit being set now: a parent can switch the
+# computer to home mode and set a limit while the child is logged in.
+pode_ter_limite() {
+    for conf in "$PERFIS"/*.conf; do
+        [ -f "$conf" ] || continue
+        (
+            unset USUARIO TEMPO
+            # shellcheck disable=SC1090
+            . "$conf"
+            [ "${TEMPO:-nao}" = sim ] && [ "${USUARIO:-}" = "$usuario" ]
+        ) 2>/dev/null && return 0
+    done
+    return 1
+}
+
+pode_ter_limite || exit 0
+
+limitada() { grep -qsxF -e "$usuario" "$ATIVO"; }
+# The client shows an error notice when the daemon is not on the bus yet.
+servidor_pronto() {
+    busctl --system call org.freedesktop.DBus /org/freedesktop/DBus org.freedesktop.DBus \
+        NameHasOwner s com.timekpr.server 2>/dev/null | grep -q true
+}
+
+# timekprc reads its settings from this file and writes the defaults there when
+# it is missing. These keys are set before each start, so a change made in the
+# client window lasts only until the next login:
+# - SHOW_ALL_NOTIFICATIONS = False. Otherwise the client shows a technical
+#   error at each login when there is no screensaver on the session bus (the
+#   Infantil session has none, and Tabula counts idle time anyway). It also
+#   drops the time-left notice the daemon sends right after "O limite de tempo
+#   mudou", which replaced that notice at once. The 1 hour, 30, 10 and 5 minute
+#   warnings and the final countdown still show. The cost: no time-left notice
+#   at login, or when a limit is first set during the session (a client that
+#   has just started gets no change notice); the first one is the next level.
+# - NOTIFICATION_LEVELS: the upstream levels, except that 5 minutes is
+#   "important" (1) instead of "critical" (0). xfce4-notifyd never closes
+#   critical notices, so they piled up on the screen. The client skips the
+#   first level it sees, and the extra 86400 level makes the 1 hour warning
+#   show when the session starts with more than 1 hour left.
+# - NOTIFICATION_TIMEOUT: 10 seconds instead of 3, as long as the warnings
+#   about little time left, so a child has time to read them.
+CONFIG_CLIENTE=${HOME:-}/.config/timekpr/timekpr.conf
+ajustar_cliente() {
+    [ -n "${HOME:-}" ] || return 0
+    pasta=${CONFIG_CLIENTE%/*}
+    mkdir -p "$pasta" 2>/dev/null || return 0
+    novo=$(mktemp "$pasta/.timekpr.conf.XXXXXX" 2>/dev/null) || return 0
+    {
+        # Keeps the child's other settings when the file is one timekprc wrote.
+        if grep -qsx '\[CONFIG\]' "$CONFIG_CLIENTE"; then
+            grep -v -e '^[[:space:]]*SHOW_ALL_NOTIFICATIONS[[:space:]]*[=:]' \
+                -e '^[[:space:]]*NOTIFICATION_LEVELS[[:space:]]*[=:]' \
+                -e '^[[:space:]]*NOTIFICATION_TIMEOUT[[:space:]]*[=:]' "$CONFIG_CLIENTE"
+        else
+            echo '[CONFIG]'
+        fi
+        echo 'SHOW_ALL_NOTIFICATIONS = False'
+        echo 'NOTIFICATION_LEVELS = 86400[3];3600[3];1800[2];600[1];300[1]'
+        echo 'NOTIFICATION_TIMEOUT = 10'
+    } > "$novo" 2>/dev/null && mv -f "$novo" "$CONFIG_CLIENTE" 2>/dev/null && return 0
+    rm -f "$novo"
+    return 0
+}
+
+if [ -z "${XDG_SESSION_ID:-}" ]; then
+    limitada && servidor_pronto && ajustar_cliente && exec /usr/bin/timekprc
+    exit 0
+fi
+
+filho=
+parar() { [ -z "$filho" ] || kill "$filho" 2>/dev/null; exit 0; }
+trap parar HUP INT TERM
+
+sessao_aberta() {
+    case "$(loginctl show-session "$XDG_SESSION_ID" --property=State --value 2>/dev/null)" in
+        active | online) return 0 ;;
+    esac
+    return 1
+}
+
+while sessao_aberta; do
+    if limitada && servidor_pronto; then
+        ajustar_cliente
+        /usr/bin/timekprc &
+        filho=$!
+        wait "$filho" || true
+        filho=
+    fi
+    sleep 60 &
+    wait $! || true
+done

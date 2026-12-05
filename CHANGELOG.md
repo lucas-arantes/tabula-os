@@ -8,6 +8,10 @@ O Tabula segue o [Versionamento Semântico 2.0.0](https://semver.org/lang/pt-BR/
 
 - A Central da Escola reúne numa janela as tarefas do adulto: modo escola ou casa, criar contas, guardar o modelo do laboratório, ligar e desligar o filtro de sites, acompanhar as atualizações e salvar um relatório para quem ajuda com os computadores. Ela fica no menu da conta do adulto e pede a senha só para mudanças.
 - Guia "Primeira aula com o Tabula" para professores, com três planos de aula para a Educação Infantil e o 1º ano: contar com o GCompris, desenhar no Tux Paint e programar o caminho do Tux. Cada plano indica os objetivos da BNCC e da BNCC Computação que trabalha.
+- Listas de sites bloqueados e liberados no Filtro de sites da Central da Escola. Elas valem para todas as contas com filtro do computador, e dá para colar o endereço direto do navegador. Buscadores como Google, Bing e Yandex, o YouTube e outros sites que têm busca segura não podem ser liberados, porque isso desligaria a busca segura.
+- No modo casa, o filtro de sites pode ser desligado só para uma conta. No modo escola, todas as contas compartilhadas têm filtro, e a escolha feita no modo casa fica guardada.
+- Tempo de tela no modo casa: limite diário para as contas das crianças, definido na Central da Escola (timekpr-next). Os avisos dizem em português quanto tempo falta, como "Tempo restante: 0 horas, 4 minutos e 59 segundos", ficam 10 segundos na tela e não se acumulam. O relógio do computador passa a ser acertado pela internet.
+- Nas contas do Fundamental e do Médio, o Firefox abre numa página inicial do Tabula, que funciona sem internet. Essas contas não podem trocar a página inicial, e nem elas nem a conta das crianças pequenas abrem as configurações avançadas (about:config). A conta do adulto continua sem travas.
 
 ### Mudanças
 
@@ -19,6 +23,22 @@ O Tabula segue o [Versionamento Semântico 2.0.0](https://semver.org/lang/pt-BR/
 - O filtro de sites desligado continua desligado depois de reiniciar o computador.
 - O GCompris abre direto nas atividades, sem a janela de boas-vindas e sem perguntar se deve baixar vozes. Antes, essas perguntas, que uma criança pequena não sabe responder, voltavam a cada aula nos computadores de laboratório.
 - Se o repositório do Tabula sair do ar, os computadores continuam recebendo as atualizações de segurança do Debian. Antes, uma correção do Tabula pendente podia travar todas as atualizações automáticas.
+- Na nova aba do Firefox, as contas das crianças e dos alunos não mostram atalhos de sites (os atalhos padrão incluem o Reddit), e nenhuma conta mostra notícias ou conteúdo patrocinado.
+- O menu e a janela de Configurações das contas do Fundamental e do Médio não mostram mais as ferramentas de controle remoto (Veyon e X11VNC) nem as configurações que valem para o computador todo, como rede, impressoras, perfis de cor e tela de entrada. Elas continuam na conta do adulto.
+
+### Correções
+
+- Os computadores instalados pelo pendrive de laboratório começavam em inglês: a tela de entrada, os nomes das pastas e os ícones da área de trabalho. Agora o sistema instalado começa em português do Brasil.
+- Alguns itens do menu, como o Tux Typing, o Thonny e o Veyon, tinham a descrição em inglês. Agora o menu está todo em português.
+- Ao clicar com o botão direito na área de trabalho ou numa pasta, aparecia a opção "Open Terminal Here", em inglês. Agora ela se chama "Abrir terminal aqui". Na conta do Fundamental, que não tem terminal no menu, a opção não aparece.
+- Nos terminais de texto (Ctrl+Alt+F1 a F6), o pedido de senha aparecia em inglês. Agora ele sai em português, assim como o aviso "Permissão negada" que recusa a entrada de uma conta com limite de tempo de tela.
+
+### Problemas conhecidos
+
+- Um site bloqueado pelo AdGuard pode mostrar a página de aviso do AdGuard (às vezes em inglês) ou um alerta de segurança em sites com https. Um site bloqueado pelas listas do computador mostra a página "Servidor não encontrado". Não dá para ter uma página de bloqueio própria em português.
+- Numa rede só com IPv6, as contas com filtro ficam sem acesso aos sites.
+- Extensões de proxy ou VPN do Firefox passam por fora do filtro de sites.
+- As travas do Firefox nas contas compartilhadas evitam mudanças por engano, mas quem conhece endereços internos do Firefox ou usa o terminal consegue contorná-las.
 
 ## [0.2.0-alpha.1] - 2026-12-04
 

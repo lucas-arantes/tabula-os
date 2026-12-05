@@ -12,7 +12,9 @@ Vcs-Git: https://github.com/lucas-arantes/tabula-os.git
 Package: tabula-filtro
 Architecture: all
 Depends: dnsmasq-base,
+         idn2,
          nftables,
+         publicsuffix,
          tabula-base,
          ${misc:Depends}
 Description: Tabula web filter for children's and students' accounts
@@ -22,7 +24,11 @@ Description: Tabula web filter for children's and students' accounts
  through AdGuard DNS Family, which blocks adult sites and turns on
  SafeSearch in Google, Bing and YouTube. The adult account is not filtered.
  .
- A local DNS relay (dnsmasq on 127.0.0.1:5354) forwards only to AdGuard,
+ A local DNS relay (dnsmasq on 127.0.0.1:535) forwards only to AdGuard,
  and nftables rules send the filtered accounts' DNS queries to it by user
  ID. Encrypted DNS (DNS over TLS) is blocked for those accounts so it
  cannot be used to get around the filter.
+ .
+ The administrator can block websites, and allow websites that AdGuard
+ blocks, for all filtered accounts on the computer. In home mode, the
+ filter can be turned off for a single account.

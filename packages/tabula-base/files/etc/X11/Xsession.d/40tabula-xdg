@@ -9,8 +9,21 @@ case ":${XDG_CONFIG_DIRS:-}:" in
         ;;
 esac
 
+# Tabula's copies of some menu entries (pt-BR text, or hidden from the shared
+# accounts) are in /usr/share/tabula/aplicativos/applications. That folder
+# holds nothing else, so putting it first changes only those entries: icons,
+# MIME types and other data are still found in the folders that follow.
+case ":${XDG_DATA_DIRS:-}:" in
+    *:/usr/share/tabula/aplicativos:*) ;;
+    *)
+        XDG_DATA_DIRS="/usr/share/tabula/aplicativos:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
+        export XDG_DATA_DIRS
+        ;;
+esac
+
 # Shared accounts (children and students) have no password, so their screen
-# must never lock: /etc/xdg/xdg-tabula-compartilhada turns the lock off. The
+# must never lock: /etc/xdg/xdg-tabula-compartilhada turns the lock off. It
+# also holds their copy of the settings manager's menu (see below). The
 # accounts are the USUARIO lines of the installed profiles.
 if grep -qsx "USUARIO=$(id -un)" /usr/share/tabula/perfis/*.conf; then
     case ":${XDG_CONFIG_DIRS}:" in
@@ -22,7 +35,9 @@ if grep -qsx "USUARIO=$(id -un)" /usr/share/tabula/perfis/*.conf; then
     esac
     # Menus hide adult tools (the Central da Escola) from shared accounts:
     # their .desktop files say NotShowIn=X-Tabula-Compartilhada. XFCE stays
-    # first: startxfce4 only sets it when the variable is empty.
+    # first: startxfce4 only sets it when the variable is empty. The settings
+    # manager ignores this variable, so the shared accounts' settings menu in
+    # /etc/xdg/xdg-tabula-compartilhada/menus leaves the same tools out.
     case ":${XDG_CURRENT_DESKTOP:-}:" in
         *:X-Tabula-Compartilhada:*) ;;
         *)

@@ -1,0 +1,3 @@
+# timekpr-next's settings launchers are hidden: limits are set in the Central da Escola.
+# lintian reports the two names of the preinst loop as one wildcard path.
+tabula-tempo: diversion-for-unknown-file usr/share/applications/*.desktop [preinst:*]

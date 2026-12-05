@@ -16,6 +16,13 @@ xfwm4 --compositor=off &
 wm=$!
 /usr/libexec/polkit-mate-authentication-agent-1 &
 agent=$!
+# Screen time (tabula-tempo): this session runs no autostart entries, so the
+# warnings client starts here. It does nothing unless a parent set a limit.
+tempo=
+if [ -x /usr/libexec/tabula-tempo/cliente ]; then
+    /usr/libexec/tabula-tempo/cliente &
+    tempo=$!
+fi
 
 # The launcher exits with 0 only when an adult chose to leave. If it crashes,
 # start it again, but give up after 5 crashes in a minute so a broken system
@@ -36,7 +43,7 @@ while :; do
     sleep 1
 done
 
-kill "$agent" "$wm" 2>/dev/null
+kill "$agent" "$wm" ${tempo:+"$tempo"} 2>/dev/null
 wait
 # Do not leave this session's settings daemon for the next session.
 systemctl --user stop xfconfd.service >/dev/null 2>&1 || true

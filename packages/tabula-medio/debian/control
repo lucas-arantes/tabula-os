@@ -25,5 +25,6 @@ Description: Tabula profile for teenagers aged 15 to 17 (Ensino Médio)
  Tabula is a Debian Pure Blend for Brazilian schools and families.
  .
  This package adds the Médio account type: the full Tabula desktop with
- office apps and Thonny for learning Python. The installer or
- tabula-configurar creates the shared account.
+ office apps and Thonny for learning Python. Firefox opens on a Tabula
+ start page with sites for learning. The installer or tabula-configurar
+ creates the shared account.

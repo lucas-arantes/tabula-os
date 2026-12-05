@@ -1,0 +1,115 @@
+<!DOCTYPE Menu PUBLIC "-//freedesktop//DTD Menu 1.0//EN"
+  "http://www.freedesktop.org/standards/menu-spec/1.0/menu.dtd">
+<!--
+  Tabula: the settings menu of the shared accounts (Fundamental and Médio).
+
+  The other menus hide the adult tools from these accounts through
+  NotShowIn=X-Tabula-Compartilhada, which 40tabula-xdg adds to their
+  XDG_CURRENT_DESKTOP. xfce4-settings-manager 4.20 ignores that variable: it
+  calls garcon_set_environment("XFCE"), so NotShowIn never matches there. It
+  does look up menus/xfce-settings-manager.menu in XDG_CONFIG_DIRS, and only
+  the shared accounts have /etc/xdg/xdg-tabula-compartilhada in it, so this
+  file takes Debian's menu and leaves those tools out. The Whisker menu reads
+  the same file to find settings in a search.
+
+  Left out: the ids hidden with NotShowIn (keep the lists in step with
+  OCULTAS in tests/base/aplicativos.sh) and the Central da Escola. An Exclude
+  does not reach submenus, so each of Debian's submenus repeats it: menus with
+  the same name merge with Debian's.
+-->
+<Menu>
+  <Name>Settings</Name>
+  <MergeFile>/etc/xdg/menus/xfce-settings-manager.menu</MergeFile>
+
+  <Exclude>
+    <Filename>tabula-central.desktop</Filename>
+    <Filename>lightdm-settings.desktop</Filename>
+    <Filename>xfce-session-settings.desktop</Filename>
+    <Filename>xfce4-settings-editor.desktop</Filename>
+    <Filename>xfce4-color-settings.desktop</Filename>
+    <Filename>blueman-adapters.desktop</Filename>
+    <Filename>nm-connection-editor.desktop</Filename>
+    <Filename>system-config-printer.desktop</Filename>
+    <Filename>kdesystemsettings.desktop</Filename>
+    <Filename>veyon-configurator.desktop</Filename>
+    <Filename>veyon-master.desktop</Filename>
+    <Filename>x11vnc.desktop</Filename>
+    <Filename>tuxpaint-config.desktop</Filename>
+  </Exclude>
+
+  <Menu>
+    <Name>Personal</Name>
+    <Exclude>
+      <Filename>tabula-central.desktop</Filename>
+      <Filename>lightdm-settings.desktop</Filename>
+      <Filename>xfce-session-settings.desktop</Filename>
+      <Filename>xfce4-settings-editor.desktop</Filename>
+      <Filename>xfce4-color-settings.desktop</Filename>
+      <Filename>blueman-adapters.desktop</Filename>
+      <Filename>nm-connection-editor.desktop</Filename>
+      <Filename>system-config-printer.desktop</Filename>
+      <Filename>kdesystemsettings.desktop</Filename>
+      <Filename>veyon-configurator.desktop</Filename>
+      <Filename>veyon-master.desktop</Filename>
+      <Filename>x11vnc.desktop</Filename>
+      <Filename>tuxpaint-config.desktop</Filename>
+    </Exclude>
+  </Menu>
+
+  <Menu>
+    <Name>Hardware</Name>
+    <Exclude>
+      <Filename>tabula-central.desktop</Filename>
+      <Filename>lightdm-settings.desktop</Filename>
+      <Filename>xfce-session-settings.desktop</Filename>
+      <Filename>xfce4-settings-editor.desktop</Filename>
+      <Filename>xfce4-color-settings.desktop</Filename>
+      <Filename>blueman-adapters.desktop</Filename>
+      <Filename>nm-connection-editor.desktop</Filename>
+      <Filename>system-config-printer.desktop</Filename>
+      <Filename>kdesystemsettings.desktop</Filename>
+      <Filename>veyon-configurator.desktop</Filename>
+      <Filename>veyon-master.desktop</Filename>
+      <Filename>x11vnc.desktop</Filename>
+      <Filename>tuxpaint-config.desktop</Filename>
+    </Exclude>
+  </Menu>
+
+  <Menu>
+    <Name>System</Name>
+    <Exclude>
+      <Filename>tabula-central.desktop</Filename>
+      <Filename>lightdm-settings.desktop</Filename>
+      <Filename>xfce-session-settings.desktop</Filename>
+      <Filename>xfce4-settings-editor.desktop</Filename>
+      <Filename>xfce4-color-settings.desktop</Filename>
+      <Filename>blueman-adapters.desktop</Filename>
+      <Filename>nm-connection-editor.desktop</Filename>
+      <Filename>system-config-printer.desktop</Filename>
+      <Filename>kdesystemsettings.desktop</Filename>
+      <Filename>veyon-configurator.desktop</Filename>
+      <Filename>veyon-master.desktop</Filename>
+      <Filename>x11vnc.desktop</Filename>
+      <Filename>tuxpaint-config.desktop</Filename>
+    </Exclude>
+  </Menu>
+
+  <Menu>
+    <Name>Other</Name>
+    <Exclude>
+      <Filename>tabula-central.desktop</Filename>
+      <Filename>lightdm-settings.desktop</Filename>
+      <Filename>xfce-session-settings.desktop</Filename>
+      <Filename>xfce4-settings-editor.desktop</Filename>
+      <Filename>xfce4-color-settings.desktop</Filename>
+      <Filename>blueman-adapters.desktop</Filename>
+      <Filename>nm-connection-editor.desktop</Filename>
+      <Filename>system-config-printer.desktop</Filename>
+      <Filename>kdesystemsettings.desktop</Filename>
+      <Filename>veyon-configurator.desktop</Filename>
+      <Filename>veyon-master.desktop</Filename>
+      <Filename>x11vnc.desktop</Filename>
+      <Filename>tuxpaint-config.desktop</Filename>
+    </Exclude>
+  </Menu>
+</Menu>

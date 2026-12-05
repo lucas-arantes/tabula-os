@@ -1,0 +1,102 @@
+/*
+ * Tabula start pages (fundamental.html, medio.html). Works offline: loads
+ * no images, other stylesheets or web fonts.
+ * Colours from design/tokens.yaml: core.papel #F6F4EF (background),
+ * core.lousa #2F3E4E (text and links), core.grafite #1C2530 (dark mode
+ * background).
+ */
+
+:root {
+  color-scheme: light dark;
+  --fundo: #f6f4ef; /* papel */
+  --texto: #2f3e4e; /* lousa */
+  --link: #2f3e4e; /* lousa */
+  --linha: rgba(47, 62, 78, 0.25);
+  --destaque: rgba(47, 62, 78, 0.08);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --fundo: #1c2530; /* grafite */
+    --texto: #f6f4ef; /* papel */
+    --link: #f6f4ef; /* papel */
+    --linha: rgba(246, 244, 239, 0.25);
+    --destaque: rgba(246, 244, 239, 0.08);
+  }
+}
+
+html {
+  background: var(--fundo);
+  color: var(--texto);
+}
+
+body {
+  margin: 0;
+  padding: 2rem 1rem;
+  font-family: "Inter", system-ui, sans-serif;
+  font-size: 18px;
+  line-height: 1.5;
+  background: var(--fundo);
+  color: var(--texto);
+}
+
+main {
+  max-width: 40rem;
+  margin: 0 auto;
+}
+
+h1 {
+  font-size: 2rem;
+  line-height: 1.2;
+  margin: 0 0 1rem;
+}
+
+h2 {
+  font-size: 1.25rem;
+  margin: 2rem 0 0.75rem;
+}
+
+a {
+  color: var(--link);
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+
+a:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
+ul.sites {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+/*
+ * The whole item is the tap target: the link's ::after covers it. Equal top
+ * and bottom padding keeps the text centred; one line of text plus the
+ * padding already makes the target taller than 3rem, so no min-height.
+ */
+ul.sites li {
+  position: relative;
+  margin: 0 0 0.75rem;
+  padding: 1rem 1.25rem;
+  border: 1px solid var(--linha);
+  border-radius: 0.5rem;
+}
+
+ul.sites li:hover {
+  background: var(--destaque);
+}
+
+ul.sites li a {
+  font-weight: 600;
+}
+
+ul.sites li a::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 0.5rem;
+}

@@ -14,6 +14,10 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n > 1);\n"
 
+#, python-brace-format
+msgid "{nome_casa} ({nome_escola})"
+msgstr "{nome_casa} ({nome_escola})"
+
 msgid "School Center"
 msgstr "Central da Escola"
 
@@ -28,6 +32,9 @@ msgstr "Laboratório"
 
 msgid "Website filter"
 msgstr "Filtro de sites"
+
+msgid "Screen time"
+msgstr "Tempo de tela"
 
 msgid "Updates"
 msgstr "Atualizações"
@@ -49,6 +56,10 @@ msgid "Nothing changed: the administrator password was not typed."
 msgstr "Nada mudou, porque a senha de administrador não foi digitada."
 
 #, python-brace-format
+msgid "Nothing changed: {detalhe}"
+msgstr "Nada mudou: {detalhe}"
+
+#, python-brace-format
 msgid "Something went wrong and nothing may have changed. {detalhe}"
 msgstr "Algo deu errado, e pode ser que nada tenha mudado. {detalhe}"
 
@@ -60,6 +71,27 @@ msgstr "Escola"
 
 msgid "Home"
 msgstr "Casa"
+
+#, python-brace-format
+msgid "{conta}: {minutos} minutes a day"
+msgstr "{conta}: {minutos} minutos por dia"
+
+#, python-brace-format
+msgid "These accounts go back to having no website filter, as you chose before: {contas}."
+msgstr "Estas contas voltam a ficar sem filtro de sites, como você escolheu antes: {contas}."
+
+#, python-brace-format
+msgid "Screen-time limits saved before apply again: {limites}."
+msgstr "Os limites de tempo de tela salvos antes voltam a valer: {limites}."
+
+msgid "Every shared account gets the website filter. Choices made in home mode are kept."
+msgstr "Todas as contas compartilhadas passam a ter o filtro de sites. As escolhas do modo casa ficam guardadas."
+
+msgid "Choices about the website filter made in home mode are kept. The website filter is turned off on this computer."
+msgstr "As escolhas do modo casa sobre o filtro ficam guardadas. O filtro de sites está desligado neste computador."
+
+msgid "Screen time turns off. The saved limits are kept for home mode."
+msgstr "O tempo de tela desliga. Os limites salvos ficam guardados para o modo casa."
 
 #, python-brace-format
 msgid "Change this computer to {modo} mode?"
@@ -128,8 +160,8 @@ msgstr "Guardar modelo"
 msgid "The template of {nome} was saved."
 msgstr "O modelo da conta {nome} foi guardado."
 
-msgid "The filter blocks adult websites and turns on safe search in Google, Bing and YouTube for the children's and students' accounts. The adult account is never filtered."
-msgstr "O filtro bloqueia sites adultos e liga a busca segura no Google, no Bing e no YouTube nas contas das crianças e dos alunos. A conta do adulto nunca tem filtro."
+msgid "The filter blocks adult websites in the children's and students' accounts, and keeps safe search on in search sites such as Google, Bing and Yandex, in YouTube and in other sites that have it. The adult account is never filtered."
+msgstr "O filtro bloqueia sites adultos nas contas das crianças e dos alunos e deixa a busca segura sempre ligada em buscadores como Google, Bing e Yandex, no YouTube e em outros sites que têm busca segura. A conta do adulto nunca tem filtro."
 
 msgid "Turn the website filter off?"
 msgstr "Desligar o filtro de sites?"
@@ -146,12 +178,156 @@ msgstr "O filtro de sites está ligado."
 msgid "The website filter is off."
 msgstr "O filtro de sites está desligado."
 
+msgid "The filter is off, so the choices below only count when it is turned on again."
+msgstr "O filtro está desligado. As escolhas abaixo só valem quando ele for ligado de novo."
+
 #, python-brace-format
 msgid "Filtered accounts: {contas}"
 msgstr "Contas com filtro: {contas}"
 
-msgid "A blocked website shows a connection error, not a warning page: that is how the filter works. Choosing websites to allow or block comes in a later version."
-msgstr "Um site bloqueado aparece como erro de conexão, sem página de aviso. É assim que o filtro funciona. A escolha de sites para liberar ou bloquear vem numa próxima versão."
+msgid "Accounts"
+msgstr "Contas"
+
+msgid "Blocked websites"
+msgstr "Sites bloqueados"
+
+msgid "These websites do not open in the filtered accounts. Blocking a website also blocks the addresses that end in it: blocking exemplo.com.br also blocks www.exemplo.com.br. You can paste the address straight from the browser."
+msgstr "Estes sites não abrem nas contas com filtro. Bloquear um site também bloqueia os endereços que terminam nele: bloquear exemplo.com.br bloqueia www.exemplo.com.br. Dá para colar o endereço direto do navegador."
+
+msgid "Block"
+msgstr "Bloquear"
+
+msgid "The list of blocked websites was updated."
+msgstr "A lista de sites bloqueados mudou."
+
+msgid "Allowed websites"
+msgstr "Sites liberados"
+
+msgid "These websites open in the filtered accounts even when AdGuard blocks them. Search sites such as Google, Bing and Yandex, YouTube and other sites that have safe search cannot be allowed, because that would turn safe search off. Parts of a website that come from other addresses may still be blocked."
+msgstr "Estes sites abrem nas contas com filtro mesmo quando o AdGuard bloqueia. Buscadores como Google, Bing e Yandex, o YouTube e outros sites que têm busca segura não podem ser liberados, porque isso desligaria a busca segura. Partes do site que vêm de outros endereços ainda podem ficar bloqueadas."
+
+msgid "Allow"
+msgstr "Liberar"
+
+msgid "The list of allowed websites was updated."
+msgstr "A lista de sites liberados mudou."
+
+msgid "A website blocked by these lists shows a “Server not found” page. A website blocked by AdGuard shows AdGuard's warning page or a security warning. A browser that is already open can take about a minute to notice a change."
+msgstr "Um site bloqueado por estas listas mostra a página “Servidor não encontrado”. Um site bloqueado pelo AdGuard mostra a página de aviso do AdGuard ou um alerta de segurança. Um navegador que já estava aberto pode levar cerca de um minuto para perceber a mudança."
+
+msgid "Choose which accounts have the filter. The adult account never has it. These accounts have no password, so whoever opens one of them gets its choice."
+msgstr "Escolha quais contas têm filtro. A conta do adulto nunca tem. Essas contas não têm senha: o que você escolher para uma conta vale para qualquer pessoa que entrar nela."
+
+#, python-brace-format
+msgid "Filter for {nome}"
+msgstr "Filtro para {nome}"
+
+#, python-brace-format
+msgid "The filter is on for {nome}."
+msgstr "O filtro de {nome} está ligado."
+
+#, python-brace-format
+msgid "Turn the filter off for {nome}?"
+msgstr "Desligar o filtro de {nome}?"
+
+#, python-brace-format
+msgid "Anyone who opens the {nome} account, children included, will be able to open any website, and the lists of blocked and allowed websites will not apply there."
+msgstr "Quem entrar na conta {nome}, inclusive outras crianças, vai poder abrir qualquer site, e as listas de sites bloqueados e liberados não valem nessa conta."
+
+#, python-brace-format
+msgid "The filter is off for {nome}."
+msgstr "O filtro de {nome} está desligado."
+
+msgid "In school mode every shared account is filtered."
+msgstr "No modo escola, todas as contas compartilhadas têm filtro."
+
+#, python-brace-format
+msgid "{conta}: no website filter in home mode."
+msgstr "{conta}: sem filtro de sites no modo casa."
+
+msgid "Kept for home mode"
+msgstr "Guardado para o modo casa"
+
+msgid "These are home-mode choices. They do not apply in school mode and apply again when the computer goes back to home mode. To change them, switch to home mode."
+msgstr "Essas escolhas são do modo casa. Elas não valem no modo escola e voltam a valer quando o computador voltar ao modo casa. Para mudá-las, passe o computador para o modo casa."
+
+msgid "Remove"
+msgstr "Tirar"
+
+#, python-brace-format
+msgid "Remove {site}"
+msgstr "Tirar {site}"
+
+msgid "The website was taken off the list."
+msgstr "O site saiu da lista."
+
+msgid "No websites yet."
+msgstr "Nenhum site ainda."
+
+msgid "Website address, for example exemplo.com.br"
+msgstr "Endereço do site, por exemplo exemplo.com.br"
+
+msgid "Screen time is not installed on this computer."
+msgstr "O tempo de tela não está instalado neste computador."
+
+msgid "Screen time works only in home mode."
+msgstr "O tempo de tela só funciona no modo casa."
+
+#, python-brace-format
+msgid "{conta}: {minutos} minutes a day in home mode."
+msgstr "{conta}: {minutos} minutos por dia no modo casa."
+
+msgid "Choose how long each child's account can be used each day. The limit is the same every day and starts again at midnight. When the time is up, the session closes and anything not saved is lost."
+msgstr "Escolha quanto tempo por dia cada conta de criança pode ser usada. O limite é o mesmo todos os dias e recomeça à meia-noite. Quando o tempo acaba, a sessão fecha e o que não foi salvo se perde."
+
+msgid "Warnings appear on the screen before that. Children who cannot read yet do not understand them: agree on the time with them, or stay close when it is running out."
+msgstr "Antes disso aparecem avisos na tela. Crianças que ainda não leem não entendem os avisos: combine o tempo com elas ou fique por perto quando estiver acabando."
+
+msgid "The limit applies to the account, whichever child opens it. In an account without a limit, any child can use the computer with no limit."
+msgstr "O limite vale para a conta, seja qual for a criança que entrar nela. Numa conta sem limite, qualquer criança usa o computador sem limite de tempo."
+
+msgid "There are no children's accounts on this computer. Create one in Accounts and mode."
+msgstr "Este computador não tem conta de criança. Crie uma em Contas e modo."
+
+#, python-brace-format
+msgid "{minutos} minutes a day"
+msgstr "{minutos} minutos por dia"
+
+msgid "No limit"
+msgstr "Sem limite"
+
+#, python-brace-format
+msgid "Daily limit for {conta}"
+msgstr "Limite diário de {conta}"
+
+msgid "minutes"
+msgstr "minutos"
+
+msgid "Save limit"
+msgstr "Salvar limite"
+
+#, python-brace-format
+msgid "Save limit for {conta}"
+msgstr "Salvar o limite de {conta}"
+
+msgid "Screen time limit saved."
+msgstr "Limite de tempo de tela salvo."
+
+msgid "Remove limit"
+msgstr "Tirar o limite"
+
+#, python-brace-format
+msgid "Remove limit for {conta}"
+msgstr "Tirar o limite de {conta}"
+
+msgid "Screen time limit removed."
+msgstr "Limite de tempo de tela removido."
+
+msgid "Time already used today may count. If the child already used more than the new limit today, the session closes in about a minute."
+msgstr "O tempo já usado hoje pode contar. Se a criança já usou mais que o novo limite hoje, a sessão fecha em cerca de um minuto."
+
+msgid "To give more time just for today, raise the limit and lower it again tomorrow."
+msgstr "Para dar mais tempo só hoje, aumente o limite e volte ao valor de antes amanhã."
 
 msgid "This computer installs security updates and Tabula fixes by itself every day. New Tabula versions only come when an adult chooses, during the January break."
 msgstr "Este computador instala sozinho, todo dia, as atualizações de segurança e as correções do Tabula. Uma versão nova do Tabula só chega quando um adulto decide, nas férias de janeiro."
@@ -226,6 +402,9 @@ msgstr "Depois, envie o arquivo para {email} e conte o que aconteceu."
 
 msgid "Then give the file to whoever looks after the school's computers."
 msgstr "Depois, entregue o arquivo a quem cuida dos computadores da escola."
+
+msgid "Then give the file to whoever helps you with this computer, saying what happened."
+msgstr "Depois, entregue o arquivo a quem ajuda você com o computador e conte o que aconteceu."
 
 msgid "Plug in a USB stick or choose the Desktop."
 msgstr "Conecte um pendrive ou escolha a área de trabalho."

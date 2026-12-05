@@ -1,0 +1,13 @@
+# Tabula: a copy of the Debian entry with pt-BR text added.
+[Desktop Entry]
+Type=Application
+Name=Zutty
+Comment=Zero-cost Unicode Teletype
+Comment[pt_BR]=Terminal para usar a linha de comando
+Exec=zutty
+Terminal=false
+Icon=zutty
+Categories=System;TerminalEmulator;
+Keywords=shell;prompt;command;commandline;cmd;
+Keywords[pt_BR]=shell;prompt;comando;linha de comando;terminal;
+X-AppStream-Ignore=true

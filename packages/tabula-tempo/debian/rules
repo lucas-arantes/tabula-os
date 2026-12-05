@@ -1,0 +1,26 @@
+#!/usr/bin/make -f
+
+PKG := debian/tabula-tempo
+
+%:
+	dh $@
+
+override_dh_auto_build:
+	mkdir -p build
+	msgfmt --check -o build/timekpr.mo po/pt_BR.po
+	# Every msgid of the vendored timekpr-next .pot must be in the translation file.
+	msgcmp --use-untranslated po/pt_BR.po po/timekpr.pot
+
+override_dh_auto_test:
+ifeq (,$(filter nocheck,$(DEB_BUILD_OPTIONS)))
+	sh tests/traducao.sh
+	sh tests/aplicar.sh
+	sh tests/cliente.sh
+endif
+
+override_dh_auto_install:
+	cp -a files/. $(PKG)/
+	install -D -m 644 build/timekpr.mo $(PKG)/usr/share/locale/pt_BR/LC_MESSAGES/timekpr.mo
+
+override_dh_auto_clean:
+	rm -rf build

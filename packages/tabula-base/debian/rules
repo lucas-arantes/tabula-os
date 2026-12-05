@@ -5,3 +5,8 @@
 
 override_dh_auto_install:
 	cp -a files/. debian/tabula-base/
+
+# dh_fixperms makes everything under usr/libexec executable; this one is a
+# script that autoteste runs with python3, so it has no shebang.
+execute_after_dh_fixperms:
+	chmod 0644 debian/tabula-base/usr/libexec/tabula-base/autoteste-firefox.py

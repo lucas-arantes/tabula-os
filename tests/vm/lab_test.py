@@ -1,25 +1,32 @@
 #!/usr/bin/env python3
 """Installs Tabula from a lab USB stick in a VM, then boots the installed disk.
 
-1. Makes a lab stick image with tabula-preparar-pendrive (school mode, the
-   Infantil account, a test admin password and a throwaway Veyon key).
+1. Makes a lab stick image with tabula-preparar-pendrive (school mode, or
+   home mode with --modo casa; the Infantil account, a test admin password
+   and a throwaway Veyon key). In home mode the self-test option
+   tabula.tempo=15 gives the kid account a 15-minute daily limit at first boot.
 2. Boots it as a USB stick in a UEFI VM with 2 GB of RAM and an empty 32 GB
    disk, choosing the lab install (kernel option tabula.lab). The installer
    runs unattended and powers off.
 3. Boots the installed disk alone and reads the boot self-test from the
    serial console: the session must start, and the report must show the
-   computer's name, lab mode, the web filter, Veyon as a student PC and
-   Tabula's package repository.
+   computer's name, the language (pt-BR), the mode (lab reset in school mode only), the web filter
+   and its probe, screen time (off in school mode; on for the kid at home,
+   with the warnings client running), Veyon as a student PC and Tabula's
+   package repository.
 
 Needs qemu-system-x86_64, OVMF, xorriso or bsdtar, sfdisk, mkfs.vfat, mtools
 and openssl.
 
-Example: tests/vm/lab_test.py out/tabula-*.iso
+Examples:
+  tests/vm/lab_test.py out/tabula-*.iso
+  tests/vm/lab_test.py out/tabula-*.iso --modo casa
 """
 
 from __future__ import annotations
 
 import argparse
+import re
 import shutil
 import subprocess
 import sys
@@ -41,7 +48,7 @@ def log(message: str) -> None:
     print(f"[lab-test] {message}", flush=True)
 
 
-def make_stick(iso: Path, work: Path, sessao: str = "infantil") -> Path:
+def make_stick(iso: Path, work: Path, sessao: str = "infantil", modo: str = "escola") -> Path:
     key = work / "veyon"
     subprocess.run(
         ["openssl", "genpkey", "-algorithm", "RSA", "-pkeyopt", "rsa_keygen_bits:2048", "-out", str(key) + ".key"],
@@ -63,7 +70,7 @@ def make_stick(iso: Path, work: Path, sessao: str = "infantil") -> Path:
             "--imagem",
             str(image),
             "--modo",
-            "escola",
+            modo,
             "--contas",
             "infantil",
             "--admin",
@@ -78,7 +85,11 @@ def make_stick(iso: Path, work: Path, sessao: str = "infantil") -> Path:
             "--chave-veyon",
             str(key) + ".pem",
             "--extra-cmdline",
-            f"console=tty0 console=ttyS0,115200 tabula.autoteste tabula.sessao={sessao}",
+            # One account means autologin, so the self-test runs in the kid's
+            # session; at home it does so with the limit (and the text console
+            # block) in force.
+            f"console=tty0 console=ttyS0,115200 tabula.autoteste tabula.sessao={sessao}"
+            + (" tabula.tempo=15" if modo == "casa" else ""),
             str(iso),
         ],
         check=True,
@@ -150,6 +161,63 @@ def run_until_exit(cmd: list[str], serial: Path, timeout: int) -> bool:
         return False
 
 
+def checks(report: list[str], session: str, modo: str) -> dict[str, bool]:
+    """What the installed system's self-test must show, by check name."""
+    # The kid session runs the launcher; the others run the Xfce panel.
+    target = "tabula-lancador" if session == "infantil" else "xfce4-panel"
+    disponivel = [int(m.group(1)) for r in report if (m := re.search(r"^memoria .*disponivel=(\d+)", r))]
+    central = f"central modo={modo} contas=infantil laboratorio={'criancas' if modo == 'escola' else 'nenhum'} "
+    central += f"filtro=ligado veyon=aluno linha={LINHA}"
+    result = {
+        f"{session} session started": any(r.startswith(f"sessao-ok alvo={target}") for r in report),
+        "named tabula-lab-01": "nome tabula-lab-01" in report,
+        # The installer copies the image as it is, so this catches a build
+        # that leaves the system in C.UTF-8 (English everywhere).
+        f"system and session in {boot_test.LOCALE}": not boot_test.check_locale(report),
+        # The kid session runs no screen locker; the desktop sessions of a shared
+        # account get the settings that turn the lock off.
+        "no screen lock for the shared account": session == "infantil"
+        or any(r.startswith("ambiente ") and "xdg-tabula-compartilhada" in r for r in report),
+        "only one screen locker": not any("light-locker" in r for r in report if r.startswith("bloqueio-tela")),
+        "web filter on": any(r.startswith("filtro Filtro ligado") and "criancas" in r for r in report),
+        "the filter answers for the kid account": any(
+            r.startswith("filtro-sonda ") and "criancas=filtrado" in r.split() and "root=livre" in r.split()
+            for r in report
+        ),
+        "Veyon as student PC": any(r.startswith("veyon Computador de aluno") for r in report),
+        f"follows Tabula's repository, suite {LINHA}": f"repositorio suite={LINHA} chave=sim origem=sim" in report,
+        "no filter or screen-time service failed": not boot_test.failed_filter_and_time_units(report),
+        "at least 400 MB available": bool(disponivel) and disponivel[-1] >= 400,
+        "School Center reads the settings": any(r == central or r.startswith(central + " ") for r in report),
+        # The Central reads the home-mode choices from the same files as the
+        # filter and screen-time tools.
+        "School Center sees home-mode choices": any(
+            r.startswith(central + " ")
+            and r.endswith(" semfiltro=nenhuma tempo=" + ("nenhum" if modo == "escola" else "criancas:15"))
+            for r in report
+        ),
+    }
+    if modo == "escola":
+        result |= {
+            "school mode with Infantil": any(r.startswith("modo escola contas infantil") for r in report),
+            # find lists the marked accounts in no set order, each followed by ",".
+            "lab reset on": any(
+                r.startswith("laboratorio ") and "criancas" in r.removeprefix("laboratorio ").split(",") for r in report
+            ),
+            "screen time off": "tempo modo=escola servico=inativo limites=nenhum console=nenhum cliente=nao" in report,
+        }
+    else:
+        result |= {
+            "home mode with Infantil": any(r.startswith("modo casa contas infantil") for r in report),
+            # "laboratorio nenhum", or no line when the directory is missing.
+            "no lab reset at home": all(r == "laboratorio nenhum" for r in report if r.startswith("laboratorio")),
+            "screen time on for the kid": (
+                "tempo modo=casa servico=ativo limites=criancas:15, console=criancas, cliente=sim" in report
+            ),
+        }
+    return result
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("iso", type=Path)
@@ -160,12 +228,13 @@ def main() -> int:
     parser.add_argument(
         "--session", default="infantil", help="session the installed system logs into (infantil, medio...)"
     )
+    parser.add_argument("--modo", choices=["escola", "casa"], default="escola", help="school or home mode")
     args = parser.parse_args()
     args.logs.mkdir(parents=True, exist_ok=True)
 
     with tempfile.TemporaryDirectory(prefix="tabula-lab-") as tmp:
         work = Path(tmp)
-        stick = make_stick(args.iso, work, args.session)
+        stick = make_stick(args.iso, work, args.session, args.modo)
         disk = work / "disco.qcow2"
         subprocess.run(["qemu-img", "create", "-q", "-f", "qcow2", str(disk), "32G"], check=True)
         kernel, initrd = boot_test.extract_kernel(args.iso, work)
@@ -229,29 +298,10 @@ def main() -> int:
 
     for line in report:
         log(f"report: {line}")
-    # The kid session runs the launcher; the others run the Xfce panel.
-    target = "tabula-lancador" if args.session == "infantil" else "xfce4-panel"
-    checks = {
-        f"{args.session} session started": any(r.startswith(f"sessao-ok alvo={target}") for r in report),
-        "named tabula-lab-01": "nome tabula-lab-01" in report,
-        # The kid session runs no screen locker; the desktop sessions of a shared
-        # account get the settings that turn the lock off.
-        "no screen lock for the shared account": args.session == "infantil"
-        or any(r.startswith("ambiente ") and "xdg-tabula-compartilhada" in r for r in report),
-        "only one screen locker": not any("light-locker" in r for r in report if r.startswith("bloqueio-tela")),
-        "school mode with Infantil": any(r.startswith("modo escola contas infantil") for r in report),
-        "lab reset on": any(r.startswith("laboratorio criancas") for r in report),
-        "web filter on": any(r.startswith("filtro Filtro ligado") and "criancas" in r for r in report),
-        "Veyon as student PC": any(r.startswith("veyon Computador de aluno") for r in report),
-        f"follows Tabula's repository, suite {LINHA}": f"repositorio suite={LINHA} chave=sim origem=sim" in report,
-        "School Center reads the settings": (
-            f"central modo=escola contas=infantil laboratorio=criancas filtro=ligado veyon=aluno linha={LINHA}"
-            in report
-        ),
-    }
-    for name, ok in checks.items():
+    results = checks(report, args.session, args.modo)
+    for name, ok in results.items():
         log(f"{'ok  ' if ok else 'FAIL'} {name}")
-    return 0 if all(checks.values()) else 1
+    return 0 if all(results.values()) else 1
 
 
 if __name__ == "__main__":

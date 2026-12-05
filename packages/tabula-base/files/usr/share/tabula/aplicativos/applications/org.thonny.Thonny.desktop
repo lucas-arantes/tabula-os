@@ -1,0 +1,22 @@
+# Tabula: a copy of the Debian entry with pt-BR text added.
+[Desktop Entry]
+Type=Application
+Name=Thonny
+GenericName=Python IDE
+GenericName[pt_BR]=Ambiente de programação Python
+Exec=/usr/bin/thonny %F
+Comment=Python IDE for beginners
+Comment[pt_BR]=Aprenda a programar em Python
+Icon=thonny
+StartupWMClass=Thonny
+Terminal=false
+Categories=Development;IDE
+Keywords=programming;education
+Keywords[pt_BR]=programação;educação;python;
+MimeType=text/x-python;
+Actions=Edit;
+
+[Desktop Action Edit]
+Exec=/usr/bin/thonny %F
+Name=Edit with Thonny
+Name[pt_BR]=Editar com o Thonny

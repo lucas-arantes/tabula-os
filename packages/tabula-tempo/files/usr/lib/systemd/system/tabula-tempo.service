@@ -1,0 +1,11 @@
+[Unit]
+Description=Tabula screen time: apply the limits set in the Central da Escola
+Before=timekpr.service display-manager.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/sbin/tabula-tempo-aplicar --inicio
+
+[Install]
+WantedBy=multi-user.target

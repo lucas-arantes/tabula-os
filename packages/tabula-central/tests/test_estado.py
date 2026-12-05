@@ -1,5 +1,7 @@
+import ast
 import datetime as dt
 import os
+import re
 from pathlib import Path
 
 import pytest
@@ -7,12 +9,13 @@ from tabula_central import estado, relatorio
 
 PERFIS = {
     "infantil": 'USUARIO=criancas\nNOME_ESCOLA="Educação Infantil"\nNOME_CASA="Crianças pequenas"\n'
-    "SESSAO=tabula-infantil\nLABORATORIO=sim\nFILTRO=sim\n",
+    "SESSAO=tabula-infantil\nLABORATORIO=sim\nFILTRO=sim\nTEMPO=sim\n",
     "medio": 'USUARIO=alunos-medio\nNOME_ESCOLA="Alunos do Médio"\nNOME_CASA="Adolescentes"\n'
     "SESSAO=xfce\nLABORATORIO=sim\nFILTRO=nao\n",
     "fundamental": 'USUARIO=alunos-fundamental\nNOME_ESCOLA="Alunos do Fundamental"\nNOME_CASA="Crianças"\n'
-    "SESSAO=tabula-fundamental\nLABORATORIO=sim\n",
+    "SESSAO=tabula-fundamental\nLABORATORIO=sim\nTEMPO=sim\n",
 }
+PACOTE = Path(__file__).resolve().parent.parent
 
 
 def escrever(raiz: Path, caminho: str, texto: str = "") -> Path:
@@ -149,14 +152,16 @@ def test_summary_line(raiz: Path) -> None:
     escrever(raiz, estado.FONTE_TABULA, "Suites: 0.3\n")
     assert (
         estado.resumo(raiz, existe("criancas"))
-        == "modo=escola contas=infantil laboratorio=criancas filtro=ligado veyon=aluno linha=0.3"
+        == "modo=escola contas=infantil laboratorio=criancas filtro=ligado veyon=aluno linha=0.3 "
+        "semfiltro=nenhuma tempo=nenhum"
     )
 
 
 def test_summary_of_unconfigured_computer(tmp_path: Path) -> None:
     assert (
         estado.resumo(tmp_path, existe())
-        == "modo=nenhum contas=nenhuma laboratorio=nenhum filtro=ligado veyon=desligado linha=nenhuma"
+        == "modo=nenhum contas=nenhuma laboratorio=nenhum filtro=ligado veyon=desligado linha=nenhuma "
+        "semfiltro=nenhuma tempo=nenhum"
     )
 
 
@@ -191,3 +196,312 @@ def test_report_destinations_desktop_last(tmp_path: Path) -> None:
     area.mkdir()
     assert relatorio.destinos("ninguem-com-este-nome", area) == [area]
     assert relatorio.destinos("ninguem-com-este-nome", tmp_path / "nao-existe") == []
+
+
+def test_mode_reads_only_an_exact_first_line(raiz: Path) -> None:
+    escrever(raiz, estado.MODO, "casa\nescola\n")
+    assert estado.modo(raiz) == "casa"
+    for lixo in (" casa\n", "casa \n", "casa\r\n", "Casa\n", "", "\n"):
+        escrever(raiz, estado.MODO, lixo)
+        assert estado.modo(raiz) is None, repr(lixo)
+    (raiz / estado.MODO).write_bytes(b"\xff\xfe")
+    assert estado.modo(raiz) is None
+    # What follows the first line does not count, invalid UTF-8 included (head -n 1 in the shell tools).
+    (raiz / estado.MODO).write_bytes(b"casa\n\xff\n")
+    assert estado.modo(raiz) == "casa"
+
+
+# Website lists
+
+
+def test_sites_missing_files(raiz: Path) -> None:
+    assert estado.sites_bloqueados(raiz) == []
+    assert estado.sites_liberados(raiz) == []
+
+
+def test_sites_skip_comments_blanks_and_whitespace(raiz: Path) -> None:
+    escrever(
+        raiz,
+        estado.FILTRO_BLOQUEADOS,
+        "# Sites bloqueados neste computador.\n\n   \n  exemplo.com.br  \n\t# comentário\nb.com\n",
+    )
+    assert estado.sites_bloqueados(raiz) == [
+        estado.Site("exemplo.com.br", "exemplo.com.br"),
+        estado.Site("b.com", "b.com"),
+    ]
+    assert estado.sites_liberados(raiz) == []
+
+
+def test_sites_hand_edited_invalid_line_is_returned_raw(raiz: Path) -> None:
+    escrever(raiz, estado.FILTRO_LIBERADOS, "a b=c.com\n-x\\y.com\n")
+    assert estado.sites_liberados(raiz) == [
+        estado.Site("a b=c.com", "a b=c.com"),
+        estado.Site("-x\\y.com", "-x\\y.com"),
+    ]
+
+
+def test_sites_punycode_shown_decoded(raiz: Path) -> None:
+    escrever(raiz, estado.FILTRO_BLOQUEADOS, "xn--aa-4iaz.com.br\nxn--zz-!!.com\nxn--.com\n")
+    assert estado.sites_bloqueados(raiz) == [
+        estado.Site("xn--aa-4iaz.com.br", "açaí.com.br"),
+        estado.Site("xn--zz-!!.com", "xn--zz-!!.com"),
+        estado.Site("xn--.com", "xn--.com"),
+    ]
+
+
+def test_sites_punycode_follows_idna2008(raiz: Path) -> None:
+    # idn2 stores IDNA2008 names; ß and ü must decode, junk must stay raw.
+    linhas = ["xn--strae-oqa.de", "xn--mnchen-3ya.de", "xn--abc.com", "xn--abc-.com", "xn--" + "a" * 60 + ".com"]
+    escrever(raiz, estado.FILTRO_LIBERADOS, "\n".join(linhas) + "\n")
+    assert [s.nome for s in estado.sites_liberados(raiz)] == [
+        "straße.de",
+        "münchen.de",
+        "xn--abc.com",
+        "xn--abc-.com",
+        "xn--" + "a" * 60 + ".com",
+    ]
+
+
+def test_lists_and_tempo_installed(raiz: Path) -> None:
+    assert not estado.filtro_listas_instalado(raiz)
+    assert not estado.tempo_instalado(raiz)
+    escrever(raiz, estado.FILTRO_LISTAS, "#!/bin/sh\n")
+    escrever(raiz, estado.TEMPO_APLICAR, "#!/bin/sh\n")
+    assert estado.filtro_listas_instalado(raiz)
+    assert estado.tempo_instalado(raiz)
+
+
+# Per-account filter
+
+
+def situacoes(raiz: Path, usuarios=("criancas", "alunos-fundamental", "alunos-medio")) -> list[tuple[str, str]]:
+    return [(c.perfil.usuario, c.situacao) for c in estado.contas_filtro(raiz, existe(*usuarios))]
+
+
+def test_filter_accounts_by_mode_and_marker(raiz: Path) -> None:
+    escrever(raiz, estado.CONTAS, "infantil\nfundamental\nmedio\n")
+    # No marker: every account with FILTRO=sim is filtered, youngest first, medio (FILTRO=nao) left out.
+    for modo in ("escola\n", "casa\n", None, "lixo\n"):
+        if modo is None:
+            (raiz / estado.MODO).unlink(missing_ok=True)
+        else:
+            escrever(raiz, estado.MODO, modo)
+        assert situacoes(raiz) == [("criancas", "filtrada"), ("alunos-fundamental", "filtrada")]
+
+    escrever(raiz, f"{estado.FILTRO_SEM_FILTRO}/alunos-fundamental")
+    escrever(raiz, estado.MODO, "casa\n")
+    assert situacoes(raiz) == [("criancas", "filtrada"), ("alunos-fundamental", "sem-filtro")]
+    for modo in ("escola\n", "lixo\n", " casa\n"):
+        escrever(raiz, estado.MODO, modo)
+        assert situacoes(raiz) == [("criancas", "filtrada"), ("alunos-fundamental", "filtrada-escola")]
+    (raiz / estado.MODO).unlink()
+    assert situacoes(raiz) == [("criancas", "filtrada"), ("alunos-fundamental", "filtrada-escola")]
+
+
+def test_filter_accounts_need_the_profile_listed_and_the_account_created(raiz: Path) -> None:
+    escrever(raiz, estado.MODO, "casa\n")
+    assert situacoes(raiz) == []
+    escrever(raiz, estado.CONTAS, "fundamental\n")
+    assert situacoes(raiz) == [("alunos-fundamental", "filtrada")]
+    escrever(raiz, estado.CONTAS, "infantil\nfundamental\n")
+    assert situacoes(raiz, ("criancas",)) == [("criancas", "filtrada")]
+
+
+def test_account_list_is_split_like_the_shell_tools(raiz: Path) -> None:
+    """tabula-filtro-aplicar and tabula-tempo-aplicar split /etc/tabula/contas on any blank."""
+    escrever(raiz, estado.MODO, "casa\n")
+    for texto in ("infantil\r\nfundamental\r\n", "infantil fundamental\n", "infantil \n\tfundamental\ninfantil"):
+        escrever(raiz, estado.CONTAS, texto)
+        assert estado.ids_contas(raiz) == ["infantil", "fundamental"], repr(texto)
+        assert situacoes(raiz) == [("criancas", "filtrada"), ("alunos-fundamental", "filtrada")], repr(texto)
+    # A byte that is not UTF-8 never raises: that id just matches no profile.
+    (raiz / estado.CONTAS).write_bytes(b"infantil\n\xff\n")
+    assert situacoes(raiz) == [("criancas", "filtrada")]
+    assert estado.resumo(raiz, existe("criancas")).startswith("modo=casa ")
+
+
+def test_filter_accounts_skip_profiles_without_filter(raiz: Path) -> None:
+    escrever(raiz, estado.CONTAS, "medio\n")
+    escrever(raiz, f"{estado.FILTRO_SEM_FILTRO}/alunos-medio")
+    assert situacoes(raiz) == []
+
+
+# Screen time
+
+TABELA_MINUTOS = [
+    ("60\n", 60),
+    ("15", 15),
+    ("720", 720),
+    ("14", None),
+    ("721", None),
+    ("0", None),
+    ("060", None),
+    ("6a", None),
+    ("abc", None),
+    ("-5", None),
+    ("", None),
+    ("60 ", None),
+    ("60\r\n", None),
+    ("90\n30\n", 90),
+    (b"60\n\xff\n", 60),
+]
+
+
+@pytest.mark.parametrize(("conteudo", "esperado"), TABELA_MINUTOS)
+def test_time_limit_table(raiz: Path, conteudo: str | bytes, esperado: int | None) -> None:
+    (raiz / estado.TEMPO).mkdir(parents=True)
+    dados = conteudo if isinstance(conteudo, bytes) else conteudo.encode("utf-8")
+    (raiz / estado.TEMPO / "criancas").write_bytes(dados)
+    assert estado.limite_tempo("criancas", raiz) == esperado
+
+
+def test_time_limit_missing_file_and_bad_names(raiz: Path) -> None:
+    assert estado.limite_tempo("criancas", raiz) is None
+    escrever(raiz, f"{estado.TEMPO}/x", "60\n")
+    assert estado.limite_tempo("x", raiz) == 60
+    assert estado.limite_tempo("../x", raiz) is None
+    assert estado.limite_tempo("", raiz) is None
+    assert estado.limite_tempo("X", raiz) is None
+    (raiz / estado.TEMPO / "binario").write_bytes(b"\xff60\n")
+    assert estado.limite_tempo("binario", raiz) is None
+
+
+def test_profile_tempo_flag_defaults_to_no(raiz: Path) -> None:
+    tempos = {p.id: p.tempo for p in estado.perfis(raiz, existe())}
+    assert tempos == {"infantil": True, "fundamental": True, "medio": False}
+    perfil = estado.Perfil("x", "x", "X", "X", laboratorio=False, filtro=True, criada=True)
+    assert perfil.tempo is False
+
+
+def test_time_limits_in_any_mode_only_eligible_created_accounts(raiz: Path) -> None:
+    escrever(raiz, estado.CONTAS, "infantil\nfundamental\nmedio\n")
+    escrever(raiz, f"{estado.TEMPO}/criancas", "60\n")
+    escrever(raiz, f"{estado.TEMPO}/alunos-fundamental", "90\n")
+    escrever(raiz, f"{estado.TEMPO}/alunos-medio", "30\n")
+    escrever(raiz, f"{estado.TEMPO}/professor", "30\n")
+    todos = existe("criancas", "alunos-fundamental", "alunos-medio", "professor")
+    for modo in ("escola\n", "casa\n"):
+        escrever(raiz, estado.MODO, modo)
+        assert [(p.usuario, m) for p, m in estado.limites_tempo(raiz, todos)] == [
+            ("criancas", 60),
+            ("alunos-fundamental", 90),
+        ]
+    assert [(p.usuario, m) for p, m in estado.limites_tempo(raiz, existe("alunos-fundamental"))] == [
+        ("alunos-fundamental", 90)
+    ]
+
+
+def test_summary_with_home_mode_choices(raiz: Path) -> None:
+    escrever(raiz, estado.MODO, "casa\n")
+    escrever(raiz, estado.CONTAS, "infantil\n")
+    escrever(raiz, f"{estado.FILTRO_SEM_FILTRO}/criancas")
+    escrever(raiz, f"{estado.TEMPO}/criancas", "60\n")
+    assert (
+        estado.resumo(raiz, existe("criancas"))
+        == "modo=casa contas=infantil laboratorio=nenhum filtro=ligado veyon=desligado linha=nenhuma "
+        "semfiltro=criancas tempo=criancas:60"
+    )
+    # In school mode the choice is kept but not in force; the saved limit is still listed.
+    escrever(raiz, estado.MODO, "escola\n")
+    assert estado.resumo(raiz, existe("criancas")).endswith(" semfiltro=nenhuma tempo=criancas:60")
+
+
+def test_time_limits_follow_the_account_list(raiz: Path) -> None:
+    """Like tabula-tempo-aplicar: only accounts of profiles listed in /etc/tabula/contas get a limit."""
+    escrever(raiz, estado.MODO, "casa\n")
+    escrever(raiz, f"{estado.TEMPO}/criancas", "60\n")
+    escrever(raiz, f"{estado.TEMPO}/alunos-fundamental", "90\n")
+    todos = existe("criancas", "alunos-fundamental")
+    assert estado.limites_tempo(raiz, todos) == []
+    escrever(raiz, estado.CONTAS, "fundamental\n")
+    assert [(p.usuario, m) for p, m in estado.limites_tempo(raiz, todos)] == [("alunos-fundamental", 90)]
+    assert [p.usuario for p in estado.perfis_tempo(raiz, todos)] == ["alunos-fundamental"]
+    for texto in ("infantil\r\nfundamental\r\n", "infantil fundamental\n"):
+        escrever(raiz, estado.CONTAS, texto)
+        assert [(p.usuario, m) for p, m in estado.limites_tempo(raiz, todos)] == [
+            ("criancas", 60),
+            ("alunos-fundamental", 90),
+        ], repr(texto)
+    assert estado.resumo(raiz, todos).endswith(" tempo=criancas:60,alunos-fundamental:90")
+
+
+# Problem report
+
+
+def relatorio_com_listas(raiz: Path, modo: str) -> str:
+    escrever(raiz, estado.MODO, modo + "\n")
+    escrever(raiz, estado.CONTAS, "infantil\nfundamental\n")
+    escrever(raiz, estado.FILTRO_BLOQUEADOS, "# cabeçalho\nsegredo-bloqueado.com.br\noutro-segredo.com\n")
+    escrever(raiz, estado.FILTRO_LIBERADOS, "segredo-liberado.org\n")
+    escrever(raiz, f"{estado.TEMPO}/criancas", "60\n")
+    return relatorio.gerar(raiz, dt.datetime(2026, 12, 4, 10, 5), comandos=False, usuario_existe=existe("criancas"))
+
+
+def test_report_filter_and_screen_time_in_school_mode(raiz: Path) -> None:
+    escrever(raiz, estado.TEMPO_APLICAR, "#!/bin/sh\n")
+    texto = relatorio_com_listas(raiz, "escola")
+    assert "Contas sem filtro (modo casa): nenhuma" in texto
+    assert "Escolhas sem filtro guardadas para o modo casa: nenhuma" in texto
+    assert "Listas do filtro: 2 sites bloqueados, 1 liberado" in texto
+    assert "Tempo de tela: desligado (modo escola); limites guardados: criancas 60 min/dia" in texto
+    assert "segredo" not in texto
+
+
+def test_report_filter_and_screen_time_in_home_mode(raiz: Path) -> None:
+    escrever(raiz, estado.TEMPO_APLICAR, "#!/bin/sh\n")
+    escrever(raiz, f"{estado.FILTRO_SEM_FILTRO}/criancas")
+    texto = relatorio_com_listas(raiz, "casa")
+    assert "Contas sem filtro (modo casa): criancas" in texto
+    assert "Tempo de tela: criancas 60 min/dia" in texto
+    assert "segredo" not in texto
+
+
+def test_report_kept_home_choice_and_no_limits(raiz: Path) -> None:
+    escrever(raiz, estado.TEMPO_APLICAR, "#!/bin/sh\n")
+    escrever(raiz, f"{estado.FILTRO_SEM_FILTRO}/criancas")
+    texto = relatorio_com_listas(raiz, "escola")
+    assert "Escolhas sem filtro guardadas para o modo casa: criancas" in texto
+    (raiz / estado.TEMPO / "criancas").unlink()
+    escrever(raiz, estado.MODO, "casa\n")
+    texto = relatorio.gerar(raiz, comandos=False, usuario_existe=existe("criancas"))
+    assert "Tempo de tela: sem limites" in texto
+
+
+def test_report_list_counts_agree_in_number(raiz: Path) -> None:
+    relatorio_com_listas(raiz, "casa")
+    escrever(raiz, estado.FILTRO_BLOQUEADOS, "um.com.br\n")
+    texto = relatorio.gerar(raiz, comandos=False, usuario_existe=existe("criancas"))
+    assert "Listas do filtro: 1 site bloqueado, 1 liberado\n" in texto
+    escrever(raiz, estado.FILTRO_BLOQUEADOS, "# só o cabeçalho\n")
+    escrever(raiz, estado.FILTRO_LIBERADOS, "a.org\nb.org\n")
+    texto = relatorio.gerar(raiz, comandos=False, usuario_existe=existe("criancas"))
+    assert "Listas do filtro: 0 sites bloqueados, 2 liberados\n" in texto
+
+
+def test_report_screen_time_not_installed(raiz: Path) -> None:
+    texto = relatorio_com_listas(raiz, "casa")
+    assert "Tempo de tela: não instalado" in texto
+    assert "segredo" not in texto
+
+
+# Translations
+
+
+def test_every_window_string_is_translated() -> None:
+    """T-po: each _() string in window.py is a msgid in po/pt_BR.po."""
+    arvore = ast.parse((PACOTE / "tabula_central/window.py").read_text(encoding="utf-8"))
+    textos = {
+        no.args[0].value
+        for no in ast.walk(arvore)
+        if isinstance(no, ast.Call)
+        and isinstance(no.func, ast.Name)
+        and no.func.id == "_"
+        and no.args
+        and isinstance(no.args[0], ast.Constant)
+    }
+    po = (PACOTE / "po/pt_BR.po").read_text(encoding="utf-8")
+    msgids = {
+        bruto.replace('\\"', '"').replace("\\\\", "\\") for bruto in re.findall(r'^msgid "(.*)"$', po, re.MULTILINE)
+    }
+    assert textos, "no _() strings found"
+    assert sorted(textos - msgids) == []

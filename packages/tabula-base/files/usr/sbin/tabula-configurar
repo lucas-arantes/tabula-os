@@ -9,7 +9,13 @@
 #
 # Each profile package describes its account in /usr/share/tabula/perfis/<perfil>.conf:
 #   USUARIO, NOME_ESCOLA, NOME_CASA, SESSAO, LABORATORIO (sim|nao: reset at
-#   every login in school mode) and FILTRO (sim|nao: web filter, tabula-filtro).
+#   every login in school mode), FILTRO (sim|nao: a kind of account the web
+#   filter covers, tabula-filtro) and TEMPO (sim|nao: can have a daily
+#   screen-time limit at home, tabula-tempo).
+#
+# Home-mode choices made in the Central da Escola (an account without the web
+# filter in /etc/tabula/filtro/sem-filtro/, daily limits in /etc/tabula/tempo/)
+# are ignored in school mode but kept, so they apply again back in home mode.
 #
 # Accounts are only ever added; changing the mode updates the names and lab
 # setting of the accounts already created. Automatic login is turned on when the computer
@@ -50,7 +56,7 @@ criar_conta() { # perfil modo
     modo=$2
     conf="$PERFIS/$perfil.conf"
     [ -f "$conf" ] || die "o perfil \"$perfil\" não está instalado (falta $conf)"
-    unset USUARIO NOME_ESCOLA NOME_CASA SESSAO LABORATORIO
+    unset USUARIO NOME_ESCOLA NOME_CASA SESSAO LABORATORIO FILTRO TEMPO
     # shellcheck disable=SC1090
     . "$conf"
     if [ "$modo" = escola ]; then nome=$NOME_ESCOLA; else nome=$NOME_CASA; fi
@@ -63,6 +69,9 @@ criar_conta() { # perfil modo
         adduser --disabled-password --comment "$nome" "$USUARIO" >/dev/null
         # Shared accounts have no password: people log in with one click.
         passwd -d "$USUARIO" >/dev/null
+        # A new account starts with the web filter and without a screen-time
+        # limit, whatever an earlier account with this name had.
+        rm -f "$ESTADO/filtro/sem-filtro/$USUARIO" "$ESTADO/tempo/$USUARIO"
     fi
     if getent group autologin >/dev/null; then
         adduser "$USUARIO" autologin >/dev/null
@@ -123,6 +132,63 @@ CONF
     fi
 }
 
+# A saved daily limit counts only as a first line of 15 to 720 minutes, the
+# rule tabula-tempo-aplicar and the Central share.
+minutos_validos() {
+    case "$1" in "" | 0* | *[!0-9]*) return 1 ;; esac
+    [ "${#1}" -le 3 ] && [ "$1" -ge 15 ] && [ "$1" -le 720 ]
+}
+
+# escolhas filtro|tempo: the shared accounts whose kept home-mode choice the
+# tools act on, as "a, b": created accounts of the profiles in contas (split on
+# any blank, as the tools do) with FILTRO=sim and an opt-out marker, or with
+# TEMPO=sim and a valid saved limit.
+escolhas() {
+    [ -f "$ESTADO/contas" ] || return 0
+    tr -s '[:space:]' '[\n*]' < "$ESTADO/contas" | awk 'NF && !visto[$0]++' | while IFS= read -r perfil; do
+        case "$perfil" in "" | *[!a-z0-9-]*) continue ;; esac
+        [ -f "$PERFIS/$perfil.conf" ] || continue
+        (
+            unset USUARIO FILTRO TEMPO
+            # shellcheck disable=SC1090
+            . "$PERFIS/$perfil.conf"
+            [ -n "${USUARIO:-}" ] || exit 0
+            getent passwd "$USUARIO" >/dev/null || exit 0
+            if [ "$1" = filtro ]; then
+                [ "${FILTRO:-sim}" = sim ] || exit 0
+                [ -e "$ESTADO/filtro/sem-filtro/$USUARIO" ] || exit 0
+            else
+                [ "${TEMPO:-nao}" = sim ] || exit 0
+                minutos_validos "$(head -n 1 "$ESTADO/tempo/$USUARIO" 2>/dev/null || true)" || exit 0
+            fi
+            printf '%s\n' "$USUARIO"
+        )
+    done | paste -sd, - | sed 's/,/, /g'
+}
+
+# Tells the administrator what a mode change brings back or puts aside. Only
+# the choices of tools that are installed count (the files the Central uses to
+# tell whether they are).
+avisar_modo() { # anterior novo
+    [ "$1" != "$2" ] || return 0
+    sem_filtro=
+    limites=
+    [ ! -x /usr/sbin/tabula-filtro-listas ] || sem_filtro=$(escolhas filtro)
+    [ ! -x /usr/sbin/tabula-tempo-aplicar ] || limites=$(escolhas tempo)
+    if [ "$2" = casa ]; then
+        [ -z "$sem_filtro" ] || echo "No modo casa, estas contas voltam a ficar sem filtro de sites, como você escolheu antes: $sem_filtro. Para mudar, use a Central da Escola."
+        [ -z "$limites" ] || echo "No modo casa, voltam a valer os limites de tempo de tela salvos para: $limites."
+    else
+        # With the whole filter switched off, no account is filtered.
+        if [ -n "$sem_filtro" ] && [ -e "$ESTADO/filtro/desligado" ]; then
+            echo "No modo escola, as escolhas do modo casa sobre o filtro ficam guardadas. O filtro de sites está desligado neste computador."
+        elif [ -n "$sem_filtro" ]; then
+            echo "No modo escola, todas as contas compartilhadas têm filtro. As escolhas do modo casa ficam guardadas."
+        fi
+        [ -z "$limites" ] || echo "No modo escola, não há limite de tempo de tela. Os limites salvos ficam guardados para o modo casa."
+    fi
+}
+
 modo=
 contas=
 while [ $# -gt 0 ]; do
@@ -138,11 +204,19 @@ done
 [ "$(id -u)" -eq 0 ] || die "rode como administrador, por exemplo: sudo $0 --modo escola"
 case "$modo" in
     escola | casa) ;;
-    "") modo=$(cat "$ESTADO/modo" 2>/dev/null || echo escola) ;;
+    "")
+        # Anything but "casa" in the saved mode counts as school mode.
+        modo=$(head -n 1 "$ESTADO/modo" 2>/dev/null || true)
+        case "$modo" in casa) ;; *) modo=escola ;; esac
+        ;;
     *) die "modo \"$modo\" desconhecido; use escola ou casa" ;;
 esac
 
 install -d "$ESTADO"
+# The mode before this run, read the same way: a garbage or missing file was
+# school mode.
+anterior=$(head -n 1 "$ESTADO/modo" 2>/dev/null || true)
+case "$anterior" in casa) ;; *) anterior=escola ;; esac
 echo "$modo" > "$ESTADO/modo"
 # The accounts already configured get the mode's names and lab setting again,
 # then the new ones are added.
@@ -151,9 +225,16 @@ for perfil in $( (cat "$ESTADO/contas" 2>/dev/null || true; echo "$contas" | tr 
     criar_conta "$perfil" "$modo"
 done
 ajustar_login_automatico
+avisar_modo "$anterior" "$modo"
 # The web filter follows the account list. Inside the installer's chroot the
 # rules would land in the running live system instead; the filter service
 # applies them when the new system starts.
 if [ -x /usr/sbin/tabula-filtro-aplicar ] && ! systemd-detect-virt --quiet --chroot; then
     /usr/sbin/tabula-filtro-aplicar || echo "tabula-configurar: não foi possível ligar o filtro de sites" >&2
+fi
+# Screen time follows the mode and the accounts: on only at home, only for the
+# children's accounts a parent gave a limit (tabula-tempo). The tool itself
+# only writes files inside the installer's chroot.
+if [ -x /usr/sbin/tabula-tempo-aplicar ]; then
+    /usr/sbin/tabula-tempo-aplicar || echo "tabula-configurar: não foi possível ajustar o tempo de tela" >&2
 fi

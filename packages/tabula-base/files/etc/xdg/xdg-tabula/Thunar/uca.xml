@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Tabula: Thunar's custom actions, in pt-BR. The action is the one thunar-data
+  ships in /etc/xdg/Thunar/uca.xml, with the same command. The fixed
+  unique-id keeps Thunar from saving its own copy of this file in each home.
+-->
+<actions>
+  <action>
+    <icon>utilities-terminal</icon>
+    <patterns>*</patterns>
+    <range/>
+    <name>Abrir terminal aqui</name>
+    <unique-id>tabula-abrir-terminal-1</unique-id>
+    <command>exo-open --working-directory %f --launch TerminalEmulator</command>
+    <description>Abre um terminal nesta pasta</description>
+    <startup-notify/>
+    <directories/>
+  </action>
+</actions>

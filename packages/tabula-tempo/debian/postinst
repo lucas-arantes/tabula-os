@@ -1,0 +1,20 @@
+#!/bin/sh
+set -e
+if [ "$1" = configure ]; then
+    # timekpr-next creates its group with the fixed GID 2000 and silently does
+    # without it when that number is taken. Its D-Bus rules name the group, so
+    # create it with a system GID if timekpr-next could not.
+    getent group timekpr >/dev/null || groupadd --system timekpr
+    # Accounts whose limit is in force; pam_access keeps them off the text consoles.
+    getent group tabula-tempo >/dev/null || groupadd --system tabula-tempo
+    pam-auth-update --package
+fi
+
+#DEBHELPER#
+
+# timekpr-next's own postinst (configured before this package) started its
+# daemon on a running system. Apply now: with no limit in force this stops it,
+# so school PCs and PCs without limits run nothing.
+if [ "$1" = configure ] && [ -d /run/systemd/system ] && ! systemd-detect-virt --quiet --chroot; then
+    tabula-tempo-aplicar || true
+fi

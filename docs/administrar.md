@@ -1,12 +1,14 @@
 # Central da Escola
 
-A Central da Escola reúne as configurações do computador em uma janela só. Ela fica no menu, em **Configurações > Central da Escola**, e aparece só na conta do adulto. As contas das crianças e dos alunos não a mostram.
+A Central da Escola reúne as configurações do computador em uma janela só. Ela fica no menu, em **Configurações > Central da Escola**, e aparece só na conta do adulto. As contas das crianças e dos alunos não mostram a Central, nem as ferramentas de controle remoto (Veyon e X11VNC), nem as configurações que valem para o computador todo, como rede, impressoras e tela de entrada.
 
 Olhar as configurações não pede senha. Para mudar alguma coisa, a Central pede a senha do adulto e a guarda por alguns minutos, para você fazer várias mudanças seguidas.
 
 ## Contas e modo
 
 O **modo escola** é para computadores que muitos alunos usam: as contas dos alunos voltam ao estado original a cada entrada. O **modo casa** é para o computador da família. Ao trocar o modo, as contas mudam de nome junto (por exemplo, "Alunos do Fundamental" vira "Crianças").
+
+No modo escola, todas as contas compartilhadas têm filtro de sites (a não ser que você desligue o filtro inteiro) e não há tempo de tela. O que você escolheu no modo casa (uma conta sem filtro, um limite de tempo) fica guardado e volta a valer se o computador voltar para o modo casa. Antes de trocar o modo, a Central mostra o que muda.
 
 Cada faixa de idade tem uma conta sem senha. Para criar a conta que falta, clique em **Criar conta** ao lado dela. As contas podem ser acrescentadas, mas a Central não apaga nenhuma.
 
@@ -22,11 +24,39 @@ Para mudar o modelo de uma conta (por exemplo, para deixar atalhos na área de t
 
 ## Filtro de sites
 
-As contas das crianças e dos alunos usam o AdGuard DNS Família, que bloqueia sites adultos e liga a busca segura no Google, no Bing e no YouTube. A conta do adulto não tem filtro.
+As contas das crianças e dos alunos usam o AdGuard DNS Família, que bloqueia sites adultos e deixa a busca segura sempre ligada em buscadores como Google, Bing e Yandex, no YouTube e em outros sites que têm busca segura. A conta do adulto não tem filtro.
 
 O interruptor em **Filtro de sites** liga e desliga o filtro de todas essas contas. O filtro continua desligado depois de reiniciar o computador, até alguém ligar de novo.
 
-Um site bloqueado aparece como erro de conexão, sem uma página explicando o bloqueio. Escolher sites para liberar ou bloquear vai chegar numa próxima versão.
+Em **Filtro de sites** você também pode bloquear sites ou liberar sites que o AdGuard bloqueia. As listas valem para todas as contas com filtro deste computador, e cada site vale também para os endereços que terminam nele: bloquear exemplo.com.br bloqueia www.exemplo.com.br. Dá para colar o endereço direto da barra do navegador. Buscadores como Google, Bing e Yandex, o YouTube e outros sites que têm busca segura não podem ser liberados, porque isso desligaria a busca segura.
+
+No modo casa, cada conta tem sua chave: dá para tirar o filtro de uma conta, e aí as listas também deixam de valer para ela. Essas contas não têm senha, então qualquer pessoa que abrir a conta sem filtro, inclusive outra criança, navega sem filtro. No modo escola, todas as contas compartilhadas têm filtro. A Central mostra as escolhas guardadas do modo casa, que voltam a valer se o computador voltar para o modo casa.
+
+Um site bloqueado pelas listas mostra a página "Servidor não encontrado". Um site bloqueado pelo AdGuard mostra a página de aviso do AdGuard ou um alerta de segurança. Um navegador já aberto pode levar cerca de um minuto para perceber uma mudança.
+
+Extensões de proxy ou VPN instaladas no Firefox e programas de VPN passam por fora do filtro.
+
+## Tempo de tela
+
+No modo casa, a Central da Escola pode dar um limite diário às contas das crianças (Crianças pequenas e Crianças). O limite é o mesmo todos os dias e recomeça à meia-noite. Quando o tempo acaba, a sessão fecha, o que não foi salvo se perde e volta a tela de entrada. Antes disso aparecem avisos na tela quando faltam 1 hora, 30, 10 e 5 minutos, como "Tempo restante: 0 horas, 4 minutos e 59 segundos", e uma contagem final. A criança não vê aviso ao entrar nem quando você põe um limite com ela usando o computador: o primeiro aviso é o da próxima marca. Crianças que ainda não leem não entendem os avisos: combine o tempo com elas ou fique por perto quando estiver acabando. Se a criança entrar de novo sem tempo, a sessão fecha outra vez em cerca de um minuto.
+
+Para dar mais tempo só hoje, aumente o limite na Central e volte ao valor de antes amanhã. Se diminuir o limite no mesmo dia e a criança já tiver usado esse tempo, a sessão dela fecha em cerca de um minuto. A Central não mostra quanto tempo ainda resta.
+
+O limite vale para a conta, seja qual for a criança que entrar nela. As contas não têm senha: uma criança cujo tempo acabou pode abrir outra conta sem limite, como a dos adolescentes. Enquanto o limite vale, a conta não consegue entrar pelos terminais de texto (Ctrl+Alt+F1 a F6).
+
+O computador acerta o relógio sozinho quando tem internet. Sem internet, quem mexer no relógio da placa-mãe consegue ganhar tempo. Se isso preocupa, ponha uma senha na configuração da placa-mãe (BIOS/UEFI).
+
+No modo escola não há limite. Os limites salvos ficam guardados, aparecem na página e voltam a valer se o computador voltar ao modo casa.
+
+Não mude os limites pelas ferramentas do próprio timekpr: a Central e o `tabula-tempo-aplicar` substituem o que elas gravarem.
+
+## Firefox nas contas das crianças e dos alunos
+
+Nas contas do Fundamental e do Médio, o Firefox abre numa página do Tabula com alguns sites para estudar. A página fica no próprio computador e abre mesmo sem internet. Essas contas não conseguem trocar a página inicial. Elas e a conta das crianças pequenas também não conseguem abrir as configurações avançadas (about:config), e a nova aba delas não mostra atalhos de sites. A janela privativa continua disponível, e o filtro de sites, quando está ligado, vale nela também.
+
+A conta do adulto usa o Firefox sem essas travas. Em todas as contas, a nova aba não mostra notícias nem conteúdo patrocinado.
+
+Essas travas evitam mudanças por engano, mas não seguram quem sabe contorná-las (pelo terminal, por endereços internos do Firefox ou com extensões). O filtro de sites vale para a conta inteira, em qualquer programa, mas extensões de proxy ou VPN também passam por fora dele.
 
 ## Atualizações
 
@@ -45,7 +75,7 @@ Mostra se este é o computador do professor, um computador de aluno ou se o Veyo
 
 ## Relatar um problema
 
-Esta página monta um arquivo de texto curto sobre o computador: a versão e as configurações do Tabula, as peças do computador e os serviços com erro. O arquivo não leva documentos, sites visitados nem senhas. O texto aparece inteiro na tela antes de você salvar.
+Esta página monta um arquivo de texto curto sobre o computador: a versão e as configurações do Tabula (incluindo quantos sites há nas listas do filtro e os limites de tempo de tela), as peças do computador e os serviços com erro. O arquivo não leva documentos, sites visitados, os endereços das listas nem senhas. O texto aparece inteiro na tela antes de você salvar.
 
 Escolha onde salvar (um pendrive ou a área de trabalho), clique em **Salvar relatório** e entregue o arquivo a quem cuida dos computadores, contando o que aconteceu.
 
@@ -59,6 +89,14 @@ sudo tabula-configurar --contas medio          # criar a conta dos adolescentes
 sudo tabula-configurar --modo casa             # mudar o modo (escola ou casa)
 sudo tabula-laboratorio-restaurar --salvar-modelo alunos-fundamental
 sudo tabula-filtro-aplicar --estado            # quais contas têm filtro
+sudo tabula-filtro-listas bloquear exemplo.com.br      # bloquear um site
+sudo tabula-filtro-listas liberar escola.exemplo.org   # liberar um site
+sudo tabula-filtro-listas remover exemplo.com.br       # tirar das listas
+/usr/sbin/tabula-filtro-listas listar                  # ver as listas
+sudo tabula-filtro-aplicar --conta alunos-medio desligar   # modo casa: conta sem filtro
+sudo tabula-tempo-aplicar --definir criancas 60        # modo casa: 60 minutos por dia
+sudo tabula-tempo-aplicar --remover criancas           # tirar o limite
+/usr/sbin/tabula-tempo-aplicar --estado                # limites em uso
 tabula-central --relatorio > relatorio.txt     # o relatório, sem abrir a janela
 ```
 

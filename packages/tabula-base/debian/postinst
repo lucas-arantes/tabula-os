@@ -1,0 +1,35 @@
+#!/bin/sh
+set -e
+
+# Thunar saves its custom actions in ~/.config/Thunar/uca.xml at the first
+# login, and that copy wins over /etc/xdg/xdg-tabula*/Thunar/uca.xml. Homes
+# that got thunar-data's English "Open Terminal Here" before Tabula shipped
+# its own file keep it, and in the Fundamental account it opens a terminal.
+# Remove that copy from the shared accounts' homes and their lab templates,
+# but only when it holds nothing but the stock action.
+STOCK_NAME='<name>Open Terminal Here</name>'
+STOCK_COMMAND='<command>exo-open --working-directory %f --launch TerminalEmulator</command>'
+
+remove_stock_uca() { # home folder
+    dir="$1/.config/Thunar"
+    file="$dir/uca.xml"
+    # Never follow links the account itself could have made.
+    [ ! -L "$1/.config" ] && [ ! -L "$dir" ] && [ ! -L "$file" ] && [ -f "$file" ] || return 0
+    [ "$(grep -c '<action>' "$file")" = 1 ] || return 0
+    grep -qF "$STOCK_NAME" "$file" && grep -qF "$STOCK_COMMAND" "$file" || return 0
+    rm -f "$file"
+}
+
+if [ "$1" = configure ]; then
+    sed -n 's/^USUARIO=//p' /usr/share/tabula/perfis/*.conf 2>/dev/null | sort -u | while read -r user; do
+        home=$(getent passwd "$user" | cut -d: -f6)
+        case "$home" in
+            /home/?*) remove_stock_uca "$home" ;;
+        esac
+        if [ -d "/var/lib/tabula/modelos/$user" ]; then
+            remove_stock_uca "/var/lib/tabula/modelos/$user"
+        fi
+    done
+fi
+
+#DEBHELPER#

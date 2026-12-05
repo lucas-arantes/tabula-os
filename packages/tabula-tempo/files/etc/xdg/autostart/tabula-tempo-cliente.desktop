@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Tabula screen time
+Name[pt_BR]=Tempo de tela do Tabula
+Comment=Shows the screen-time warnings in children's accounts
+Comment[pt_BR]=Mostra os avisos de tempo de tela nas contas das crianças
+TryExec=/usr/libexec/tabula-tempo/cliente
+Exec=/usr/libexec/tabula-tempo/cliente
+NoDisplay=true
+X-GNOME-Autostart-enabled=true

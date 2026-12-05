@@ -1,7 +1,0 @@
-#!/bin/sh
-# Brazilian Portuguese as the default language of the image, so the system
-# copied to disk starts in pt-BR even before the installer sets it.
-set -e
-sed -i 's/^# *\(pt_BR.UTF-8 UTF-8\)/\1/' /etc/locale.gen
-locale-gen
-update-locale LANG=pt_BR.UTF-8

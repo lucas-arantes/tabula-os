@@ -1,0 +1,19 @@
+#!/bin/sh
+set -e
+# timekpr-next's own settings windows would be a second place to set limits,
+# and tabula-tempo-aplicar replaces what they write: limits are set in the
+# Central da Escola. The translation is Tabula's; a future Debian copy of the
+# same file is kept aside instead of conflicting.
+case "$1" in
+    install|upgrade)
+        for f in timekpr-admin timekpr-admin-su; do
+            dpkg-divert --quiet --package tabula-tempo \
+                --divert "/usr/share/applications/$f.desktop.orig" \
+                --rename "/usr/share/applications/$f.desktop"
+        done
+        dpkg-divert --quiet --package tabula-tempo \
+            --divert /usr/share/locale/pt_BR/LC_MESSAGES/timekpr.mo.timekpr-next \
+            --rename /usr/share/locale/pt_BR/LC_MESSAGES/timekpr.mo
+        ;;
+esac
+#DEBHELPER#

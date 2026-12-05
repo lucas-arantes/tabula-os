@@ -1,0 +1,7 @@
+#!/bin/sh
+set -e
+if [ "$1" = purge ]; then
+    rm -f /etc/tabula/filtro/bloqueados /etc/tabula/filtro/liberados /etc/tabula/filtro/desligado
+    rm -rf /etc/tabula/filtro/sem-filtro
+fi
+#DEBHELPER#

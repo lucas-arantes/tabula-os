@@ -1,0 +1,24 @@
+# Messages a child sees that tests/traducao.sh requires translated, besides the
+# client window (resource/client/forms/client.glade). One msgid per line, in
+# .po-escaped form with continuation strings joined; the singular for plurals.
+Timekpr-nExT notification
+Timekpr-nExT PlayTime notification
+Your time is not limited today
+You have %(n)s hour
+%(n)s minute
+%(n)s second left
+Your time is up, you will be forcibly logged out in
+Your time is up, your computer will be forcibly shutdown in
+Your time is up, your computer will be forcibly suspended in
+Your time is up, your session will be forcibly locked in
+%(n)s second
+Time allowance has changed, please note new time left!
+Time limit configuration has changed, please note new configuration!
+There is a problem connecting to Timekpr-nExT daemon (%%s)!
+There is a problem communicating to Timekpr-nExT (%%s)!
+Internal connection error, please check log files
+Icon initialization error (%%s)!
+Feature \"%%s\", which is used to detect idle time, cannot be enabled!\nIdle / inactive time might not be accounted when screen is locked!
+Time left...
+Limits & Configuration
+About
