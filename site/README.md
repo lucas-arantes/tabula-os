@@ -1,6 +1,6 @@
 # Site do Tabula
 
-Páginas estáticas em HTML e CSS, sem etapa de build. O único JavaScript é o do botão de tema; sem ele, o site funciona igual, só que sempre no tema claro. Os links são relativos, então o site funciona em qualquer endereço: num domínio próprio, numa subpasta do GitHub Pages ou aberto direto do disco.
+Páginas estáticas em HTML e CSS, sem etapa de build. O único JavaScript é o do botão de tema; sem ele, o site funciona igual, só que sempre no tema claro. Os links são relativos, então o site funciona em qualquer endereço: num domínio próprio, numa subpasta ou aberto direto do disco.
 
 - `index.html`: página principal, em português.
 - `documentacao.html`: instalação, laboratório, Central da Escola, atualizações e como o Tabula é feito.
@@ -59,4 +59,15 @@ magick tela.png -strip -resize 640x -colors 128 PNG8:assets/img/nome-640.png
 
 ## Publicar
 
-A hospedagem ainda não foi decidida. `.github/workflows/site.yml` é um rascunho que publica a pasta `site/` no GitHub Pages e só roda à mão, na aba Actions. As instruções estão no começo do arquivo.
+O site fica no Cloudflare Pages. `.github/workflows/site.yml` confere o site e envia a pasta `site/` com o `wrangler`. Ele só roda à mão, na aba Actions, e pede que você digite "publicar" para confirmar. O que configurar no Cloudflare e no GitHub antes da primeira vez está no começo do arquivo.
+
+A integração do Cloudflare com o Git não funciona aqui, porque o repositório usa hashes SHA-256. Por isso o próprio workflow faz o envio.
+
+Para publicar do seu computador, sem passar pelo GitHub:
+
+```bash
+python3 tools/verificar-site.py
+npx wrangler pages deploy site --project-name NOME --branch main
+```
+
+Cada envio fica no ar assim que termina. Enquanto o site não for público, deixe o endereço `NOME.pages.dev` protegido por uma política do Cloudflare Access.
