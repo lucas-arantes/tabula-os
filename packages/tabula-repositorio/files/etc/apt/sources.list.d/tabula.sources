@@ -1,7 +1,7 @@
 # Tabula's own packages. The suite is this computer's release line; it gets
 # that line's fixes automatically. tools/versao.py keeps the line up to date.
 Types: deb
-URIs: https://lucas-arantes.github.io/tabula-apt/
+URIs: https://apt.tabula-os.org/
 Suites: 0.3
 Components: main
 Signed-By: /usr/share/keyrings/tabula-arquivo.asc

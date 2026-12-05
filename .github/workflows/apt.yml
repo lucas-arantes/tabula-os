@@ -1,7 +1,7 @@
 # Publishes Tabula's packages to its APT repository when a version tag is
-# pushed. The repository is lucas-arantes/tabula-apt, served by GitHub Pages;
-# installed computers follow the suite of their release line (tools/versao.py
-# --linha).
+# pushed. The repository is lucas-arantes/tabula-apt, served at
+# apt.tabula-os.org; installed computers follow the suite of their release
+# line (tools/versao.py --linha).
 #
 # Needs, in this repository's settings:
 #   secret TABULA_APT_SUBCHAVE     the signing subkey (tools/criar-chave-apt.sh)

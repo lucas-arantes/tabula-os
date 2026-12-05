@@ -3,8 +3,8 @@
 #
 #   tools/publicar-apt.sh REPOSITORIO [PACOTES]
 #
-# REPOSITORIO is a checkout of the repository that GitHub Pages serves
-# (lucas-arantes/tabula-apt). PACOTES defaults to out/debs. Each release line
+# REPOSITORIO is a checkout of lucas-arantes/tabula-apt, the repository
+# served at apt.tabula-os.org. PACOTES defaults to out/debs. Each release line
 # (major.minor from VERSION, e.g. 0.3) is its own suite, so computers on 0.3
 # get 0.3 fixes and move to 0.4 only when someone chooses to.
 #
