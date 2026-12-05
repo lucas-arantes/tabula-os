@@ -1,6 +1,6 @@
 # Pendrive de laboratório
 
-Com um pendrive de laboratório, você instala o Tabula em todos os computadores de uma sala sem responder perguntas em cada um. Os computadores recebem os nomes `tabula-lab-01`, `tabula-lab-02` e assim por diante, já com as contas, o modo laboratório, o filtro de sites e o Veyon prontos.
+Com um pendrive de laboratório, você instala o Tabula em todos os computadores de uma sala sem responder perguntas em cada um. Os computadores recebem os nomes `tabula-lab-01`, `tabula-lab-02` e assim por diante, já com as contas, o modo laboratório, o filtro de sites e, no modo escola, o Veyon prontos.
 
 **Atenção:** a instalação de laboratório apaga todo o disco de cada computador.
 
@@ -22,7 +22,7 @@ sudo tabula-preparar-pendrive tabula-0.2.0-alpha.1-amd64.hybrid.iso /dev/sdb
 
 O programa pergunta se o uso é na escola ou em casa, quais faixas de idade vão ter conta (por exemplo `infantil,fundamental`) e o nome e a senha da conta de adulto que cada computador vai ter.
 
-Para não apagar o disco errado, ele só aceita pendrives e pede que você digite `APAGAR` antes de gravar. No fim, o pendrive também leva a chave do Veyon deste computador, para que o professor possa acompanhar a turma.
+Para não apagar o disco errado, ele só aceita pendrives e pede que você digite `APAGAR` antes de gravar. No modo escola, o pendrive também leva a chave do Veyon deste computador, para que o professor possa acompanhar a turma. No modo casa, o pendrive vai sem a chave e o Veyon fica desligado.
 
 ## 2. Instalar cada computador
 

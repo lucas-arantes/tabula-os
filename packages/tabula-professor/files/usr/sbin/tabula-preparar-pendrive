@@ -1,7 +1,9 @@
 #!/bin/bash
 # Prepares a "pendrive de laboratório": a Tabula USB stick that installs a
 # whole lab without questions. It writes the Tabula ISO and adds a small
-# partition (TABULALAB) with the lab settings and the teacher's Veyon key.
+# partition (TABULALAB) with the lab settings and, in school mode, the
+# teacher's Veyon key. In home mode Veyon stays off: --modo casa implies
+# --sem-veyon, and --chave-veyon is refused.
 # On each lab computer, boot the stick and choose "Instalar no laboratório".
 #
 # Usage:
@@ -23,8 +25,14 @@ die() {
     exit 1
 }
 
+# Refuses with one sentence and exit code 3: nothing was written.
+recusar() {
+    printf '%s\n' "$*" >&2
+    exit 3
+}
+
 uso() {
-    sed -n '7,16p' "$0" | sed 's/^# \{0,1\}//'
+    sed -n '9,17p' "$0" | sed 's/^# \{0,1\}//'
     exit 2
 }
 
@@ -92,6 +100,17 @@ fi
 # Questions, for what the options did not answer.
 [ -n "$modo" ] || modo=$(pergunta "Uso: escola ou casa" escola)
 case "$modo" in escola | casa) ;; *) die "modo deve ser escola ou casa" ;; esac
+# Veyon roles exist only in school mode (tabula-veyon refuses them at home).
+if [ "$modo" = casa ]; then
+    [ "$veyon" = nao ] || [ -z "$chave" ] || recusar "No modo casa o Veyon fica desligado, então o pendrive não leva a chave do professor: tire a opção --chave-veyon."
+    veyon=nao
+elif [ "$veyon" != nao ] && [ -z "$chave" ] &&
+    [ "$(head -n 1 /etc/tabula/modo 2>/dev/null || true)" = casa ]; then
+    # Not even with a tabula.pem kept from this computer's school-mode days:
+    # its students may no longer exist, and this one cannot be their teacher.
+    recusar "Este computador está no modo casa e não pode ser o computador do professor: use --chave-veyon com o arquivo tabula.pem do computador do professor, ou --sem-veyon."
+fi
+
 [ -n "$contas" ] || contas=$(pergunta "Contas (infantil, fundamental, medio, separadas por vírgula)" infantil)
 [ -n "$admin" ] || admin=$(pergunta "Nome da conta de administrador" professor)
 if [ -z "$senha_hash" ]; then
@@ -146,11 +165,16 @@ Em cada computador do laboratório, ligue pelo pendrive e escolha
 "Instalar no laboratório (apaga o disco)". Os computadores recebem os nomes
 tabula-lab-01, tabula-lab-02 e assim por diante.
 
-O arquivo instalados.txt lista os computadores já instalados. Para
-acompanhá-los pelo Veyon, no computador do professor rode:
+O arquivo instalados.txt lista os computadores já instalados.
+TXT
+# Only a stick with the teacher's key sets up Veyon on the computers.
+if [ -n "$chave" ]; then
+    cat >> "$trabalho/LEIA-ME.txt" <<'TXT'
+Para acompanhá-los pelo Veyon, no computador do professor rode:
 
   sudo tabula-veyon turma adicionar $(cut -d' ' -f1 instalados.txt)
 TXT
+fi
 fat="$trabalho/lab.fat"
 truncate -s "${TAMANHO_LAB_MB}M" "$fat"
 mkfs.vfat -n "$ROTULO" "$fat" >/dev/null

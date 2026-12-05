@@ -248,10 +248,14 @@ else
     no_alvo tabula-configurar --modo "$modo"
 fi
 
-if [ -f "$LAB/tabula-veyon.pem" ]; then
+# A student computer trusts the teacher's key. Only in school mode: a home
+# computer keeps Veyon off, even from an older stick that carries the key.
+if [ -f "$LAB/tabula-veyon.pem" ] && [ "$modo" != casa ]; then
     cp "$LAB/tabula-veyon.pem" "$ALVO/tmp/tabula-veyon.pem"
     no_alvo tabula-veyon aluno /tmp/tabula-veyon.pem
     rm -f "$ALVO/tmp/tabula-veyon.pem"
+elif [ -f "$LAB/tabula-veyon.pem" ]; then
+    echo "Modo casa: o Veyon fica desligado, por isso a chave do professor que está no pendrive não foi usada."
 fi
 
 # 7. Boot loader, from the packages stored on the stick (no internet needed).

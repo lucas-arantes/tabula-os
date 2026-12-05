@@ -128,7 +128,7 @@
 
     <section aria-labelledby="laboratorio">
       <h2 id="laboratorio">Pendrive de laboratório</h2>
-      <p>O pendrive de laboratório instala uma sala inteira sem perguntas. Os computadores recebem os nomes <code>tabula-lab-01</code>, <code>tabula-lab-02</code> e assim por diante, já com as contas, o modo laboratório, o filtro de sites e o Veyon prontos. A instalação apaga todo o disco de cada computador.</p>
+      <p>O pendrive de laboratório instala uma sala inteira sem perguntas. Os computadores recebem os nomes <code>tabula-lab-01</code>, <code>tabula-lab-02</code> e assim por diante, já com as contas, o modo laboratório, o filtro de sites e, no modo escola, o Veyon prontos. A instalação apaga todo o disco de cada computador.</p>
       <p>O pendrive é preparado uma vez, no computador do professor, que já precisa ter o Tabula:</p>
       <pre><code>sudo tabula-preparar-pendrive tabula-0.2.0-alpha.1-amd64.hybrid.iso /dev/sdb</code></pre>
       <p>O programa pergunta o modo, as faixas de idade e a conta de adulto de cada computador, e só aceita gravar em pendrives. Veja o <a href="https://github.com/lucas-arantes/tabula-os/blob/main/docs/laboratorio.md">guia do pendrive de laboratório</a>.</p>
@@ -150,7 +150,7 @@
         <li>Laboratório: guarda a arrumação atual de uma conta de aluno como o modelo que ela recupera a cada entrada.</li>
         <li>Filtro de sites: liga e desliga o AdGuard DNS Família para todas as contas compartilhadas. Desligado, continua desligado depois de reiniciar.</li>
         <li>Atualizações: versão, linha de correções, data da última atualização automática e aviso de reinício.</li>
-        <li>Sala de aula: mostra se o computador é do professor, de aluno, ou se o Veyon está desligado.</li>
+        <li>Sala de aula: só aparece no modo escola. Mostra se o computador é do professor, de aluno, ou se o Veyon está desligado.</li>
         <li>Relatar um problema: salva um arquivo de texto com a versão, as configurações, as peças do computador e os serviços com erro. O texto aparece inteiro antes de salvar.</li>
       </ul>
       <h3>Pelo terminal</h3>
@@ -166,7 +166,7 @@ tabula-central --relatorio &gt; relatorio.txt</code></pre>
 
     <section aria-labelledby="veyon">
       <h2 id="veyon">Sala de aula com o Veyon</h2>
-      <p>Com o Veyon, o professor vê as telas dos alunos, mostra a própria tela para a turma e trava os computadores. Os computadores precisam estar na mesma rede.</p>
+      <p>Com o Veyon, o professor vê as telas dos alunos, mostra a própria tela para a turma e trava os computadores. Os computadores precisam estar na mesma rede. O Veyon só funciona no modo escola: no modo casa, ele fica desligado e não aparece no menu.</p>
       <p>O pendrive de laboratório já configura o computador do professor e os dos alunos. Em computadores instalados de outro jeito, o professor cria a chave com <code>sudo tabula-veyon professor</code> e copia a parte pública para cada aluno, que roda <code>sudo tabula-veyon aluno tabula.pem</code>. O <a href="https://github.com/lucas-arantes/tabula-os/blob/main/docs/veyon.md">guia do Veyon</a> explica o passo a passo.</p>
     </section>
 

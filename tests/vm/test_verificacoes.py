@@ -46,7 +46,8 @@ def escola_report() -> list[str]:
         "filtro Filtro ligado para as contas: criancas. Sites bloqueados: 0. Sites liberados: 0.",
         "filtro-sonda criancas=filtrado root=livre",
         "tempo modo=escola servico=inativo limites=nenhum console=nenhum cliente=nao",
-        "veyon Computador de aluno",
+        "veyon Computador de aluno (Veyon ligado).",
+        "veyon-servico ativo chave=sim",
         f"central modo=escola contas=infantil laboratorio=criancas filtro=ligado veyon=aluno linha={linha}"
         " semfiltro=nenhuma tempo=nenhum",
         f"repositorio suite={linha} chave=sim origem=sim",
@@ -73,8 +74,9 @@ def casa_report() -> list[str]:
         "filtro Filtro ligado para as contas: criancas. Sites bloqueados: 0. Sites liberados: 0.",
         "filtro-sonda criancas=filtrado root=livre",
         "tempo modo=casa servico=ativo limites=criancas:15, console=criancas, cliente=sim",
-        "veyon Computador de aluno",
-        f"central modo=casa contas=infantil laboratorio=nenhum filtro=ligado veyon=aluno linha={linha}"
+        "veyon Veyon desligado neste computador.",
+        "veyon-servico inativo chave=nao",
+        f"central modo=casa contas=infantil laboratorio=nenhum filtro=ligado veyon=desligado linha={linha}"
         " semfiltro=nenhuma tempo=criancas:15",
         f"repositorio suite={linha} chave=sim origem=sim",
         "fim",
@@ -90,10 +92,17 @@ def mutate(report: list[str], old: str | None, new: str | None) -> list[str]:
 
 
 # Checks in both modes: (check, line to change, what it becomes).
+def central_line(modo: str) -> str:
+    """The start of the central line in a good report: Veyon is a student PC in school mode and off at home."""
+    central = f"central modo={modo} contas=infantil laboratorio={'criancas' if modo == 'escola' else 'nenhum'} "
+    return central + f"filtro=ligado veyon={'aluno' if modo == 'escola' else 'desligado'} linha={_linha()}"
+
+
 def common_mutations(modo: str) -> list[tuple[str, str | None, str | None]]:
     linha = _linha()
-    central = f"central modo={modo} contas=infantil laboratorio={'criancas' if modo == 'escola' else 'nenhum'} "
-    central += f"filtro=ligado veyon=aluno linha={linha}"
+    central = central_line(modo)
+    # The Veyon role the other mode expects: a home computer that is still a student PC, or the reverse.
+    veyon, outro = ("veyon=aluno", "veyon=desligado") if modo == "escola" else ("veyon=desligado", "veyon=aluno")
     return [
         ("infantil session started", "sessao-ok", None),
         ("infantil session started", "sessao-ok", "sessao-ok alvo=xfce4-panel segundos=35"),
@@ -111,7 +120,6 @@ def common_mutations(modo: str) -> list[tuple[str, str | None, str | None]]:
         ("the filter answers for the kid account", "filtro-sonda", "filtro-sonda criancas=livre root=livre"),
         ("the filter answers for the kid account", "filtro-sonda", "filtro-sonda criancas=sem-lista root=livre"),
         ("the filter answers for the kid account", "filtro-sonda", "filtro-sonda criancas=filtrado root=filtrado"),
-        ("Veyon as student PC", "veyon ", "veyon Desligado"),
         (
             f"follows Tabula's repository, suite {linha}",
             "repositorio",
@@ -121,7 +129,7 @@ def common_mutations(modo: str) -> list[tuple[str, str | None, str | None]]:
         ("no filter or screen-time service failed", None, "unidade-falhou timekpr.service"),
         ("at least 400 MB available", "memoria", "memoria total=1967 usada=1600 disponivel=399"),
         ("at least 400 MB available", "memoria", None),
-        ("School Center reads the settings", "central ", central.replace("veyon=aluno", "veyon=desligado")),
+        ("School Center reads the settings", "central ", central.replace(veyon, outro)),
         ("School Center reads the settings", "central ", None),
         ("School Center sees home-mode choices", "central ", central),
         ("School Center sees home-mode choices", "central ", central + " semfiltro=criancas tempo=nenhum"),
@@ -136,6 +144,11 @@ ESCOLA_MUTATIONS = [
     ("lab reset on", "laboratorio", "laboratorio alunos-medio,"),
     ("screen time off", "tempo ", "tempo modo=escola servico=ativo limites=nenhum console=nenhum cliente=nao"),
     ("screen time off", "tempo ", "tempo modo=escola servico=inativo limites=criancas:15, console=nenhum cliente=nao"),
+    ("Veyon as student PC", "veyon ", "veyon Veyon desligado neste computador."),
+    ("Veyon as student PC", "veyon ", "veyon Computador do professor."),
+    ("Veyon as student PC", "veyon-servico", "veyon-servico inativo chave=sim"),
+    ("Veyon as student PC", "veyon-servico", "veyon-servico ativo chave=nao"),
+    ("Veyon as student PC", "veyon-servico", None),
 ]
 CASA_MUTATIONS = [
     ("home mode with Infantil", "modo ", "modo escola contas infantil,"),
@@ -159,6 +172,13 @@ CASA_MUTATIONS = [
         "tempo ",
         "tempo modo=casa servico=ativo limites=criancas:15, console=nenhum cliente=sim",
     ),
+    # What a home install from a 0.2 lab stick showed: a student PC trusting the teacher.
+    ("Veyon off at home", "veyon ", "veyon Computador de aluno (Veyon ligado)."),
+    ("Veyon off at home", "veyon ", "veyon Computador do professor."),
+    ("Veyon off at home", "veyon ", None),
+    ("Veyon off at home", "veyon-servico", "veyon-servico ativo chave=nao"),
+    ("Veyon off at home", "veyon-servico", "veyon-servico inativo chave=sim"),
+    ("Veyon off at home", "veyon-servico", None),
 ]
 
 
@@ -387,3 +407,67 @@ def test_firefox_mutation_fails(old, new):
 
 def test_firefox_absent():
     assert _modules()[0].check_firefox(["firefox ausente"])
+
+
+def autoteste_veyon(tmp_path: Path, estado: str, ativo: bool, chave: bool, privada: bool = False) -> list[str]:
+    """Runs autoteste's Veyon lines with stub tabula-veyon and systemctl, and key folders under tmp_path."""
+    linhas = AUTOTESTE.read_text(encoding="utf-8").splitlines()
+    inicio = linhas.index("if command -v tabula-veyon >/dev/null; then")
+    publica = tmp_path / "publica"
+    chave_privada = tmp_path / "privada"
+    bloco = (
+        "\n".join(linhas[inicio : linhas.index("fi", inicio) + 1])
+        .replace("/etc/veyon/keys/public/tabula", str(publica))
+        .replace("/etc/veyon/keys/private/tabula", str(chave_privada))
+    )
+    if chave:
+        publica.mkdir()
+    if privada:
+        chave_privada.mkdir()
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    (bin_dir / "tabula-veyon").write_text(f"#!/bin/sh\necho '{estado}'\n", encoding="utf-8")
+    (bin_dir / "systemctl").write_text(f"#!/bin/sh\nexit {0 if ativo else 3}\n", encoding="utf-8")
+    for stub in bin_dir.iterdir():
+        stub.chmod(0o755)
+    proc = subprocess.run(
+        ["sh", "-c", 'say() { echo "$*"; }\n' + bloco],
+        capture_output=True,
+        text=True,
+        check=True,
+        env={"PATH": f"{bin_dir}:/usr/bin:/bin"},
+    )
+    return proc.stdout.splitlines()
+
+
+def com_veyon(report: list[str], linhas: list[str]) -> list[str]:
+    report = [r for r in report if not r.startswith(("veyon ", "veyon-servico"))]
+    return report[:-1] + linhas + report[-1:]
+
+
+def test_autoteste_veyon_lines_at_home(tmp_path):
+    linhas = autoteste_veyon(tmp_path, "Veyon desligado neste computador.", ativo=False, chave=False)
+    assert linhas == ["veyon Veyon desligado neste computador.", "veyon-servico inativo chave=nao"]
+    assert _modules()[1].checks(com_veyon(casa_report(), linhas), "infantil", "casa")["Veyon off at home"] is True
+
+
+def test_autoteste_veyon_lines_student_pc(tmp_path):
+    linhas = autoteste_veyon(tmp_path, "Computador de aluno (Veyon ligado).", ativo=True, chave=True)
+    assert linhas == ["veyon Computador de aluno (Veyon ligado).", "veyon-servico ativo chave=sim"]
+    lab_test = _modules()[1]
+    assert lab_test.checks(com_veyon(escola_report(), linhas), "infantil", "escola")["Veyon as student PC"] is True
+    assert lab_test.checks(com_veyon(casa_report(), linhas), "infantil", "casa")["Veyon off at home"] is False
+
+
+def test_autoteste_veyon_key_left_without_marker(tmp_path):
+    """A trusted key left behind fails the home check even with the marker gone and the service stopped."""
+    linhas = autoteste_veyon(tmp_path, "Veyon desligado neste computador.", ativo=False, chave=True)
+    assert linhas[-1] == "veyon-servico inativo chave=sim"
+    assert _modules()[1].checks(com_veyon(casa_report(), linhas), "infantil", "casa")["Veyon off at home"] is False
+
+
+def test_autoteste_veyon_teachers_own_pair_at_home(tmp_path):
+    """A former teacher's computer keeps its own key pair at home: that is no trusted key."""
+    linhas = autoteste_veyon(tmp_path, "Veyon desligado neste computador.", ativo=False, chave=True, privada=True)
+    assert linhas[-1] == "veyon-servico inativo chave=nao"
+    assert _modules()[1].checks(com_veyon(casa_report(), linhas), "infantil", "casa")["Veyon off at home"] is True

@@ -19,6 +19,9 @@ PKEXEC_CANCELADO = (126, 127)
 RECUSADO = 3
 # The sidebar's width in pixels, wider than its longest title in the theme's heavier weight.
 LARGURA_LATERAL = 200
+# Pages that exist only in school mode. Veyon stays off on a home computer, so its page and
+# sidebar entry go away there.
+SO_ESCOLA = ("veyon",)
 
 
 def _rotulo(texto: str, classe: str | None = None, markup: bool = False) -> Gtk.Label:
@@ -49,7 +52,7 @@ class Pagina(Gtk.ScrolledWindow):
 
     def __init__(self, titulo: str, construir: Callable[[Gtk.Box], None]):
         super().__init__(hscrollbar_policy=Gtk.PolicyType.NEVER)
-        self._titulo = titulo
+        self.titulo = titulo
         self._construir = construir
         self._caixa = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
         self._caixa.get_style_context().add_class("pagina")
@@ -58,7 +61,7 @@ class Pagina(Gtk.ScrolledWindow):
     def recarregar(self) -> None:
         for filho in self._caixa.get_children():
             self._caixa.remove(filho)
-        self._caixa.pack_start(_rotulo(self._titulo, "titulo"), False, False, 0)
+        self._caixa.pack_start(_rotulo(self.titulo, "titulo"), False, False, 0)
         self._construir(self._caixa)
         self._caixa.show_all()
 
@@ -103,9 +106,8 @@ class CentralWindow(Gtk.ApplicationWindow):
             ("veyon", _("Classroom (Veyon)"), self._pagina_veyon),
             ("relatorio", _("Report a problem"), self._pagina_relatorio),
         ):
-            pagina = Pagina(titulo, construir)
-            self._paginas[nome] = pagina
-            self._pilha.add_titled(pagina, nome, titulo)
+            # recarregar() puts each page in the stack, or not, for this computer's mode.
+            self._paginas[nome] = Pagina(titulo, construir)
 
         lateral = Gtk.StackSidebar(stack=self._pilha)
         lateral.get_style_context().add_class("lateral")
@@ -126,12 +128,34 @@ class CentralWindow(Gtk.ApplicationWindow):
     # State and actions
 
     def mostrar_pagina(self, nome: str) -> None:
-        if nome in self._paginas:
+        """Shows a page, if this computer's mode has it (no Veyon page in home mode)."""
+        if self._pilha.get_child_by_name(nome) is not None:
             self._pilha.set_visible_child_name(nome)
 
+    def paginas_mostradas(self) -> list[str]:
+        """The pages in the stack and its sidebar, in order."""
+        return [self._pilha.child_get_property(p, "name") for p in self._pilha.get_children()]
+
+    def _ajustar_paginas(self) -> None:
+        """Adds or removes the school-only pages for the current mode, keeping the order.
+
+        The mode can change while the window is open (the mode switch on the first page)."""
+        casa = estado.modo(self._raiz) == "casa"
+        for posicao, (nome, pagina) in enumerate(self._paginas.items()):
+            mostrar = not (casa and nome in SO_ESCOLA)
+            if mostrar and pagina.get_parent() is None:
+                self._pilha.add_titled(pagina, nome, pagina.titulo)
+                self._pilha.child_set_property(pagina, "position", posicao)
+                pagina.show_all()
+            elif not mostrar and pagina.get_parent() is not None:
+                # The stack then shows another page; the window keeps this one for later.
+                self._pilha.remove(pagina)
+
     def recarregar(self) -> None:
+        self._ajustar_paginas()
         for pagina in self._paginas.values():
-            pagina.recarregar()
+            if pagina.get_parent() is not None:
+                pagina.recarregar()
 
     def _avisar(self, texto: str, tipo: Gtk.MessageType) -> None:
         self._aviso_texto.set_text(texto)
@@ -249,6 +273,17 @@ class CentralWindow(Gtk.ApplicationWindow):
                     extras.append(
                         _("Screen-time limits saved before apply again: {limites}.").format(limites=lista_limites)
                     )
+                # Veyon stays off at home (tabula-configurar runs tabula-veyon desligar).
+                papel = estado.veyon(self._raiz)
+                if papel == "aluno":
+                    extras.append(
+                        _(
+                            "Veyon turns off, and the teacher's computer can no longer see this screen. To turn it "
+                            "back on in school mode, you have to import the teacher's key again."
+                        )
+                    )
+                elif papel == "professor":
+                    extras.append(_("Veyon turns off on this computer. The teacher's key is kept for school mode."))
             else:
                 if any(c.situacao == "sem-filtro" for c in contas):
                     if estado.filtro_ligado(self._raiz):
@@ -265,6 +300,20 @@ class CentralWindow(Gtk.ApplicationWindow):
                         )
                 if limites:
                     extras.append(_("Screen time turns off. The saved limits are kept for home mode."))
+                # Home mode turned Veyon off (tabula-veyon desligar), and school mode does not
+                # turn it back on: said only when this computer has no Veyon role at all. A
+                # teacher's computer kept its key pair, so it gets the same advice as in
+                # tabula-configurar.
+                if estado.veyon_instalado(self._raiz) and estado.veyon(self._raiz) is None:
+                    if estado.veyon_chave_professor(self._raiz):
+                        extras.append(
+                            _(
+                                "Veyon stays off. This computer still has the teacher's key: to turn Veyon on, "
+                                "run sudo tabula-veyon professor."
+                            )
+                        )
+                    else:
+                        extras.append(_("Veyon stays off until someone imports the teacher's key again."))
             if self._confirmar(
                 _("Change this computer to {modo} mode?").format(modo=_("school") if novo == "escola" else _("home")),
                 " ".join(
@@ -830,6 +879,7 @@ class CentralWindow(Gtk.ApplicationWindow):
         caixa.pack_start(botao, False, False, 6)
 
     def _pagina_veyon(self, caixa: Gtk.Box) -> None:
+        # School mode only (SO_ESCOLA): a home computer has no Veyon page.
         papel = estado.veyon(self._raiz)
         texto = {
             "professor": _("This is the teacher's computer. Open Veyon Master to see the students' screens."),

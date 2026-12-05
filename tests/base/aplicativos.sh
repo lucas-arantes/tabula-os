@@ -4,14 +4,19 @@
 # debian:trixie container (CI, or tests/base/aplicativos.sh --container):
 #
 # 1. each copy keeps every line of the Debian entry and only adds pt-BR text,
-#    X-Tabula-Compartilhada to NotShowIn (in place of any OnlyShowIn) or a
-#    TryExec named in Exec, and passes desktop-file-validate;
+#    X-Tabula-Compartilhada to NotShowIn (in place of any OnlyShowIn; the
+#    Veyon entries add X-Tabula-Casa after it) or a TryExec named in Exec,
+#    and passes desktop-file-validate;
 # 2. with the variables 40tabula-xdg (and the Fundamental session) set, the
 #    Whisker menu's two menus, loaded with garcon as Whisker does, hide the
 #    remote-control and admin tools from the shared accounts (Fundamental and
 #    Médio) and still list them for the adult; so does the settings manager
 #    (Configurações), which ignores XDG_CURRENT_DESKTOP and relies on the
 #    shared accounts' own copy of its menu;
+# 2b. in home mode, both menus also hide Veyon from the adult (the settings
+#    manager through the home-mode copy of its menu, without which Veyon
+#    shows: the negative control), and the shared accounts' menus do not
+#    change;
 # 3. the copied entries show their pt-BR text;
 # 4. Thunar's action keeps thunar-data's command, in pt-BR, with a fixed
 #    unique-id, and the Fundamental session has no action.
@@ -104,6 +109,9 @@ import os, re, sys
 copias, debian = sys.argv[1:]
 TRADUCAO = re.compile(r"^(Name|GenericName|Comment|Keywords)\[pt_BR\]=")
 OCULTA = "X-Tabula-Compartilhada;"
+# Veyon stays off in home mode: only its entries are hidden there too.
+CASA = "X-Tabula-Casa;"
+SO_ESCOLA = {"veyon-master.desktop", "veyon-configurator.desktop"}
 erro = False
 for nome in sorted(os.listdir(copias)):
     original = os.path.join(debian, nome)
@@ -119,6 +127,11 @@ for nome in sorted(os.listdir(copias)):
     execs = [w for l in nossa if l.startswith("Exec=") for w in l[5:].split()]
     restante = []
     oculta = False
+    casa = [l for l in nossa if l.startswith("NotShowIn=")]
+    if (nome in SO_ESCOLA) != any(l.endswith(OCULTA + CASA) for l in casa):
+        print(f"{nome}: X-Tabula-Casa só nas entradas do Veyon, depois de X-Tabula-Compartilhada")
+        erro = True
+    nossa = [l[: -len(CASA)] if l.startswith("NotShowIn=") and l.endswith(OCULTA + CASA) else l for l in nossa]
     for linha in nossa:
         if linha in deb:
             restante.append(linha)
@@ -195,10 +208,19 @@ menu() { # conta extra modo
 }
 # The Fundamental session puts its folder first, with the line from its script.
 fundamental=$(grep -E '^(XDG_CONFIG_DIRS=|export XDG_CONFIG_DIRS)' /usr/libexec/tabula-fundamental/sessao)
+gerar() { # pasta: every account's menus, with /etc/tabula/modo as it is now
+    mkdir -p "$1"
+    for modo in whisker ajustes; do
+        menu alunos-fundamental "$fundamental" $modo > "$1/$modo-fundamental"
+        menu alunos-medio : $modo > "$1/$modo-medio"
+        menu professor : $modo > "$1/$modo-professor"
+    done
+}
+# School mode first.
+mkdir -p /etc/tabula
+echo escola > /etc/tabula/modo
+gerar /tmp
 for modo in whisker ajustes; do
-    menu alunos-fundamental "$fundamental" $modo > /tmp/$modo-fundamental
-    menu alunos-medio : $modo > /tmp/$modo-medio
-    menu professor : $modo > /tmp/$modo-professor
     for conta in fundamental medio professor; do
         echo "--- $modo $conta"
         sort -u /tmp/$modo-$conta | cut -f1-3
@@ -240,10 +262,64 @@ for conta in fundamental medio; do
 done
 grep -qx '# ajustes: /etc/xdg/menus/xfce-settings-manager.menu' /tmp/ajustes-professor ||
     falha "as Configurações do professor não usam o menu do Debian"
-for id in $AJUSTES_VISIVEIS tabula-central.desktop xfce4-color-settings.desktop lightdm-settings.desktop \
-    xfce-session-settings.desktop xfce4-settings-editor.desktop blueman-adapters.desktop; do
+AJUSTES_ADULTO="$AJUSTES_VISIVEIS tabula-central.desktop xfce4-color-settings.desktop lightdm-settings.desktop
+xfce-session-settings.desktop xfce4-settings-editor.desktop blueman-adapters.desktop"
+for id in $AJUSTES_ADULTO veyon-configurator.desktop; do
     cut -f1 /tmp/ajustes-professor | grep -qx "$id" || falha "$id não aparece nas Configurações do professor"
 done
+
+step "2b. modo casa: o Veyon some dos menus de todas as contas"
+# Veyon stays off in home mode, so the adult no longer sees its entries, in
+# the Whisker menu or the settings manager. Everything else is as in school
+# mode, and the shared accounts' menus do not change at all.
+VEYON="veyon-master.desktop veyon-configurator.desktop"
+echo casa > /etc/tabula/modo
+gerar /tmp/casa
+for modo in whisker ajustes; do
+    echo "--- $modo professor (modo casa)"
+    sort -u /tmp/casa/$modo-professor | cut -f1-3
+    for conta in fundamental medio; do
+        diff <(grep -v '^#' /tmp/$modo-$conta | sort) <(grep -v '^#' /tmp/casa/$modo-$conta | sort) ||
+            falha "o modo casa mudou o menu $modo de alunos-$conta"
+    done
+done
+for conta in fundamental medio; do
+    grep -qx '# ajustes: /etc/xdg/xdg-tabula-compartilhada/menus/xfce-settings-manager.menu' /tmp/casa/ajustes-$conta ||
+        falha "no modo casa, as Configurações de alunos-$conta não usam o menu das contas compartilhadas"
+done
+grep -q 'XDG_CURRENT_DESKTOP=XFCE:X-Tabula-Casa:X-Tabula-Compartilhada ' /tmp/casa/whisker-medio ||
+    falha "XDG_CURRENT_DESKTOP de alunos-medio no modo casa"
+grep -q 'XDG_CURRENT_DESKTOP=XFCE:X-Tabula-Casa ' /tmp/casa/whisker-professor ||
+    falha "XDG_CURRENT_DESKTOP do professor no modo casa"
+grep -qx '# ajustes: /etc/xdg/xdg-tabula-casa/menus/xfce-settings-manager.menu' /tmp/casa/ajustes-professor ||
+    falha "no modo casa, as Configurações do professor não usam o menu do modo casa"
+for id in $VEYON; do
+    for modo in whisker ajustes; do
+        if cut -f1 /tmp/casa/$modo-professor | grep -qx "$id"; then falha "$id aparece no menu $modo do professor no modo casa"; fi
+    done
+done
+for id in $OCULTAS tabula-central.desktop; do
+    case " $VEYON " in *" $id "*) continue ;; esac
+    cut -f1 /tmp/casa/whisker-professor | grep -qx "$id" || falha "$id não aparece no menu do professor no modo casa"
+done
+for id in $AJUSTES_ADULTO; do
+    cut -f1 /tmp/casa/ajustes-professor | grep -qx "$id" || falha "$id não aparece nas Configurações do professor no modo casa"
+done
+# Negative control: the settings manager ignores NotShowIn, so without the
+# home-mode copy of its menu the Veyon Configurator would still be there.
+mv /etc/xdg/xdg-tabula-casa/menus/xfce-settings-manager.menu /tmp/menu-casa
+menu professor : ajustes > /tmp/casa/ajustes-professor-sem-copia
+cut -f1 /tmp/casa/ajustes-professor-sem-copia | grep -qx veyon-configurator.desktop ||
+    falha "controle: sem a cópia do menu do modo casa, o Veyon sumiu das Configurações mesmo assim"
+mv /tmp/menu-casa /etc/xdg/xdg-tabula-casa/menus/xfce-settings-manager.menu
+# Only a first line of exactly "casa" is home mode, as for tabula-configurar.
+printf 'escola\ncasa\n' > /etc/tabula/modo
+for modo in whisker ajustes; do
+    menu professor : $modo > /tmp/casa/$modo-professor-segunda-linha
+    cut -f1 /tmp/casa/$modo-professor-segunda-linha | grep -qx veyon-configurator.desktop ||
+        falha "um \"casa\" na segunda linha de /etc/tabula/modo escondeu o Veyon ($modo)"
+done
+rm -f /etc/tabula/modo
 
 # Every copy listed in a menu comes from Tabula's folder, with its pt-BR text.
 python3 - "$COPIAS" /tmp/whisker-fundamental /tmp/whisker-medio /tmp/whisker-professor <<'PY' || falha "textos em pt-BR"

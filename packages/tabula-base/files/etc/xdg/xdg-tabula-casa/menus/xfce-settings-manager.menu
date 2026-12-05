@@ -1,0 +1,56 @@
+<!DOCTYPE Menu PUBLIC "-//freedesktop//DTD Menu 1.0//EN"
+  "http://www.freedesktop.org/standards/menu-spec/1.0/menu.dtd">
+<!--
+  Tabula: the settings menu in home mode, for the adult's account.
+
+  Veyon stays off in home mode, so its entries (NotShowIn=X-Tabula-Casa)
+  are hidden there. xfce4-settings-manager 4.20 ignores XDG_CURRENT_DESKTOP
+  (see the copy in /etc/xdg/xdg-tabula-compartilhada), so 40tabula-xdg puts
+  this folder in XDG_CONFIG_DIRS in home mode and this file takes Debian's
+  menu without the Veyon entries. The shared accounts' folder comes before
+  this one: their stricter copy wins and leaves Veyon out too.
+
+  An Exclude does not reach submenus, so each of Debian's submenus repeats
+  it: menus with the same name merge with Debian's.
+-->
+<Menu>
+  <Name>Settings</Name>
+  <MergeFile>/etc/xdg/menus/xfce-settings-manager.menu</MergeFile>
+
+  <Exclude>
+    <Filename>veyon-configurator.desktop</Filename>
+    <Filename>veyon-master.desktop</Filename>
+  </Exclude>
+
+  <Menu>
+    <Name>Personal</Name>
+    <Exclude>
+      <Filename>veyon-configurator.desktop</Filename>
+      <Filename>veyon-master.desktop</Filename>
+    </Exclude>
+  </Menu>
+
+  <Menu>
+    <Name>Hardware</Name>
+    <Exclude>
+      <Filename>veyon-configurator.desktop</Filename>
+      <Filename>veyon-master.desktop</Filename>
+    </Exclude>
+  </Menu>
+
+  <Menu>
+    <Name>System</Name>
+    <Exclude>
+      <Filename>veyon-configurator.desktop</Filename>
+      <Filename>veyon-master.desktop</Filename>
+    </Exclude>
+  </Menu>
+
+  <Menu>
+    <Name>Other</Name>
+    <Exclude>
+      <Filename>veyon-configurator.desktop</Filename>
+      <Filename>veyon-master.desktop</Filename>
+    </Exclude>
+  </Menu>
+</Menu>

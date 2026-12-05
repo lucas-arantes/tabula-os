@@ -25,9 +25,11 @@ O Tabula segue o [Versionamento Semântico 2.0.0](https://semver.org/lang/pt-BR/
 - Se o repositório do Tabula sair do ar, os computadores continuam recebendo as atualizações de segurança do Debian. Antes, uma correção do Tabula pendente podia travar todas as atualizações automáticas.
 - Na nova aba do Firefox, as contas das crianças e dos alunos não mostram atalhos de sites (os atalhos padrão incluem o Reddit), e nenhuma conta mostra notícias ou conteúdo patrocinado.
 - O menu e a janela de Configurações das contas do Fundamental e do Médio não mostram mais as ferramentas de controle remoto (Veyon e X11VNC) nem as configurações que valem para o computador todo, como rede, impressoras, perfis de cor e tela de entrada. Elas continuam na conta do adulto.
+- No modo casa, o Veyon fica desligado, e ninguém vê a tela do computador da família por ele. Um computador de aluno que passa para o modo casa desliga o Veyon e apaga a chave do professor. Para ligar de novo no modo escola, é preciso importar a chave outra vez. No modo casa, o Veyon também some do menu e da Central da Escola, inclusive na conta do adulto.
 
 ### Correções
 
+- Um computador instalado pelo pendrive de laboratório no modo casa ficava com o Veyon ligado, e o computador do professor podia ver a tela dele. Agora o Veyon fica desligado no modo casa, também nos computadores que já estavam instalados.
 - Os computadores instalados pelo pendrive de laboratório começavam em inglês: a tela de entrada, os nomes das pastas e os ícones da área de trabalho. Agora o sistema instalado começa em português do Brasil.
 - Alguns itens do menu, como o Tux Typing, o Thonny e o Veyon, tinham a descrição em inglês. Agora o menu está todo em português.
 - Ao clicar com o botão direito na área de trabalho ou numa pasta, aparecia a opção "Open Terminal Here", em inglês. Agora ela se chama "Abrir terminal aqui". Na conta do Fundamental, que não tem terminal no menu, a opção não aparece.

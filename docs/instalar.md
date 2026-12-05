@@ -28,7 +28,7 @@ O Tabula abre sem mexer no computador. Na área de trabalho há dois ícones:
 O instalador faz algumas perguntas:
 
 1. Idioma, local e teclado já vêm em português do Brasil, com o fuso de São Paulo e o teclado ABNT2. Escolha sua cidade se o fuso for outro.
-2. Em "Uso", escolha "Na escola" ou "Em casa". Na escola, as contas dos alunos voltam ao estado original a cada entrada. Em casa, nada é apagado entre um uso e outro, e depois dá para pôr um limite de tempo por dia nas contas das crianças pela Central da Escola.
+2. Em "Uso", escolha "Na escola" ou "Em casa". Na escola, as contas dos alunos voltam ao estado original a cada entrada. Em casa, nada é apagado entre um uso e outro, e o Veyon, que na escola deixa o professor ver as telas dos alunos, fica desligado. Depois dá para pôr um limite de tempo por dia nas contas das crianças pela Central da Escola.
 3. Em "Contas", marque as faixas de idade que vão usar o computador: crianças de 2 a 5 anos, de 6 a 14 anos ou adolescentes de 15 a 17 anos. Cada faixa vira uma conta sem senha, com os aplicativos certos para a idade.
 4. No disco, há duas opções principais. Apagar o disco deixa só o Tabula no computador. Instalar ao lado mantém o Windows, e ao ligar você escolhe qual usar.
 5. Por fim, crie a conta do adulto que cuida do computador (na escola, o professor). Guarde bem a senha: ela é pedida para sair do modo Infantil e para mudar configurações.

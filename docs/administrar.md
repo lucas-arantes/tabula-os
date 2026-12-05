@@ -6,7 +6,7 @@ Olhar as configurações não pede senha. Para mudar alguma coisa, a Central ped
 
 ## Contas e modo
 
-O **modo escola** é para computadores que muitos alunos usam: as contas dos alunos voltam ao estado original a cada entrada. O **modo casa** é para o computador da família. Ao trocar o modo, as contas mudam de nome junto (por exemplo, "Alunos do Fundamental" vira "Crianças").
+O **modo escola** é para computadores que muitos alunos usam: as contas dos alunos voltam ao estado original a cada entrada. O **modo casa** é para o computador da família. Ao trocar o modo, as contas mudam de nome junto (por exemplo, "Alunos do Fundamental" vira "Crianças"). No modo casa, o Veyon fica desligado, e um computador de aluno deixa de aceitar a chave do professor. Ele também some do menu e da Central, em todas as contas. Ao voltar para o modo escola, ele continua desligado até alguém importar de novo a chave do professor. No computador do professor, que guarda a chave, basta rodar `sudo tabula-veyon professor`.
 
 No modo escola, todas as contas compartilhadas têm filtro de sites (a não ser que você desligue o filtro inteiro) e não há tempo de tela. O que você escolheu no modo casa (uma conta sem filtro, um limite de tempo) fica guardado e volta a valer se o computador voltar para o modo casa. Antes de trocar o modo, a Central mostra o que muda.
 
@@ -71,7 +71,7 @@ O botão **Procurar atualizações agora** faz a busca na hora, em segundo plano
 
 ## Sala de aula (Veyon)
 
-Mostra se este é o computador do professor, um computador de aluno ou se o Veyon está desligado. O pendrive de laboratório configura isso na instalação. Para mudar à mão, veja o guia [Acompanhar a turma com o Veyon](veyon.md).
+Mostra se este é o computador do professor, um computador de aluno ou se o Veyon está desligado. O pendrive de laboratório configura isso na instalação. Para mudar à mão, veja o guia [Acompanhar a turma com o Veyon](veyon.md). No modo casa, o Veyon fica sempre desligado e esta página não aparece.
 
 ## Relatar um problema
 

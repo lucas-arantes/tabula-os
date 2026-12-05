@@ -143,7 +143,7 @@ def capturar(janela: CentralWindow, pasta: str) -> None:
     destino.mkdir(parents=True, exist_ok=True)
     janela.show_all()
     janela._pilha.set_transition_type(Gtk.StackTransitionType.NONE)
-    for nome in janela._paginas:
+    for nome in janela.paginas_mostradas():
         janela.mostrar_pagina(nome)
         # A few rounds, so the new page is laid out and drawn before the copy.
         for _rodada in range(5):
@@ -449,7 +449,7 @@ def test_sidebar_keeps_its_width_on_every_page(app, registro, tmp_path: Path) ->
     j._pilha.set_transition_type(Gtk.StackTransitionType.NONE)
     j.show_all()
     larguras = set()
-    for nome in j._paginas:
+    for nome in j.paginas_mostradas():
         j.mostrar_pagina(nome)
         desenhar(j)
         larguras.add(j._pilha.translate_coordinates(j, 0, 0)[0])
@@ -480,4 +480,202 @@ def test_screen_time_page_follows_the_account_list(app, registro, tmp_path: Path
     j = janela(app, raiz)
     tempo = Pagina(j, "tempo")
     assert set(tempo.giros()) == {"Daily limit for Crianças pequenas"}
+    j.destroy()
+
+
+TODAS = ["contas", "laboratorio", "filtro", "tempo", "atualizacoes", "veyon", "relatorio"]
+SEM_VEYON = [nome for nome in TODAS if nome != "veyon"]
+
+
+def linhas_laterais(j: CentralWindow) -> list[str]:
+    """The titles the sidebar shows, in order."""
+    return [
+        w.get_text()
+        for w in widgets(j)
+        if type(w) is Gtk.Label and isinstance(w.get_parent(), Gtk.ListBoxRow) and w.get_mapped()
+    ]
+
+
+TITULOS = {
+    "contas": "Accounts and mode",
+    "laboratorio": "Lab",
+    "filtro": "Website filter",
+    "tempo": "Screen time",
+    "atualizacoes": "Updates",
+    "veyon": "Classroom (Veyon)",
+    "relatorio": "Report a problem",
+}
+
+
+@pytest.mark.parametrize(
+    ("modo", "esperadas"), [("escola", TODAS), ("casa", SEM_VEYON), ("lixo", TODAS), (None, TODAS)]
+)
+def test_veyon_page_only_in_school_mode(app, registro, tmp_path: Path, modo, esperadas) -> None:
+    """Veyon stays off on a home computer: no Classroom page or sidebar entry there, whatever a
+    marker left behind says. A damaged or missing mode file is not home mode."""
+    raiz = montar(tmp_path, "escola")
+    escrever(raiz, f"{estado.VEYON}/aluno")
+    if modo is None:
+        (raiz / estado.MODO).unlink()
+    else:
+        escrever(raiz, estado.MODO, modo + "\n")
+    j = janela(app, raiz)
+    j.show_all()
+    desenhar(j)
+    assert j.paginas_mostradas() == esperadas
+    assert linhas_laterais(j) == [TITULOS[nome] for nome in esperadas]
+    j.destroy()
+
+
+def test_veyon_page_follows_a_mode_change(app, registro, tmp_path: Path) -> None:
+    """The mode can change with the window open: the page goes and comes back in its place."""
+    raiz = montar(tmp_path, "escola")
+    j = janela(app, raiz)
+    j._pilha.set_transition_type(Gtk.StackTransitionType.NONE)
+    j.show_all()
+    j.mostrar_pagina("veyon")
+    desenhar(j)
+    assert j._pilha.get_visible_child_name() == "veyon"
+
+    escrever(raiz, estado.MODO, "casa\n")
+    j.recarregar()
+    desenhar(j)
+    assert j.paginas_mostradas() == SEM_VEYON
+    assert linhas_laterais(j) == [TITULOS[nome] for nome in SEM_VEYON]
+    assert j._pilha.get_visible_child_name() in SEM_VEYON
+    # Asking for the page (tabula-central --pagina veyon) does nothing at home.
+    j.mostrar_pagina("veyon")
+    assert j._pilha.get_visible_child_name() != "veyon"
+
+    escrever(raiz, estado.MODO, "escola\n")
+    j.recarregar()
+    desenhar(j)
+    assert j.paginas_mostradas() == TODAS
+    assert linhas_laterais(j) == [TITULOS[nome] for nome in TODAS]
+    j.mostrar_pagina("veyon")
+    desenhar(j)
+    assert j._pilha.get_visible_child_name() == "veyon"
+    veyon = Pagina(j, "veyon")
+    assert veyon.tem_texto("Veyon is off on this computer.")
+    assert j._paginas["veyon"].get_mapped()
+    j.destroy()
+
+
+def test_veyon_page_after_switching_through_the_dialog(app, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The mode switch on the first page: the helper changes the mode, then the window rebuilds."""
+    raiz = montar(tmp_path, "escola", listas=False, tempo=False)
+
+    def executar(self, argumentos, sucesso, depois=None):
+        escrever(raiz, estado.MODO, argumentos[1] + "\n")
+        self.recarregar()
+
+    monkeypatch.setattr(CentralWindow, "_executar", executar)
+    monkeypatch.setattr(CentralWindow, "_confirmar", lambda *_a: True)
+    j = janela(app, raiz)
+    j.show_all()
+
+    def escolher(rotulo: str) -> None:
+        (botao,) = [w for w in Pagina(j, "contas").todos if isinstance(w, Gtk.RadioButton) and w.get_label() == rotulo]
+        botao.set_active(True)
+        desenhar(j)
+
+    escolher("Home")
+    assert j.paginas_mostradas() == SEM_VEYON
+    escolher("School")
+    assert j.paginas_mostradas() == TODAS
+    assert linhas_laterais(j) == [TITULOS[nome] for nome in TODAS]
+    j.destroy()
+
+
+@pytest.mark.parametrize(
+    ("papel", "texto"),
+    [
+        ("aluno", "This is a student computer: the teacher's computer can see and help it."),
+        ("professor", "This is the teacher's computer. Open Veyon Master to see the students' screens."),
+        (None, "Veyon is off on this computer."),
+    ],
+)
+def test_veyon_page_in_school_mode(app, registro, tmp_path: Path, papel, texto) -> None:
+    raiz = montar(tmp_path, "escola")
+    if papel:
+        escrever(raiz, f"{estado.VEYON}/{papel}")
+    j = janela(app, raiz)
+    veyon = Pagina(j, "veyon")
+    assert texto in veyon.textos
+    j.destroy()
+
+
+VEYON_ALUNO_CASA = (
+    "Veyon turns off, and the teacher's computer can no longer see this screen. To turn it back on in school "
+    "mode, you have to import the teacher's key again."
+)
+VEYON_PROFESSOR_CASA = "Veyon turns off on this computer. The teacher's key is kept for school mode."
+
+
+@pytest.mark.parametrize(
+    ("papel", "esperado"), [("aluno", VEYON_ALUNO_CASA), ("professor", VEYON_PROFESSOR_CASA), (None, None)]
+)
+def test_mode_dialog_to_home_names_veyon(app, registro, tmp_path: Path, papel, esperado) -> None:
+    raiz = montar(tmp_path, "escola", listas=False, tempo=False)
+    if papel:
+        escrever(raiz, f"{estado.VEYON}/{papel}")
+    j = janela(app, raiz)
+    casa = [w for w in Pagina(j, "contas").todos if isinstance(w, Gtk.RadioButton) and w.get_label() == "Home"]
+    casa[0].set_active(True)
+    _pergunta, detalhe, _botao = registro["confirmacoes"][-1]
+    base = "The shared accounts get the names of that mode, and lab resets are turned on or off with it."
+    assert detalhe == (f"{base} {esperado}" if esperado else base)
+    assert registro["chamadas"][-1] == ["modo", "casa"]
+    j.destroy()
+
+
+VEYON_ESCOLA = "Veyon stays off until someone imports the teacher's key again."
+VEYON_ESCOLA_PROFESSOR = (
+    "Veyon stays off. This computer still has the teacher's key: to turn Veyon on, run sudo tabula-veyon professor."
+)
+
+
+@pytest.mark.parametrize(
+    ("papel", "instalado", "chave", "esperado"),
+    [
+        (None, True, False, VEYON_ESCOLA),
+        (None, True, True, VEYON_ESCOLA_PROFESSOR),
+        ("aluno", True, False, None),
+        ("professor", True, True, None),
+        (None, False, False, None),
+        (None, False, True, None),
+    ],
+)
+def test_mode_dialog_to_school_names_veyon_off(
+    app, registro, tmp_path: Path, papel, instalado, chave, esperado
+) -> None:
+    """Back to school mode, Veyon stays off until someone imports the teacher's key again: said
+    only when Veyon is installed and this computer has no Veyon role. A teacher's computer that
+    kept its key pair is told to run tabula-veyon professor instead."""
+    raiz = montar(tmp_path, "casa", listas=False, tempo=False)
+    if papel:
+        escrever(raiz, f"{estado.VEYON}/{papel}")
+    if instalado:
+        escrever(raiz, estado.VEYON_FERRAMENTA, "#!/bin/sh\n")
+    if chave:
+        escrever(raiz, estado.VEYON_CHAVE_PROFESSOR, "-----BEGIN PUBLIC KEY-----\n")
+    j = janela(app, raiz)
+    escola = [w for w in Pagina(j, "contas").todos if isinstance(w, Gtk.RadioButton) and w.get_label() == "School"]
+    escola[0].set_active(True)
+    _pergunta, detalhe, _botao = registro["confirmacoes"][-1]
+    base = "The shared accounts get the names of that mode, and lab resets are turned on or off with it."
+    assert detalhe == (f"{base} {esperado}" if esperado else base)
+    assert registro["chamadas"][-1] == ["modo", "escola"]
+    j.destroy()
+
+
+def test_mode_dialog_to_home_does_not_name_veyon_off_again(app, registro, tmp_path: Path) -> None:
+    """The school-mode notice is not shown when going to home mode."""
+    raiz = montar(tmp_path, "escola", listas=False, tempo=False)
+    escrever(raiz, estado.VEYON_FERRAMENTA, "#!/bin/sh\n")
+    j = janela(app, raiz)
+    casa = [w for w in Pagina(j, "contas").todos if isinstance(w, Gtk.RadioButton) and w.get_label() == "Home"]
+    casa[0].set_active(True)
+    _pergunta, detalhe, _botao = registro["confirmacoes"][-1]
+    assert VEYON_ESCOLA not in detalhe
     j.destroy()

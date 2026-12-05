@@ -84,6 +84,12 @@ msgstr "Estas contas voltam a ficar sem filtro de sites, como você escolheu ant
 msgid "Screen-time limits saved before apply again: {limites}."
 msgstr "Os limites de tempo de tela salvos antes voltam a valer: {limites}."
 
+msgid "Veyon turns off, and the teacher's computer can no longer see this screen. To turn it back on in school mode, you have to import the teacher's key again."
+msgstr "O Veyon desliga, e o computador do professor deixa de ver esta tela. Para ligar de novo no modo escola, é preciso importar outra vez a chave do professor."
+
+msgid "Veyon turns off on this computer. The teacher's key is kept for school mode."
+msgstr "O Veyon desliga neste computador. A chave do professor fica guardada para o modo escola."
+
 msgid "Every shared account gets the website filter. Choices made in home mode are kept."
 msgstr "Todas as contas compartilhadas passam a ter o filtro de sites. As escolhas do modo casa ficam guardadas."
 
@@ -92,6 +98,12 @@ msgstr "As escolhas do modo casa sobre o filtro ficam guardadas. O filtro de sit
 
 msgid "Screen time turns off. The saved limits are kept for home mode."
 msgstr "O tempo de tela desliga. Os limites salvos ficam guardados para o modo casa."
+
+msgid "Veyon stays off until someone imports the teacher's key again."
+msgstr "O Veyon continua desligado até alguém importar de novo a chave do professor."
+
+msgid "Veyon stays off. This computer still has the teacher's key: to turn Veyon on, run sudo tabula-veyon professor."
+msgstr "O Veyon continua desligado. Este computador ainda guarda a chave do professor: para ligar o Veyon, rode sudo tabula-veyon professor."
 
 #, python-brace-format
 msgid "Change this computer to {modo} mode?"

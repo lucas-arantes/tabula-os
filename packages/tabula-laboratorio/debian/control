@@ -30,4 +30,5 @@ Description: Tabula lab mode: shared accounts start clean every time
  login, so a session cut short by a power failure is still cleaned up.
  .
  tabula-veyon sets up Veyon so the teacher can see and help the students'
- computers. Veyon's service runs only on computers marked as student PCs.
+ computers. Veyon runs only on student PCs in school mode. In home mode it
+ stays off, and the computer drops the teacher's key.

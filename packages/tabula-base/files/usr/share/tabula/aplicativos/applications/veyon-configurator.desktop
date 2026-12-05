@@ -1,5 +1,5 @@
 # Tabula: a copy of the Debian entry with pt-BR text added, hidden from
-# the shared accounts.
+# the shared accounts, and from every account in home mode.
 [Desktop Entry]
 Version=1.0
 Type=Application
@@ -13,4 +13,4 @@ Comment[de]=Einrichtungswerkzeug für Veyon (Virtual Eye On Networks)
 Categories=Qt;Education;Network;Settings;System;RemoteAccess;
 Keywords=classroom,control,computer,room,lab,monitoring,teacher,student,settings,configuration
 Keywords[pt_BR]=sala de aula;controle;computador;laboratório;professor;aluno;configurações;
-NotShowIn=X-Tabula-Compartilhada;
+NotShowIn=X-Tabula-Compartilhada;X-Tabula-Casa;

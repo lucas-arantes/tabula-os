@@ -15,7 +15,14 @@
 # 8. inside the installer's chroot, screen time is still set up and the
 #    filter is left to the new system;
 # 9. only the choices the tools act on are named: no invalid minutes, no
-#    TEMPO=nao account, no account outside the shared profiles.
+#    TEMPO=nao account, no account outside the shared profiles;
+# 13. every home-mode run turns Veyon off (tabula-veyon desligar) and passes
+#    its notice on, also inside the chroot; school mode never calls it; a
+#    failure only warns, and a computer without tabula-veyon is fine;
+# 14. back in school mode, a computer with no Veyon role is told that Veyon
+#    stays off until the teacher's key is imported again (or, on a teacher's
+#    computer that kept its key pair, how to turn it on); a computer that has
+#    a role, one without tabula-veyon, or a run without a mode change is not.
 set -uo pipefail
 
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
@@ -56,6 +63,15 @@ stub /usr/sbin/tabula-filtro-aplicar 0
 stub /usr/sbin/tabula-filtro-listas 0
 # shellcheck disable=SC2016 # expanded by the stub, not here
 stub /usr/sbin/tabula-tempo-aplicar '"${STUB_SAIDA:-0}"'
+# The Veyon stub prints a notice, as tabula-veyon desligar does, and fails
+# with STUB_VEYON_SAIDA.
+cat > /usr/sbin/tabula-veyon <<'STUB'
+#!/bin/sh
+printf '%s\n' "$(basename "$0") $*" >> /tmp/chamadas
+echo "Veyon desligado (stub)."
+exit "${STUB_VEYON_SAIDA:-0}"
+STUB
+chmod 755 /usr/sbin/tabula-veyon
 # Not inside the installer's chroot, so the filter step runs.
 printf '#!/bin/sh\nexit 1\n' > /usr/local/bin/systemd-detect-virt
 chmod 755 /usr/local/bin/systemd-detect-virt
@@ -80,6 +96,8 @@ casa_tempo() { echo "No modo casa, voltam a valer os limites de tempo de tela sa
 ESCOLA_FILTRO="No modo escola, todas as contas compartilhadas têm filtro. As escolhas do modo casa ficam guardadas."
 ESCOLA_FILTRO_DESLIGADO="No modo escola, as escolhas do modo casa sobre o filtro ficam guardadas. O filtro de sites está desligado neste computador."
 ESCOLA_TEMPO="No modo escola, não há limite de tempo de tela. Os limites salvos ficam guardados para o modo casa."
+ESCOLA_VEYON="No modo escola, o Veyon continua desligado até alguém importar de novo a chave do professor: sudo tabula-veyon aluno tabula.pem"
+ESCOLA_VEYON_PROFESSOR="No modo escola, o Veyon continua desligado. Este computador ainda guarda a chave do professor: para ligar o Veyon, rode sudo tabula-veyon professor."
 
 tem_linha() { grep -qxF -- "$2" <<<"$1"; }
 sem_aviso() { ! grep -q '^No modo' <<<"$1"; }
@@ -169,13 +187,13 @@ tem_linha "$saida" "$ESCOLA_TEMPO" || falha "9: aviso do tempo: $saida"
 rm -f /etc/tabula/filtro/desligado
 
 step "10. tools not installed: their choices are not named"
-mv /usr/sbin/tabula-filtro-listas /usr/sbin/tabula-tempo-aplicar /tmp/
+mv /usr/sbin/tabula-filtro-listas /usr/sbin/tabula-tempo-aplicar /usr/sbin/tabula-veyon /tmp/
 rodar --modo casa
 [ "$codigo" -eq 0 ] || falha "10: saída $codigo ($erro)"
 sem_aviso "$saida" || falha "10: aviso no modo casa sem as ferramentas: $saida"
 rodar --modo escola
 sem_aviso "$saida" || falha "10: aviso no modo escola sem as ferramentas: $saida"
-mv /tmp/tabula-filtro-listas /tmp/tabula-tempo-aplicar /usr/sbin/
+mv /tmp/tabula-filtro-listas /tmp/tabula-tempo-aplicar /tmp/tabula-veyon /usr/sbin/
 
 step "11. inside the installer's chroot: screen time only"
 printf '#!/bin/sh\nexit 0\n' > /usr/local/bin/systemd-detect-virt
@@ -202,6 +220,76 @@ tem_linha "$saida" "$ESCOLA_FILTRO" || falha "12: aviso do filtro no modo escola
 rm -f /etc/tabula/tempo/alunos-medio /etc/tabula/tempo/alunos-fundamental /etc/tabula/tempo/root \
     /etc/tabula/filtro/sem-filtro/root
 echo 60 > /etc/tabula/tempo/criancas
+
+step "13. home mode turns Veyon off on every run; school mode leaves it alone"
+VEYON_AVISO="Veyon desligado (stub)."
+chamou_veyon() { grep -qxF "tabula-veyon desligar" /tmp/chamadas; }
+rodar --modo escola
+chamou_veyon && falha "13: o modo escola chamou tabula-veyon: $(cat /tmp/chamadas)"
+! tem_linha "$saida" "$VEYON_AVISO" || falha "13: aviso do Veyon no modo escola: $saida"
+rodar --modo casa
+[ "$codigo" -eq 0 ] || falha "13: saída $codigo ($erro)"
+chamou_veyon || falha "13: o modo casa não chamou tabula-veyon desligar: $(cat /tmp/chamadas)"
+tem_linha "$saida" "$VEYON_AVISO" || falha "13: o aviso do Veyon não chegou: $saida"
+# Already home mode: no mode change, and Veyon is turned off all the same.
+rodar --modo casa
+chamou_veyon || falha "13: a segunda vez no modo casa não chamou tabula-veyon"
+rodar
+chamou_veyon || falha "13: sem --modo, no modo casa salvo, não chamou tabula-veyon"
+# Inside the installer's chroot too (tabula-veyon itself skips systemctl).
+printf '#!/bin/sh\nexit 0\n' > /usr/local/bin/systemd-detect-virt
+rodar --modo casa
+chamou_veyon || falha "13: no chroot, o modo casa não chamou tabula-veyon"
+printf '#!/bin/sh\nexit 1\n' > /usr/local/bin/systemd-detect-virt
+export STUB_VEYON_SAIDA=1
+rodar --modo casa
+unset STUB_VEYON_SAIDA
+[ "$codigo" -eq 0 ] || falha "13: uma falha do Veyon mudou a saída para $codigo"
+tem_linha "$erro" "tabula-configurar: não foi possível desligar o Veyon" || falha "13: sem aviso da falha: $erro"
+mv /usr/sbin/tabula-veyon /tmp/
+rodar --modo casa
+[ "$codigo" -eq 0 ] || falha "13: sem tabula-veyon, saída $codigo ($erro)"
+[ -z "$erro" ] || falha "13: sem tabula-veyon, erro: $erro"
+mv /tmp/tabula-veyon /usr/sbin/
+rodar --modo escola
+
+step "14. back in school mode, Veyon stays off until the teacher's key comes back"
+# The stub leaves the markers alone, so each case sets up its own.
+veyon_escola() { # casa -> escola, with the Veyon state as set up now
+    rodar --modo casa
+    rodar --modo escola
+    [ "$codigo" -eq 0 ] || falha "14: saída $codigo ($erro)"
+}
+rm -rf /etc/tabula/veyon /etc/veyon
+veyon_escola
+tem_linha "$saida" "$ESCOLA_VEYON" || falha "14: sem o aviso do Veyon: $saida"
+! tem_linha "$saida" "$ESCOLA_VEYON_PROFESSOR" || falha "14: aviso do professor sem a chave dele: $saida"
+# Same mode again: no notice.
+rodar --modo escola
+! grep -q Veyon <<<"$saida" || falha "14: aviso do Veyon sem mudar o modo: $saida"
+# A teacher's computer that kept its key pair.
+mkdir -p /etc/veyon/keys/private/tabula
+veyon_escola
+tem_linha "$saida" "$ESCOLA_VEYON_PROFESSOR" || falha "14: sem o aviso do computador do professor: $saida"
+! tem_linha "$saida" "$ESCOLA_VEYON" || falha "14: pediu a chave do professor no computador dele: $saida"
+rm -rf /etc/veyon
+# A computer that has a Veyon role is not told Veyon is off.
+for papel in aluno professor; do
+    mkdir -p /etc/tabula/veyon
+    : > /etc/tabula/veyon/$papel
+    veyon_escola
+    ! grep -q Veyon <<<"$saida" || falha "14: aviso do Veyon num computador de $papel: $saida"
+    rm -rf /etc/tabula/veyon
+done
+# Without tabula-veyon (no tabula-laboratorio), nothing about Veyon.
+mv /usr/sbin/tabula-veyon /tmp/
+veyon_escola
+! grep -q Veyon <<<"$saida" || falha "14: aviso do Veyon sem tabula-veyon: $saida"
+mv /tmp/tabula-veyon /usr/sbin/
+# Going to home mode never shows the school notice.
+rodar --modo casa
+! tem_linha "$saida" "$ESCOLA_VEYON" || falha "14: aviso do modo escola ao ir para o modo casa: $saida"
+rodar --modo escola
 
 if [ "$falhou" -eq 0 ]; then
     echo "PASS: tabula-configurar"

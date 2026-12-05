@@ -82,7 +82,18 @@ if command -v tabula-tempo-aplicar >/dev/null; then
     done
     say "tempo $(tabula-tempo-aplicar --estado) cliente=$cliente"
 fi
-command -v tabula-veyon >/dev/null && say "veyon $(tabula-veyon estado)"
+# Veyon: the role the markers give, then whether the service runs and a
+# teacher's key is trusted (both must be off in home mode). A public key next
+# to its private key is the teacher's own pair, not a trusted one: the rule
+# tabula-veyon desligar uses.
+if command -v tabula-veyon >/dev/null; then
+    say "veyon $(tabula-veyon estado)"
+    servico=inativo
+    systemctl is-active --quiet veyon.service && servico=ativo
+    chave_veyon=nao
+    [ -d /etc/veyon/keys/public/tabula ] && [ ! -e /etc/veyon/keys/private/tabula ] && chave_veyon=sim
+    say "veyon-servico $servico chave=$chave_veyon"
+fi
 command -v tabula-central >/dev/null && say "central $(tabula-central --resumo 2>&1 | head -n 1)"
 # Tabula's own package repository: its suite, its key, and whether
 # unattended-upgrades installs from it.

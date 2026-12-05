@@ -16,6 +16,9 @@
 # Home-mode choices made in the Central da Escola (an account without the web
 # filter in /etc/tabula/filtro/sem-filtro/, daily limits in /etc/tabula/tempo/)
 # are ignored in school mode but kept, so they apply again back in home mode.
+# Veyon is the exception: in home mode it is turned off, a student computer
+# forgets the teacher's key (tabula-veyon desligar), and school mode does not
+# bring either back.
 #
 # Accounts are only ever added; changing the mode updates the names and lab
 # setting of the accounts already created. Automatic login is turned on when the computer
@@ -186,6 +189,16 @@ avisar_modo() { # anterior novo
             echo "No modo escola, todas as contas compartilhadas têm filtro. As escolhas do modo casa ficam guardadas."
         fi
         [ -z "$limites" ] || echo "No modo escola, não há limite de tempo de tela. Os limites salvos ficam guardados para o modo casa."
+        # Home mode turned Veyon off, and school mode does not turn it back on.
+        # Said only when this computer has no Veyon role; a teacher's computer
+        # still has its own key pair (tabula-veyon desligar keeps it).
+        if [ -x /usr/sbin/tabula-veyon ] && [ ! -e /etc/tabula/veyon/aluno ] && [ ! -e /etc/tabula/veyon/professor ]; then
+            if [ -e /etc/veyon/keys/private/tabula ]; then
+                echo "No modo escola, o Veyon continua desligado. Este computador ainda guarda a chave do professor: para ligar o Veyon, rode sudo tabula-veyon professor."
+            else
+                echo "No modo escola, o Veyon continua desligado até alguém importar de novo a chave do professor: sudo tabula-veyon aluno tabula.pem"
+            fi
+        fi
     fi
 }
 
@@ -218,6 +231,14 @@ install -d "$ESTADO"
 anterior=$(head -n 1 "$ESTADO/modo" 2>/dev/null || true)
 case "$anterior" in casa) ;; *) anterior=escola ;; esac
 echo "$modo" > "$ESTADO/modo"
+# Veyon stays off on a home computer, on every run in home mode (not just on
+# a mode change). This comes right after the mode is saved, before any step
+# that can stop the run: a home computer must never be left a student PC. It
+# prints what it turned off; inside the installer's chroot it only removes
+# files.
+if [ "$modo" = casa ] && [ -x /usr/sbin/tabula-veyon ]; then
+    /usr/sbin/tabula-veyon desligar || echo "tabula-configurar: não foi possível desligar o Veyon" >&2
+fi
 # The accounts already configured get the mode's names and lab setting again,
 # then the new ones are added.
 for perfil in $( (cat "$ESTADO/contas" 2>/dev/null || true; echo "$contas" | tr ',' '\n') | awk 'NF && !seen[$0]++'); do

@@ -32,6 +32,8 @@ TEMPO_APLICAR = "usr/sbin/tabula-tempo-aplicar"
 TEMPO_MINIMO = 15
 TEMPO_MAXIMO = 720
 VEYON = "etc/tabula/veyon"
+VEYON_FERRAMENTA = "usr/sbin/tabula-veyon"
+VEYON_CHAVE_PROFESSOR = "var/lib/tabula/veyon/tabula.pem"
 FONTE_TABULA = "etc/apt/sources.list.d/tabula.sources"
 LINHA = "usr/share/tabula/linha.conf"
 CARIMBO_ATUALIZACAO = "var/lib/apt/periodic/upgrade-stamp"
@@ -271,6 +273,18 @@ def limites_tempo(
     """Saved daily limits of the accounts that can have one (perfis_tempo), youngest first.
     Saved limits are listed in any mode; they only apply in home mode."""
     return [(p, m) for p in perfis_tempo(raiz, usuario_existe) if (m := limite_tempo(p.usuario, raiz)) is not None]
+
+
+def veyon_instalado(raiz: Path = RAIZ) -> bool:
+    """tabula-laboratorio (a Recommends), which sets up Veyon, is installed."""
+    return (raiz / VEYON_FERRAMENTA).is_file()
+
+
+def veyon_chave_professor(raiz: Path = RAIZ) -> bool:
+    """This is a teacher's computer that keeps its key pair (tabula-veyon desligar keeps it).
+
+    Only "tabula-veyon professor" writes this public key, readable by every account."""
+    return (raiz / VEYON_CHAVE_PROFESSOR).is_file()
 
 
 def veyon(raiz: Path = RAIZ) -> str | None:

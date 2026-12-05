@@ -93,6 +93,8 @@ jobs:
             options: ""
           - test: tests/base/configurar.sh
             options: ""
+          - test: tests/laboratorio/veyon.sh
+            options: ""
           - test: tests/base/aplicativos.sh
             options: ""
     container:

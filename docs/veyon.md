@@ -38,4 +38,10 @@ sudo tabula-veyon turma adicionar tabula-lab-01 tabula-lab-02 tabula-lab-03
 
 Depois, abra o **Veyon Master** pelo menu Iniciar. Os computadores aparecem na sala "Laboratório".
 
-Para conferir a função de um computador: `sudo tabula-veyon estado`.
+Para conferir a função de um computador: `sudo tabula-veyon estado`. Para desligar o Veyon em um computador: `sudo tabula-veyon desligar`.
+
+## No modo casa
+
+No modo casa, o Veyon fica desligado: o computador da família não aceita a chave de nenhum professor, e ninguém vê a tela dele pelo Veyon. Quando um computador de aluno passa para o modo casa, o Tabula desliga o Veyon e apaga a chave do professor. Se ele voltar para o modo escola, rode de novo `sudo tabula-veyon aluno tabula.pem`. O computador do professor guarda a chave: de volta ao modo escola, rode `sudo tabula-veyon professor`.
+
+O Veyon Master e o Veyon Configurator também saem do menu de todas as contas, e a Central da Escola não mostra a página Sala de aula. O menu muda na próxima vez que cada pessoa entrar na conta.

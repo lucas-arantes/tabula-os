@@ -1,0 +1,11 @@
+#!/bin/sh
+set -e
+
+# Home mode keeps Veyon off. Computers installed in home mode from a 0.2 lab
+# stick became student PCs anyway: turn Veyon off there and drop the teacher's
+# key. Nothing happens without a mode file (the live system's image).
+if [ "$1" = configure ] && [ "$(head -n 1 /etc/tabula/modo 2>/dev/null || true)" = casa ]; then
+    tabula-veyon desligar || true
+fi
+
+#DEBHELPER#

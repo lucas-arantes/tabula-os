@@ -10,8 +10,13 @@
 #   tabula-veyon turma adicionar NOME...   add lab computers to the
 #                                    teacher's list (names like tabula-lab-01)
 #   tabula-veyon turma limpar        empty that list
+#   tabula-veyon desligar            turn Veyon off: drops the student role and
+#                                    the teacher's key it trusts (the teacher
+#                                    computer keeps its own key)
 #   tabula-veyon estado              show this computer's role
 #
+# Veyon roles exist only in school mode: in home mode (/etc/tabula/modo)
+# "professor" and "aluno" refuse, and tabula-configurar runs "desligar".
 # Lab computers are reached by name through Avahi (tabula-lab-01.local), so
 # no DNS server is needed.
 set -eu
@@ -27,6 +32,23 @@ die() {
     exit 1
 }
 
+# Refuses with one sentence and exit code 3: nothing changed.
+recusar() {
+    printf '%s\n' "$*" >&2
+    exit 3
+}
+
+# Home mode, read as tabula-configurar does: anything else is school mode.
+modo_casa() {
+    [ "$(head -n 1 /etc/tabula/modo 2>/dev/null || true)" = casa ]
+}
+
+recusar_em_casa() {
+    if modo_casa; then
+        recusar "Este computador está no modo casa, em que o Veyon fica desligado; para usá-lo, passe antes para o modo escola com sudo tabula-configurar --modo escola."
+    fi
+}
+
 cli() {
     veyon-cli "$@" >/dev/null 2>&1 || die "veyon-cli $* falhou"
 }
@@ -37,16 +59,26 @@ configurar_comum() {
     cli config set Service/HideTrayIcon true
 }
 
+# Not from an installer's chroot: that would act on the live system's Veyon.
+# The new system starts it at boot (or not, without the student marker).
+fora_do_chroot() {
+    [ -d /run/systemd/system ] && ! systemd-detect-virt --quiet --chroot
+}
+
 reiniciar_servico() {
-    # Not from an installer's chroot: that would restart the live system's
-    # Veyon. The new system starts it at boot.
-    if [ -d /run/systemd/system ] && ! systemd-detect-virt --quiet --chroot; then
+    if fora_do_chroot; then
         systemctl restart veyon.service || true
     fi
 }
 
+parar_servico() {
+    if fora_do_chroot; then
+        systemctl stop veyon.service || true
+    fi
+}
+
 uso() {
-    sed -n '5,17p' "$0" | sed 's/^# \{0,1\}//'
+    sed -n '5,16p' "$0" | sed 's/^# \{0,1\}//'
     exit 2
 }
 
@@ -54,6 +86,7 @@ uso() {
 
 case "${1:-}" in
     professor)
+        recusar_em_casa
         configurar_comum
         if [ ! -f "/etc/veyon/keys/private/$CHAVE/key" ]; then
             cli authkeys create "$CHAVE"
@@ -70,6 +103,7 @@ case "${1:-}" in
         ;;
     aluno)
         arquivo=${2:-}
+        recusar_em_casa
         [ -f "$arquivo" ] || die "informe o arquivo da chave pública do professor (tabula.pem)"
         configurar_comum
         rm -rf "/etc/veyon/keys/public/$CHAVE"
@@ -105,6 +139,25 @@ case "${1:-}" in
                 ;;
             *) uso ;;
         esac
+        ;;
+    desligar)
+        # The service's start condition is the student marker, so without it
+        # Veyon stays off at boot too. Without the teacher's public key, even a
+        # running service lets nobody in. A public key next to its private key
+        # is the teacher's own pair, not a trusted one: it stays.
+        if [ -f "$ESTADO/aluno" ] || { [ -e "/etc/veyon/keys/public/$CHAVE" ] &&
+            [ ! -e "/etc/veyon/keys/private/$CHAVE" ]; }; then
+            rm -rf "/etc/veyon/keys/public/$CHAVE"
+            rm -f "$ESTADO/aluno"
+            echo "Veyon desligado. O computador do professor não vê mais esta tela. Para ligar o Veyon de novo no modo escola, importe outra vez a chave do professor: sudo tabula-veyon aluno tabula.pem"
+        fi
+        # The teacher's computer keeps its key pair and tabula.pem: the lab's
+        # student computers trust them, and "professor" reuses them later.
+        if [ -f "$ESTADO/professor" ]; then
+            rm -f "$ESTADO/professor"
+            echo "Veyon desligado neste computador do professor. A chave continua guardada: de volta ao modo escola, rode sudo tabula-veyon professor."
+        fi
+        parar_servico
         ;;
     estado)
         if [ -f "$ESTADO/professor" ]; then

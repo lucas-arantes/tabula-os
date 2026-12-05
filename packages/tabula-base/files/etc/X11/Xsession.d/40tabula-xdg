@@ -21,6 +21,31 @@ case ":${XDG_DATA_DIRS:-}:" in
         ;;
 esac
 
+# Home mode (first line of /etc/tabula/modo is "casa"): Veyon stays off there
+# (tabula-configurar), so its menu entries are hidden from every account. Their
+# copies say NotShowIn=X-Tabula-Casa. The settings manager ignores that
+# variable, so /etc/xdg/xdg-tabula-casa holds a copy of its menu without them.
+# This runs before the shared-account block below, which puts its own folder
+# in front: a shared account keeps its stricter settings menu, since the first
+# menus/xfce-settings-manager.menu found wins. A mode change shows in the
+# menus at the next login.
+if [ "$(head -n 1 /etc/tabula/modo 2>/dev/null || true)" = casa ]; then
+    case ":${XDG_CONFIG_DIRS}:" in
+        *:/etc/xdg/xdg-tabula-casa:*) ;;
+        *)
+            XDG_CONFIG_DIRS="/etc/xdg/xdg-tabula-casa:${XDG_CONFIG_DIRS}"
+            export XDG_CONFIG_DIRS
+            ;;
+    esac
+    case ":${XDG_CURRENT_DESKTOP:-}:" in
+        *:X-Tabula-Casa:*) ;;
+        *)
+            XDG_CURRENT_DESKTOP="${XDG_CURRENT_DESKTOP:-XFCE}:X-Tabula-Casa"
+            export XDG_CURRENT_DESKTOP
+            ;;
+    esac
+fi
+
 # Shared accounts (children and students) have no password, so their screen
 # must never lock: /etc/xdg/xdg-tabula-compartilhada turns the lock off. It
 # also holds their copy of the settings manager's menu (see below). The

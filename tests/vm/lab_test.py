@@ -2,9 +2,12 @@
 """Installs Tabula from a lab USB stick in a VM, then boots the installed disk.
 
 1. Makes a lab stick image with tabula-preparar-pendrive (school mode, or
-   home mode with --modo casa; the Infantil account, a test admin password
-   and a throwaway Veyon key). In home mode the self-test option
-   tabula.tempo=15 gives the kid account a 15-minute daily limit at first boot.
+   home mode with --modo casa; the Infantil account and a test admin
+   password). In school mode the stick carries a throwaway Veyon key. In home
+   mode tabula-preparar-pendrive leaves the key out, so the test then copies
+   one onto the stick, as a 0.2 stick had it, and the install must ignore it;
+   the self-test option tabula.tempo=15 gives the kid account a 15-minute
+   daily limit at first boot.
 2. Boots it as a USB stick in a UEFI VM with 2 GB of RAM and an empty 32 GB
    disk, choosing the lab install (kernel option tabula.lab). The installer
    runs unattended and powers off.
@@ -12,7 +15,8 @@
    serial console: the session must start, and the report must show the
    computer's name, the language (pt-BR), the mode (lab reset in school mode only), the web filter
    and its probe, screen time (off in school mode; on for the kid at home,
-   with the warnings client running), Veyon as a student PC and Tabula's
+   with the warnings client running), Veyon (a student PC with its service
+   running in school mode; off, with no teacher's key, at home) and Tabula's
    package repository.
 
 Needs qemu-system-x86_64, OVMF, xorriso or bsdtar, sfdisk, mkfs.vfat, mtools
@@ -82,8 +86,8 @@ def make_stick(iso: Path, work: Path, sessao: str = "infantil", modo: str = "esc
             "--ao-terminar",
             "desligar",
             "--depurar",
-            "--chave-veyon",
-            str(key) + ".pem",
+            # Home mode refuses a Veyon key.
+            *(["--chave-veyon", str(key) + ".pem"] if modo == "escola" else ["--sem-veyon"]),
             "--extra-cmdline",
             # One account means autologin, so the self-test runs in the kid's
             # session; at home it does so with the limit (and the text console
@@ -94,14 +98,26 @@ def make_stick(iso: Path, work: Path, sessao: str = "infantil", modo: str = "esc
         ],
         check=True,
     )
+    if modo == "casa":
+        # A 0.2 home-mode stick still carried the teacher's key: the installer
+        # must leave it unused.
+        subprocess.run(
+            ["mcopy", "-i", f"{image}@@{lab_partition_offset(image)}", str(key) + ".pem", "::/tabula-veyon.pem"],
+            check=True,
+        )
     return image
+
+
+def lab_partition_offset(stick: Path) -> int:
+    """Byte offset of the stick image's TABULALAB partition (the FAT one)."""
+    table = subprocess.run(["sfdisk", "-d", str(stick)], check=True, capture_output=True, text=True).stdout
+    start = next(int(line.split("start=")[1].split(",")[0]) for line in table.splitlines() if "type=c" in line)
+    return start * 512
 
 
 def copy_stick_logs(stick: Path, logs: Path) -> str:
     """Copies the installer's logs off the stick image's TABULALAB partition."""
-    table = subprocess.run(["sfdisk", "-d", str(stick)], check=True, capture_output=True, text=True).stdout
-    start = next(int(line.split("start=")[1].split(",")[0]) for line in table.splitlines() if "type=c" in line)
-    image = f"{stick}@@{start * 512}"
+    image = f"{stick}@@{lab_partition_offset(stick)}"
     target = logs / "registros"
     target.mkdir(parents=True, exist_ok=True)
     listing = subprocess.run(["mdir", "-b", "-i", image, "::/registros"], capture_output=True, text=True).stdout
@@ -167,7 +183,7 @@ def checks(report: list[str], session: str, modo: str) -> dict[str, bool]:
     target = "tabula-lancador" if session == "infantil" else "xfce4-panel"
     disponivel = [int(m.group(1)) for r in report if (m := re.search(r"^memoria .*disponivel=(\d+)", r))]
     central = f"central modo={modo} contas=infantil laboratorio={'criancas' if modo == 'escola' else 'nenhum'} "
-    central += f"filtro=ligado veyon=aluno linha={LINHA}"
+    central += f"filtro=ligado veyon={'aluno' if modo == 'escola' else 'desligado'} linha={LINHA}"
     result = {
         f"{session} session started": any(r.startswith(f"sessao-ok alvo={target}") for r in report),
         "named tabula-lab-01": "nome tabula-lab-01" in report,
@@ -184,7 +200,6 @@ def checks(report: list[str], session: str, modo: str) -> dict[str, bool]:
             r.startswith("filtro-sonda ") and "criancas=filtrado" in r.split() and "root=livre" in r.split()
             for r in report
         ),
-        "Veyon as student PC": any(r.startswith("veyon Computador de aluno") for r in report),
         f"follows Tabula's repository, suite {LINHA}": f"repositorio suite={LINHA} chave=sim origem=sim" in report,
         "no filter or screen-time service failed": not boot_test.failed_filter_and_time_units(report),
         "at least 400 MB available": bool(disponivel) and disponivel[-1] >= 400,
@@ -205,6 +220,8 @@ def checks(report: list[str], session: str, modo: str) -> dict[str, bool]:
                 r.startswith("laboratorio ") and "criancas" in r.removeprefix("laboratorio ").split(",") for r in report
             ),
             "screen time off": "tempo modo=escola servico=inativo limites=nenhum console=nenhum cliente=nao" in report,
+            "Veyon as student PC": any(r.startswith("veyon Computador de aluno") for r in report)
+            and "veyon-servico ativo chave=sim" in report,
         }
     else:
         result |= {
@@ -214,6 +231,10 @@ def checks(report: list[str], session: str, modo: str) -> dict[str, bool]:
             "screen time on for the kid": (
                 "tempo modo=casa servico=ativo limites=criancas:15, console=criancas, cliente=sim" in report
             ),
+            # No role, no running service and no teacher's key, even though the
+            # stick carried one.
+            "Veyon off at home": "veyon Veyon desligado neste computador." in report
+            and "veyon-servico inativo chave=nao" in report,
         }
     return result
 
