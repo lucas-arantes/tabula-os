@@ -1,4 +1,4 @@
-# Tabula GRUB theme: Papel text on Lousa, the selected entry in Giz.
+# Tabula GRUB theme: Papel entries on Lousa, the selected one on a light-blue bar.
 desktop-image: "../splash.png"
 title-text: ""
 message-font: "Unifont Regular 16"
@@ -24,7 +24,8 @@ terminal-font: "Unifont Regular 16"
         height = 30%
         item_color = "#F6F4EF"
         item_font = "Unifont Regular 16"
-        selected_item_color = "#E8A33D"
+        selected_item_color = "#1C2530"
+        selected_item_pixmap_style = "select_*.png"
         selected_item_font = "Unifont Regular 16"
         item_height = 24
         item_padding = 4
@@ -41,7 +42,7 @@ terminal-font: "Unifont Regular 16"
         top = 100%-80
         height = 3
         width = 40%
-        fg_color = "#E8A33D"
+        fg_color = "#9DB4CC"
         bg_color = "#425469"
         border_color = "#425469"
         text = ""

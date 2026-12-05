@@ -11,6 +11,7 @@ O Tabula segue o [Versionamento Semântico 2.0.0](https://semver.org/lang/pt-BR/
 
 ### Mudanças
 
+- O visual ficou mais neutro, com uma só cor de destaque: o azul-ardósia do Tabula. Seleções, pastas, controles deslizantes, o botão Iniciar, o menu de inicialização e o instalador deixaram o laranja, que agora aparece só no logotipo e nos papéis de parede.
 - O sistema usa um só programa de bloqueio de tela, o do Xfce. Antes, dois programas podiam bloquear a tela, cada um com uma tela diferente.
 - As contas sem senha, das crianças e dos alunos, não bloqueiam mais a tela quando o computador fica parado.
 - O pendrive do Tabula se identifica como Tabula, e não mais como Debian.

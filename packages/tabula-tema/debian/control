@@ -32,5 +32,5 @@ Description: Tabula look: theme, icons, wallpapers, login and boot screens
  .
  This package holds Tabula's visual identity, built from its design tokens:
  a GTK 3/4 and Xfce window theme based on Orchis in light and dark versions,
- a Papirus-based icon theme with Giz-colored folders, the Tabula logo,
+ a Papirus-based icon theme with slate blue folders, the Tabula logo,
  wallpapers for each profile, the login screen settings and the boot splash.

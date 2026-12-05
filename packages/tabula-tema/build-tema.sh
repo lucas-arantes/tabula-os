@@ -3,7 +3,7 @@
 # design (design/ in the repo, or $TABULA_DESIGN) and the pinned Orchis source.
 #
 #   GTK 3/4 + xfwm4 theme   usr/share/themes/Tabula, Tabula-Dark (+ -hdpi, -xhdpi)
-#   icon theme              usr/share/icons/Tabula (Papirus with Giz folders)
+#   icon theme              usr/share/icons/Tabula (Papirus with slate blue folders)
 #   named colors            usr/share/tabula/tema/cores.css (GTK @define-color)
 #   logo                    usr/share/tabula/logo, icons/hicolor/*/apps/tabula
 #   wallpapers              usr/share/backgrounds/tabula/*.jpg (+ xfdesktop default)
@@ -84,8 +84,12 @@ for dir in "$ROOT"/usr/share/themes/*; do
     fi
 done
 
-# Icon theme: Papirus, with the folders in Tabula's colors.
 python3 "$DESIGN/gen_tokens.py" --format json --output "$WORK/tokens.json"
+# Orchis draws slider knobs and a few other controls from blue PNG files;
+# give them the accent color too.
+python3 "$PKG/recolorir-assets.py" "$WORK/tokens.json" "$ROOT"/usr/share/themes/*
+
+# Icon theme: Papirus, with the folders in Tabula's colors.
 python3 "$PKG/gerar-icones.py" /usr/share/icons/Papirus "$ROOT/usr/share/icons/Tabula" "$WORK/tokens.json"
 
 shell_tokens="$WORK/tokens.sh"
@@ -131,6 +135,7 @@ PY
 # Boot menu (GRUB) of installed systems.
 install -D -m 644 "$PKG/grub/theme.txt" "$ROOT/usr/share/grub/themes/tabula/theme.txt"
 install -m 644 "$DESIGN/logo/png/tabula-lockup-on-dark-96.png" "$ROOT/usr/share/grub/themes/tabula/logo.png"
+install -m 644 "$PKG/grub/select_c.png" "$ROOT/usr/share/grub/themes/tabula/select_c.png"
 install -D -m 644 "$PKG/grub/50-tabula.cfg" "$ROOT/etc/default/grub.d/50-tabula.cfg"
 
 # Login screen.

@@ -1,5 +1,5 @@
 # Tabula installer branding. The logo files are links to the ones tabula-tema
-# installs; colors follow the core palette (Lousa sidebar, Giz current step).
+# installs; colors follow the core palette (Lousa sidebar, light blue current step).
 ---
 componentName: tabula
 welcomeStyleCalamares: false
@@ -33,5 +33,5 @@ slideshowAPI: 2
 style:
   SidebarBackground: "#2F3E4E"
   SidebarText: "#F6F4EF"
-  SidebarBackgroundCurrent: "#E8A33D"
+  SidebarBackgroundCurrent: "#9DB4CC"
   SidebarTextCurrent: "#1C2530"

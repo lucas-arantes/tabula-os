@@ -1,11 +1,15 @@
 #!/usr/bin/env python3
-"""Generates the Tabula icon theme: Papirus with Giz-colored folders.
+"""Generates the Tabula icon theme: Papirus with slate blue folders.
 
 Papirus picks its default folder color through symlinks: folder-documents.svg
-points to folder-blue-documents.svg, and so on. For every such link, this
-script takes the yellow variant instead, recolors it to the Tabula palette,
-and saves it under the generic name. Everything else is inherited from
-Papirus, so the theme stays small.
+points to folder-blue-documents.svg, and so on, sometimes through another link
+(folder-videos.svg -> folder-video.svg -> folder-blue-video.svg). For every
+such link, this script takes the yellow variant instead, recolors it to the
+Tabula palette, and saves it under the generic name.
+
+A few icons outside the folders are also drawn in Papirus's blue; they get the
+folder color too (see OTHER_ICONS). Everything else is inherited from Papirus,
+so the theme stays small.
 
 Usage: gerar-icones.py PAPIRUS_DIR OUTPUT_DIR TOKENS_JSON
 """
@@ -20,12 +24,19 @@ from pathlib import Path
 
 
 def recolor_map(tokens: dict) -> dict[str, str]:
-    giz = tokens["core-giz"]
+    pasta = tokens["icon-folder"]
     return {
-        "#f9bd30": giz,  # folder body
-        "#e19d00": darker(giz, 0.86),  # folder tab and back
+        "#f9bd30": pasta,  # folder body
+        "#e19d00": darker(pasta, 0.86),  # folder tab and back
         "#594411": tokens["core-lousa"],  # symbol on the folder
     }
+
+
+# Non-folder icons drawn in Papirus's blue that Tabula shows by default.
+OTHER_ICONS = {
+    "apps": ["org.xfce.panel.showdesktop"],  # the panel's "show desktop" button
+}
+PAPIRUS_BLUE = "#1e88e5"
 
 
 def darker(color: str, factor: float) -> str:
@@ -33,15 +44,27 @@ def darker(color: str, factor: float) -> str:
     return "#{:02X}{:02X}{:02X}".format(*(round(c * factor) for c in (r, g, b)))
 
 
-def places_dirs(papirus: Path) -> list[tuple[str, dict[str, str]]]:
+def theme_dirs(papirus: Path, context: str) -> list[tuple[str, dict[str, str]]]:
     index = configparser.ConfigParser(interpolation=None)
     index.optionxform = str
     index.read(papirus / "index.theme", encoding="utf-8")
     dirs = []
     for section in index.sections():
-        if section.endswith("/places") and (papirus / section).is_dir():
+        if section.endswith(f"/{context}") and (papirus / section).is_dir():
             dirs.append((section, dict(index[section])))
     return dirs
+
+
+def blue_target(link: Path) -> Path | None:
+    """The blue folder a chain of links ends at, or None."""
+    for _ in range(8):
+        if not link.is_symlink():
+            return None
+        target = os.readlink(link)
+        if "blue" in target:
+            return link.parent / target
+        link = link.parent / target
+    return None
 
 
 def main() -> int:
@@ -53,13 +76,14 @@ def main() -> int:
 
     made = 0
     sections = []
-    for name, attrs in places_dirs(papirus):
+    for name, attrs in theme_dirs(papirus, "places"):
         src_dir = papirus / name
         written = False
         for link in sorted(src_dir.iterdir()):
-            if not link.is_symlink() or "blue" not in os.readlink(link):
+            blue = blue_target(link)
+            if blue is None:
                 continue
-            yellow = src_dir / os.readlink(link).replace("blue", "yellow")
+            yellow = blue.with_name(blue.name.replace("blue", "yellow"))
             if not yellow.exists():
                 continue
             svg = yellow.resolve().read_text(encoding="utf-8")
@@ -72,6 +96,23 @@ def main() -> int:
             written = True
         if written:
             sections.append((name, attrs))
+
+    for context, icons in OTHER_ICONS.items():
+        for name, attrs in theme_dirs(papirus, context):
+            written = False
+            for icon in icons:
+                src = papirus / name / f"{icon}.svg"
+                if not src.exists():
+                    continue
+                svg = src.resolve().read_text(encoding="utf-8")
+                svg = svg.replace(PAPIRUS_BLUE, colors["#f9bd30"]).replace(PAPIRUS_BLUE.upper(), colors["#f9bd30"])
+                dest = output / name / src.name
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                dest.write_text(svg, encoding="utf-8")
+                made += 1
+                written = True
+            if written:
+                sections.append((name, attrs))
 
     lines = [
         "[Icon Theme]",
@@ -86,7 +127,7 @@ def main() -> int:
         lines.extend(f"{key}={value}" for key, value in attrs.items())
         lines.append("")
     (output / "index.theme").write_text("\n".join(lines), encoding="utf-8")
-    print(f"icons: {made} folder icons in {len(sections)} sizes")
+    print(f"icons: {made} icons in {len(sections)} folders")
     return 0
 
 

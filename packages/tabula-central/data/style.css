@@ -26,7 +26,7 @@
 .tabula-central .alerta {
   font-weight: bold;
   color: @core_grafite;
-  background-color: alpha(@core_giz, 0.25);
+  background-color: @light_warning_suave;
   border-radius: 8px;
   padding: 8px 12px;
 }

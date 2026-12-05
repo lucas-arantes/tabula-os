@@ -32,8 +32,10 @@ meta:
 
 # Core palette. These values are fixed; the other colors are derived from them.
 core:
-  lousa: "#2F3E4E"        # brand slate. Panels, sidebars, primary buttons.
-  giz: "#E8A33D"          # chalk accent. Fill only, with dark text on it.
+  lousa: "#2F3E4E"        # brand slate and the one interface accent: panels, sidebars,
+                          # buttons, switches, selection.
+  giz: "#E8A33D"          # chalk. Brand only: logo, wallpapers, boot splash, website.
+                          # Never in the interface (controls, selection, focus, menus).
                           # Never as text or thin lines on light surfaces (1.96:1 on Papel).
   papel: "#F6F4EF"        # paper. Main light background.
   grafite: "#1C2530"      # graphite. Body text on light, dark-mode window background.
@@ -82,10 +84,12 @@ light:
   text-disabled: "#9AA1A9"      # exempt from contrast rules (WCAG 1.4.3)
   accent: "{core.lousa}"        # primary buttons, checked switches and radios
   on-accent: "{core.papel}"
-  highlight: "{core.giz}"       # active task, current step, selection marker (fill)
-  on-highlight: "{core.grafite}"
-  selection: "#F4DBAE"          # selected text and rows (Giz tint)
+  highlight: "{core.lousa}"     # active task, current step, selection marker (fill)
+  on-highlight: "{core.papel}"
+  selection: "#D6E0EB"          # selected text and rows (Lousa tint)
   on-selection: "{core.grafite}"
+  indicator: "#9DB4CC"          # Lousa lifted: markers on the Lousa panel and on wallpapers
+                                # (active task, desktop selection, boot menu)
   link: "#2A64A0"
   focus: "#2F6FC0"              # focus ring, 2 px with 2 px offset
   panel: "{core.lousa}"         # Xfce bottom panel
@@ -117,12 +121,13 @@ dark:
   text-disabled: "#5F6B78"
   accent: "#9DB4CC"             # Lousa lifted so it reads on Grafite
   on-accent: "{core.grafite}"
-  highlight: "{core.giz}"
+  highlight: "#9DB4CC"
   on-highlight: "{core.grafite}"
-  selection: "#5A4626"
-  on-selection: "#F7EBD6"
+  selection: "#34485E"          # selected text and rows (deep Lousa)
+  on-selection: "#EEEBE4"
+  indicator: "#9DB4CC"
   link: "#8DB8E8"
-  focus: "{core.giz}"           # Giz is safe on dark surfaces (7.2:1 on Grafite)
+  focus: "#8DB8E8"              # the light focus blue, lifted for dark surfaces
   panel: "#121820"
   on-panel: "#EEEBE4"
   panel-hover: "#253040"
@@ -135,6 +140,10 @@ dark:
   info: "#8DB8E8"
   info-suave: "#1D3149"
   scrim: "#0A0E1399"
+
+# Icon theme colors (the same in light and dark mode).
+icon:
+  folder: "#6C8BAA"             # Papirus folders, in a slate blue that matches Lousa
 
 font:
   ui: "Inter"                   # SIL OFL 1.1, Debian: fonts-inter
@@ -251,7 +260,7 @@ checks:
   - ["{light.on-highlight}", "{light.highlight}", 7]
   - ["{light.on-selection}", "{light.selection}", 7]
   - ["{light.on-panel}", "{light.panel}", 7]
-  - ["{core.giz}", "{light.panel}", 3]
+  - ["{light.indicator}", "{light.panel}", 3]
   - ["{light.link}", "{light.view}", 4.5]
   - ["{light.focus}", "{light.bg}", 3]
   - ["{light.focus}", "{light.view}", 3]
@@ -273,6 +282,7 @@ checks:
   - ["{dark.on-highlight}", "{dark.highlight}", 7]
   - ["{dark.on-selection}", "{dark.selection}", 7]
   - ["{dark.on-panel}", "{dark.panel}", 7]
+  - ["{dark.indicator}", "{dark.panel}", 3]
   - ["{dark.link}", "{dark.view}", 4.5]
   - ["{dark.focus}", "{dark.window}", 3]
   - ["{dark.success}", "{dark.window}", 4.5]

@@ -8,8 +8,10 @@ $focus:         if($light, $light-focus, $dark-focus);
 $panel-bg:      if($light, $light-panel, $dark-panel);
 $on-panel:      if($light, $light-on-panel, $dark-on-panel);
 $panel-hover:   if($light, $light-panel-hover, $dark-panel-hover);
+$indicator:     if($light, $light-indicator, $dark-indicator);
 
-// Selected text and rows: a Giz tint with Grafite text, instead of the accent.
+// Selected text and rows: a soft Lousa tint with Grafite text, lighter than
+// the accent fill Orchis uses.
 // Extending the same placeholder again adds every Orchis selector to this
 // later rule.
 %selected_items_primary {
@@ -23,8 +25,8 @@ $panel-hover:   if($light, $light-panel-hover, $dark-panel-hover);
   outline-width: $size-focus-width;
 }
 
-// Xfce bottom panel: Lousa, with the Giz "Iniciar" button and a Giz bar under
-// the active window's task button.
+// Xfce bottom panel: Lousa, with a light blue bar under the active window's
+// task button.
 .xfce4-panel.background {
   background-color: $panel-bg;
   color: $on-panel;
@@ -42,23 +44,24 @@ $panel-hover:   if($light, $light-panel-hover, $dark-panel-hover);
 
     &:checked {
       background-color: $panel-hover;
-      border-image: image($core-giz) 0 0 3 / 0 0 3px;
+      border-image: image($indicator) 0 0 3 / 0 0 3px;
     }
   }
 }
 
 // The Iniciar button fills the panel from edge to edge, like a start button:
-// no margin and square corners.
+// no margin and square corners. It keeps the panel's colors, a little lighter,
+// so it is easy to find without a second accent color.
 .xfce4-panel.background #whiskermenu-button {
   margin: 0;
   border-radius: 0;
-  background-color: $core-giz;
-  color: $core-grafite;
+  background-color: $panel-hover;
+  color: $on-panel;
   font-weight: $type-strong-weight;
 
   &:hover, &:checked {
-    background-color: lighten($core-giz, 6%);
-    color: $core-grafite;
+    background-color: lighten($panel-hover, 6%);
+    color: $on-panel;
   }
 
   // Whisker Menu styles its own button at a higher priority than any theme
@@ -69,11 +72,12 @@ $panel-hover:   if($light, $light-panel-hover, $dark-panel-hover);
 }
 
 // Desktop selection rectangle: Orchis uses the accent (Lousa), which
-// disappears against the Lousa wallpaper. Giz shows on any wallpaper.
+// disappears against the Lousa wallpaper. The lifted blue shows on any
+// wallpaper.
 XfdesktopIconView.view .rubberband,
 XfdesktopIconView.view rubberband,
 XfdesktopIconView .rubberband,
 XfdesktopIconView rubberband {
-  border: 1px solid $core-giz;
-  background-color: rgba($core-giz, 0.25);
+  border: 1px solid $indicator;
+  background-color: rgba($indicator, 0.3);
 }
