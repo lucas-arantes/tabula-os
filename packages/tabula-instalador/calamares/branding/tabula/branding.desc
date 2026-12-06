@@ -16,7 +16,7 @@ strings:
   version: "0.3.0-alpha.1"
   shortVersion: "0.3"
   versionedName: Tabula 0.3.0-alpha.1
-  shortVersionedName: Tabula 0.3
+  shortVersionedName: Tabula 0.3.0-alpha.1
   bootloaderEntryName: Tabula
   productUrl: https://github.com/lucas-arantes/tabula-os
   supportUrl: https://github.com/lucas-arantes/tabula-os/issues

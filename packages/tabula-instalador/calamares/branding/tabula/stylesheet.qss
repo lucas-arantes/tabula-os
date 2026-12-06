@@ -1,0 +1,158 @@
+/* Tabula installer stylesheet. Calamares 3.3.14 reads stylesheet.qss from
+   the branding folder (Branding.cpp) and sets it on the whole window
+   (CalamaresWindow.cpp), so every rule here names an object: a broad
+   selector would restyle every page. The object names come from the 3.3.14
+   sources (page_package.ui, page_usersetup.ui, CalamaresWindow.cpp,
+   ExecutionViewStep.cpp). Colors are design/tokens.yaml values
+   (light theme, and the panel colors for the sidebar). */
+
+/* Package chooser lists ("Uso" and "Contas", page_package.ui). The list is
+   the main content of these pages: wide enough for "Adolescentes de 15 a 17
+   anos", bigger text, and rows that look like buttons. Long names wrap
+   instead of scrolling sideways. */
+QListView#products {
+    min-width: 296px;
+    max-width: 380px;
+    font-size: 12pt;
+    qproperty-horizontalScrollBarPolicy: ScrollBarAlwaysOff;
+    qproperty-wordWrap: true;
+    qproperty-spacing: 2;
+    /* No style focus rectangle inside the row: ::item:focus draws the ring. */
+    outline: 0;
+}
+
+/* "Contas" (mode requiredmultiple) is the only list Calamares makes
+   ExtendedSelection, where a plain click replaces the selection and a second
+   group needs Ctrl+click. PackageChooserPage's constructor sets the mode
+   before the page is ever polished and never again, so this property wins:
+   a click marks or unmarks one group, the arrow keys move without changing
+   the marks and Space toggles. "Uso" stays SingleSelection. The "3" form is
+   for a Qt that compares the enum's number. */
+QListView#products[selectionMode="ExtendedSelection"],
+QListView#products[selectionMode="3"] {
+    qproperty-selectionMode: MultiSelection;
+}
+
+QListView#products::item {
+    margin: 3px 4px;
+    padding: 12px 6px 12px 10px;
+    border: 2px solid #848C96;
+    border-radius: 6px;
+    background-color: #FFFFFF;
+    color: #1C2530;
+}
+
+QListView#products::item:hover {
+    background-color: #ECE9E2;
+}
+
+/* A marked row is filled with Lousa and carries a check mark, so the state
+   does not depend on color alone. */
+QListView#products::item:selected {
+    border-color: #2F3E4E;
+    background-color: #2F3E4E;
+    color: #F6F4EF;
+    image: url(/etc/calamares/branding/tabula/marcado.png);
+    image-position: right center;
+}
+
+/* The row the keyboard is on: a thicker border in the light theme focus
+   blue, so it stands out from an unmarked row's grey border and from a
+   marked row's Lousa one by width as well as color. The padding gives back
+   the extra 2 px, so the text does not move. It comes after :selected so it
+   also applies to a marked row. Note: with MultiSelection the arrow keys
+   move this ring without updating the right-hand column (PackageChooserPage
+   only listens to selection changes); Space marks the row and shows it. */
+QListView#products::item:focus {
+    border: 4px solid #2F6FC0;
+    padding: 10px 4px 10px 8px;
+}
+
+/* The right-hand column. Calamares' page asks for at least its preferred
+   size (MinimumExpanding), and two labels in it make that preferred size
+   grow: the picture (a FixedAspectRatioLabel) asks for the size it was last
+   scaled to, and a word-wrapped label asks for about 80 characters per line.
+   Calamares opens the window as wide as the screen up to 1024 px (its
+   minimum width beats branding.desc's 900), and without these caps the
+   "Contas" page asked for about 1100x640 in a Qt mock of it: wider than a
+   1024x768 screen. With them it asks for about 880x525, and about 790x525
+   with Xft.dpi 120 (where Qt 6 scales everything by 1.25 and the sidebar
+   drops to 100 px). The picture still scales to fit. */
+QLabel#productScreenshot {
+    min-width: 1px;
+    min-height: 1px;
+    max-width: 360px;
+    max-height: 270px;
+}
+
+QLabel#productDescription {
+    max-width: 360px;
+}
+
+/* Name of the option shown on the right. */
+QLabel#productName {
+    font-size: 13pt;
+    font-weight: bold;
+}
+
+/* The log button on the install page. Calamares 3.3.14 writes "Toggle log"
+   as a plain literal, not tr() (ExecutionViewStep.cpp), so no translation
+   can reach it. That toolbar is the only QToolBar in the installer. A
+   QToolBar shows icons only by default, and the button gets a theme icon
+   (utilities-log-viewer, utilities-terminal...) whenever one is found, so
+   the toolbar is told to show the text beside the icon; it passes the
+   style on to its buttons. */
+QToolBar {
+    qproperty-toolButtonStyle: ToolButtonTextBesideIcon;
+}
+
+QToolBar QToolButton {
+    qproperty-text: "Ver detalhes";
+    qproperty-toolTip: "Mostrar ou esconder os detalhes da instalação";
+}
+
+/* "Sobre" at the bottom of the slate sidebar: Calamares gives it a dark
+   icon and never sets its text color. The icon path must be absolute, since
+   a relative url() resolves against the working directory. */
+#sidebarApp QPushButton#aboutButton {
+    color: #F6F4EF;
+    background-color: transparent;
+    border: 2px solid transparent;
+    border-radius: 4px;
+    padding: 4px 10px;
+    qproperty-icon: url(/etc/calamares/branding/tabula/sobre.png);
+    qproperty-iconSize: 22px 22px;
+}
+
+#sidebarApp QPushButton#aboutButton:hover {
+    background-color: #3B4C5F;
+}
+
+/* Focus blue for dark surfaces. */
+#sidebarApp QPushButton#aboutButton:focus {
+    border-color: #8DB8E8;
+}
+
+#sidebarApp QPushButton#aboutButton:checked,
+#sidebarApp QPushButton#aboutButton:pressed {
+    background-color: #9DB4CC;
+    color: #1C2530;
+}
+
+/* "Usuários": the "log in automatically" box. Its autologin-user= in the
+   target's lightdm.conf would override the shared accounts' automatic login
+   (tabula-configurar comments it out anyway). users.conf keeps doAutologin
+   false, and 3.3.14 has no key to hide the box, so it is disabled and
+   squeezed to nothing here. */
+QCheckBox#checkBoxDoAutoLogin {
+    qproperty-enabled: false;
+    max-height: 0px;
+    min-height: 0px;
+    margin: 0px;
+    padding: 0px;
+}
+
+QCheckBox#checkBoxDoAutoLogin::indicator {
+    width: 0px;
+    height: 0px;
+}

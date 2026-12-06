@@ -1,4 +1,26 @@
 #!/usr/bin/make -f
 
+# Calamares 3.3.14 looks for its translations in /usr/share/calamares/lang
+# before the copies built into it, so these replace its pt_BR text:
+#  - calamares_pt_BR: the Calamares translation with Tabula's corrections on top
+#    (lconvert keeps the last file's text when a message is in both, and
+#    verificar-overrides.py fails the build if any correction lost the merge);
+#  - tz_pt_BR: time zone names with their accents;
+#  - kb_pt_BR: keyboard names, from xkeyboard-config's own translation.
+QT6BIN := /usr/lib/qt6/bin
+L := debian/lang
+
 %:
 	dh $@
+
+override_dh_auto_build:
+	mkdir -p $(L)
+	$(QT6BIN)/lconvert -i lang/calamares_pt_BR.upstream.ts -i lang/calamares_pt_BR.tabula.ts -o $(L)/calamares_pt_BR.ts
+	python3 -I tools/verificar-overrides.py lang/calamares_pt_BR.upstream.ts lang/calamares_pt_BR.tabula.ts $(L)/calamares_pt_BR.ts
+	$(QT6BIN)/lrelease -silent $(L)/calamares_pt_BR.ts -qm $(L)/calamares_pt_BR.qm
+	$(QT6BIN)/lrelease -silent lang/tz_pt_BR.ts -qm $(L)/tz_pt_BR.qm
+	python3 -I tools/gerar-kb-ts.py pt_BR /usr/share/locale/pt_BR/LC_MESSAGES/xkeyboard-config.mo $(L)/kb_pt_BR.ts
+	$(QT6BIN)/lrelease -silent $(L)/kb_pt_BR.ts -qm $(L)/kb_pt_BR.qm
+
+override_dh_auto_clean:
+	rm -rf $(L)

@@ -92,11 +92,16 @@ def edits(version: str) -> list[tuple[Path, re.Pattern[str], str]]:
         for path in sorted(ROOT.glob("packages/*/debian/changelog"))
     ]
     branding = ROOT / "packages/tabula-instalador/calamares/branding/tabula/branding.desc"
+    # The installer shows versionedName on the welcome and finished pages and
+    # shortVersionedName on the partition, summary and confirm pages. A
+    # pre-release shows its full version on all of them, so nobody wonders
+    # whether "Tabula 0.3" and "Tabula 0.3.0-alpha.1" are the same thing.
+    short_name = version if "-" in version else short
     places += [
         (branding, re.compile(r"^(  version: ).*$", re.M), rf'\g<1>"{version}"'),
         (branding, re.compile(r"^(  shortVersion: ).*$", re.M), rf'\g<1>"{short}"'),
         (branding, re.compile(r"^(  versionedName: ).*$", re.M), rf"\g<1>Tabula {version}"),
-        (branding, re.compile(r"^(  shortVersionedName: ).*$", re.M), rf"\g<1>Tabula {short}"),
+        (branding, re.compile(r"^(  shortVersionedName: ).*$", re.M), rf"\g<1>Tabula {short_name}"),
     ]
     repositorio = ROOT / "packages/tabula-repositorio/files/etc/apt"
     places += [

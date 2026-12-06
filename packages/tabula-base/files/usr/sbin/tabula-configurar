@@ -23,7 +23,8 @@
 # Accounts are only ever added; changing the mode updates the names and lab
 # setting of the accounts already created. Automatic login is turned on when the computer
 # has exactly one of these accounts, and off when it has more than one, so the
-# login screen lets people pick theirs.
+# login screen lets people pick theirs. Once there is a shared account, an
+# autologin-user= line in /etc/lightdm/lightdm.conf is commented out.
 set -eu
 
 PERFIS=/usr/share/tabula/perfis
@@ -123,15 +124,17 @@ autologin-user-timeout=0
 autologin-session=$SESSAO
 CONF
         )
-        # LightDM reads lightdm.conf last: an autologin-user there (the
-        # installer's "log in automatically" option) would log the adult into
-        # this account's session.
-        if [ -f /etc/lightdm/lightdm.conf ]; then
-            sed -i 's/^autologin-user=/#autologin-user= (tabula-configurar: a conta compartilhada entra sozinha) /' \
-                /etc/lightdm/lightdm.conf
-        fi
     else
         rm -f "$LIGHTDM_CONF"
+    fi
+    # LightDM reads lightdm.conf last, so an autologin-user there (the
+    # installer's "log in automatically" box) would override the shared
+    # accounts: with one, it logs the adult into that account's session; with
+    # several, it skips the login screen where people pick theirs. Only an
+    # adult-only computer keeps it.
+    if [ "$total" -ge 1 ] && [ -f /etc/lightdm/lightdm.conf ]; then
+        sed -i 's/^autologin-user=/#autologin-user= (tabula-configurar: as contas compartilhadas decidem o login automático) /' \
+            /etc/lightdm/lightdm.conf
     fi
 }
 

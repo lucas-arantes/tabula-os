@@ -23,6 +23,9 @@
 #    stays off until the teacher's key is imported again (or, on a teacher's
 #    computer that kept its key pair, how to turn it on); a computer that has
 #    a role, one without tabula-veyon, or a run without a mode change is not.
+# 15. with one or more shared accounts, an autologin-user= in
+#    /etc/lightdm/lightdm.conf (the installer's "log in automatically" box)
+#    is commented out, other lines stay; an adult-only computer keeps it.
 set -uo pipefail
 
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
@@ -290,6 +293,53 @@ mv /tmp/tabula-veyon /usr/sbin/
 rodar --modo casa
 ! tem_linha "$saida" "$ESCOLA_VEYON" || falha "14: aviso do modo escola ao ir para o modo casa: $saida"
 rodar --modo escola
+
+step "15. shared accounts decide automatic login"
+LIGHTDM=/etc/lightdm/lightdm.conf
+CONTAS_70=/etc/lightdm/lightdm.conf.d/70-tabula-contas.conf
+COMENTADA="#autologin-user= (tabula-configurar: as contas compartilhadas decidem o login automático) professor"
+install -d /etc/lightdm
+lightdm_com_adulto() {
+    printf '[Seat:*]\nautologin-user=professor\nautologin-user-timeout=0\ngreeter-session=slick-greeter\n' > "$LIGHTDM"
+}
+autologin_comentado() { # caso
+    ! grep -q '^autologin-user=' "$LIGHTDM" || falha "$1: autologin-user= ainda ativo: $(cat "$LIGHTDM")"
+    grep -qxF "$COMENTADA" "$LIGHTDM" || falha "$1: linha comentada ausente: $(cat "$LIGHTDM")"
+    grep -qx 'autologin-user-timeout=0' "$LIGHTDM" || falha "$1: autologin-user-timeout= mudou"
+    grep -qx 'greeter-session=slick-greeter' "$LIGHTDM" || falha "$1: greeter-session= mudou"
+}
+cp /etc/tabula/contas /tmp/contas-salvas
+# Several accounts (all three by now): the login screen shows, nobody logs in
+# by themselves.
+lightdm_com_adulto
+rodar --modo escola
+[ "$codigo" -eq 0 ] || falha "15: saída $codigo ($erro)"
+autologin_comentado "15 (três contas)"
+[ ! -e "$CONTAS_70" ] || falha "15: $CONTAS_70 com três contas"
+# One account: it logs in by itself, and the adult's line does not override it.
+echo fundamental > /etc/tabula/contas
+lightdm_com_adulto
+rodar --modo escola
+[ "$codigo" -eq 0 ] || falha "15: saída $codigo ($erro)"
+autologin_comentado "15 (uma conta)"
+grep -qx 'autologin-user=alunos-fundamental' "$CONTAS_70" 2>/dev/null || falha "15: $CONTAS_70 sem alunos-fundamental"
+# A second run leaves the commented line alone.
+rodar --modo escola
+autologin_comentado "15 (de novo)"
+[ "$(grep -c 'autologin-user=' "$LIGHTDM")" -eq 1 ] || falha "15: linha duplicada: $(cat "$LIGHTDM")"
+# Only the adult: the installer's choice stays.
+: > /etc/tabula/contas
+lightdm_com_adulto
+rodar --modo escola
+[ "$codigo" -eq 0 ] || falha "15: saída $codigo ($erro)"
+grep -qx 'autologin-user=professor' "$LIGHTDM" || falha "15: sem contas, autologin-user= do adulto sumiu"
+[ ! -e "$CONTAS_70" ] || falha "15: $CONTAS_70 sem contas"
+# Without lightdm.conf nothing breaks.
+rm -f "$LIGHTDM"
+cp /tmp/contas-salvas /etc/tabula/contas
+rodar --modo escola
+[ "$codigo" -eq 0 ] || falha "15: sem lightdm.conf, saída $codigo ($erro)"
+[ ! -e "$LIGHTDM" ] || falha "15: lightdm.conf criado"
 
 if [ "$falhou" -eq 0 ]; then
     echo "PASS: tabula-configurar"

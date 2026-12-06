@@ -24,6 +24,12 @@ def run():
     command = ["tabula-configurar", "--modo", modo]
     if contas:
         command += ["--contas", contas]
+    else:
+        # The "Contas" page is requiredmultiple, so this should not happen.
+        # Without --contas, tabula-configurar keeps only the accounts the
+        # target already has (none on a fresh install): only the adult can
+        # log in.
+        libcalamares.utils.warning("tabula-contas: packagechooser_contas is empty; no shared account will be created")
     libcalamares.utils.debug("tabula-contas: " + " ".join(command))
     if target_env_call(command) != 0:
         return (

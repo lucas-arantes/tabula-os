@@ -6,6 +6,34 @@ Files: *
 Copyright: 2026 Tabula contributors
 License: GPL-3.0-or-later
 
+Files: calamares/branding/tabula/contas-*.png
+Copyright: 2026 Tabula contributors
+License: GPL-3.0-or-later
+Comment: Screenshots of Tabula's own sessions, shown on the installer's
+ "Contas" page. They show application icons (GCompris, Tux Paint, Tux Typing,
+ LibreOffice, Firefox ESR, VLC, Mousepad) and icons from the Tabula icon
+ theme, which is based on Papirus. Those icons keep their own copyright and
+ licenses: see the copyright files of those applications, of
+ papirus-icon-theme and of tabula-tema.
+
+Files: lang/calamares_pt_BR.upstream.ts
+Copyright: 2020 Calamares authors and translators
+License: GPL-3.0-or-later
+Comment: Calamares 3.3.14 lang/calamares_pt_BR.ts, unchanged. Tabula's
+ corrections are in lang/calamares_pt_BR.tabula.ts.
+
+Files: debian/lang/kb_pt_BR.*
+Copyright: xkeyboard-config authors and translators
+License: HPND-sell-variant
+Comment: These files are not in the source tree: tools/gerar-kb-ts.py
+ generates them at build time, and the package installs the result as
+ /usr/share/calamares/lang/kb_pt_BR.qm. They come from the Brazilian
+ Portuguese catalog of xkeyboard-config
+ (/usr/share/locale/pt_BR/LC_MESSAGES/xkeyboard-config.mo, package xkb-data).
+ The translations are distributed under the same license as xkeyboard-config.
+ The full list of its copyright holders and notices is in
+ /usr/share/doc/xkb-data/copyright.
+
 License: GPL-3.0-or-later
  This program is free software: you can redistribute it and/or modify
  it under the terms of the GNU General Public License as published by
@@ -19,3 +47,22 @@ License: GPL-3.0-or-later
  .
  On Debian systems, the complete text of the GNU General Public License
  version 3 can be found in "/usr/share/common-licenses/GPL-3".
+
+License: HPND-sell-variant
+ Permission to use, copy, modify, distribute, and sell this software and its
+ documentation for any purpose is hereby granted without fee, provided that
+ the above copyright notice appear in all copies and that both that
+ copyright notice and this permission notice appear in supporting
+ documentation, and that the name of the copyright holder(s) not be used in
+ advertising or publicity pertaining to distribution of the software without
+ specific, written prior permission.  The copyright holder(s) makes no
+ representations about the suitability of this software for any purpose.  It
+ is provided "as is" without express or implied warranty.
+ .
+ THE COPYRIGHT HOLDER(S) DISCLAIMS ALL WARRANTIES WITH REGARD TO THIS SOFTWARE,
+ INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS, IN NO
+ EVENT SHALL THE COPYRIGHT HOLDER(S) BE LIABLE FOR ANY SPECIAL, INDIRECT OR
+ CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS OF USE,
+ DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER
+ TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
+ PERFORMANCE OF THIS SOFTWARE.

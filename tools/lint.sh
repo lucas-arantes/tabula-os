@@ -89,6 +89,20 @@ done
 grep -qx 'onscreen-keyboard-layout=/usr/share/onboard/layouts/Compact.onboard' \
     packages/tabula-tema/greeter/slick-greeter.conf.in || fail "greeter keyboard layout"
 
+step "session and image (tabula-base, ISO)"
+sh tests/base/rosto.sh || fail "tests/base/rosto.sh"
+# No contrib in the image: there live-build's --firmware-chroot finds only the
+# b43 installers, which download Broadcom's firmware during the build (see
+# iso/auto/config). The 1150 hook checks the built image too.
+# Any contrib outside a comment, so a value moved to its own continuation
+# line is caught too.
+if grep -nE '^[^#]*\bcontrib\b' iso/auto/config; then
+    fail "iso/auto/config: contrib brings the b43 firmware installers back"
+fi
+if grep -rnwE 'contrib|b43-fwcutter|firmware-b43(legacy)?-installer' iso/config/archives iso/config/package-lists; then
+    fail "iso/config: contrib or the b43 firmware installers are back"
+fi
+
 step "version"
 python3 tools/versao.py --check || fail version
 
@@ -100,5 +114,6 @@ python3 tools/verificar-site.py || fail website
 
 step "translations"
 for po in packages/*/po/*.po; do msgfmt --check -o /dev/null "$po" || fail "$po"; done
+sh packages/tabula-instalador/tests/traducao.sh || fail "tabula-instalador translation"
 
 exit $failed

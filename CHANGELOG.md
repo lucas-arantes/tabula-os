@@ -31,6 +31,8 @@ O Tabula segue o [Versionamento Semântico 2.0.0](https://semver.org/lang/pt-BR/
 - O menu e a janela de Configurações das contas do Fundamental e do Médio não mostram mais as ferramentas de controle remoto (Veyon e X11VNC) nem as configurações que valem para o computador todo, como rede, impressoras, perfis de cor e tela de entrada. Elas continuam na conta do adulto.
 - O lançador do modo Infantil começa com o foco no primeiro aplicativo, mostra quais aplicativos estão abertos sem depender de cor e cabe em telas de 1024x768 com quatro aplicativos.
 - No modo casa, o Veyon fica desligado, e ninguém vê a tela do computador da família por ele. Um computador de aluno que passa para o modo casa desliga o Veyon e apaga a chave do professor. Para ligar de novo no modo escola, é preciso importar a chave outra vez. No modo casa, o Veyon também some do menu e da Central da Escola, inclusive na conta do adulto.
+- Na página "Contas" do instalador, um clique marca uma faixa de idade e outro clique desmarca, sem precisar segurar Ctrl. A lista ficou maior, e cada faixa mostra uma imagem de como é a conta dela.
+- A página "Usuários" do instalador não tem mais a opção de entrar automaticamente. Quem decide isso são as contas compartilhadas: se só uma faixa de idade foi marcada, a conta dela entra sozinha.
 
 ### Correções
 
@@ -46,6 +48,11 @@ O Tabula segue o [Versionamento Semântico 2.0.0](https://semver.org/lang/pt-BR/
 - A tela de entrada não conseguia ligar o toque para clicar do touchpad, porque faltava o programa xinput. Agora ele vem instalado.
 - Durante a instalação, um texto dizia que o computador sempre abriria no modo Infantil. Agora os textos explicam o que acontece: se só uma faixa de idade foi marcada, a conta dela entra sozinha; se mais de uma foi marcada, cada pessoa escolhe a sua na tela de entrada.
 - O instalador gráfico deixava o computador com a tela de entrada do Debian, e não a do Tabula. Agora o computador instalado por ele começa com a tela de entrada do Tabula. Num computador já instalado assim, um administrador pode trocar a linha `greeter-session=lightdm-greeter` por `greeter-session=slick-greeter` no arquivo /etc/lightdm/lightdm.conf e reiniciar o computador.
+- Dava para passar da página "Contas" do instalador sem marcar nenhuma faixa de idade, e o computador ficava sem contas compartilhadas. Agora o botão "Próximo" só funciona depois de marcar pelo menos uma.
+- A opção de entrar automaticamente, marcada durante a instalação, passava por cima das contas compartilhadas. Agora ela fica desligada quando o computador tem contas compartilhadas. Num computador já instalado, isso acontece na próxima vez que alguém trocar o modo ou criar uma conta pela Central da Escola.
+- O Resumo do instalador mostrava "Configure timezone para 1" e "modelo teclado foi configurado para 1". Agora ele mostra o fuso horário e o modelo de teclado.
+- Alguns textos do instalador estavam em português de Portugal ou em inglês, como "Este programa irá fazer-lhe algumas perguntas", "Toggle log" e os nomes dos teclados. Agora estão em português do Brasil, e as cidades do fuso horário aparecem com acento, como São Paulo e Belém.
+- No instalador, o botão "Sobre" quase não aparecia na barra lateral escura. Agora ele está claro.
 
 ### Problemas conhecidos
 
