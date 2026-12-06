@@ -1,13 +1,29 @@
 #!/bin/sh
-# Tux Paint for the Infantil session: full screen, saving drawings in
-# "Meus Trabalhos" so they survive the lab reset planned for later versions.
+# Tux Paint for the Infantil session: full screen at the screen's own
+# resolution, saving drawings in "Meus Trabalhos/Desenhos" so they survive the
+# lab reset planned for later versions, and where the teachers' guides say
+# they are.
 dir="$HOME/Meus Trabalhos/Desenhos"
-mkdir -p "$dir"
+# Tux Paint always saves into a "saved" folder inside its --savedir, next to its
+# own files (lockfile.dat, current_id.txt). So the savedir is Tux Paint's
+# default hidden one, and its "saved" is a link to Desenhos: the drawings land
+# in Desenhos itself, not in an English "saved" folder inside it. The link is
+# made again each time, in case a reset removes it; a real folder there (from
+# Tux Paint run some other way) is kept as it is.
+salvar="$HOME/.tuxpaint"
+mkdir -p "$dir" "$salvar"
+if [ -L "$salvar/saved" ] || [ ! -e "$salvar/saved" ]; then
+    ln -sfn "$dir" "$salvar/saved"
+fi
 # With the on-screen keyboard on, Tux Paint shows its own keyboard for the
-# text tool. It works inside the full-screen window.
+# text tool, and teclado-durante hides the docked Onboard while Tux Paint runs:
+# it would cover the colour palette and the tool options at the bottom.
 teclado=
 if command -v tabula-acessibilidade >/dev/null 2>&1 &&
     tabula-acessibilidade estado | grep -qx 'TECLADO=sim'; then
     teclado=--onscreen-keyboard
 fi
-exec /usr/bin/tuxpaint --fullscreen --native --savedir "$dir" ${teclado:+"$teclado"} "$@"
+# Tux Paint 0.9.34 takes --fullscreen=yes|native|no; a bare --fullscreen makes
+# it exit with "needs a value".
+exec /usr/libexec/tabula-infantil/teclado-durante \
+    /usr/bin/tuxpaint --fullscreen=native --savedir "$salvar" ${teclado:+"$teclado"} "$@"

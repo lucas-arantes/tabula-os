@@ -40,6 +40,7 @@ O Tabula segue o [Versionamento Semântico 2.0.0](https://semver.org/lang/pt-BR/
 - Alguns itens do menu, como o Tux Typing, o Thonny e o Veyon, tinham a descrição em inglês. Agora o menu está todo em português.
 - Ao clicar com o botão direito na área de trabalho ou numa pasta, aparecia a opção "Open Terminal Here", em inglês. Agora ela se chama "Abrir terminal aqui". Na conta do Fundamental, que não tem terminal no menu, a opção não aparece.
 - Nos terminais de texto (Ctrl+Alt+F1 a F6), o pedido de senha aparecia em inglês. Agora ele sai em português, assim como o aviso "Permissão negada" que recusa a entrada de uma conta com limite de tempo de tela.
+- No modo Infantil, o Tux Paint não abria. Agora ele abre em tela cheia e guarda os desenhos em Meus Trabalhos > Desenhos.
 - O instalador gráfico deixava o computador com a tela de entrada do Debian, e não a do Tabula. Agora o computador instalado por ele começa com a tela de entrada do Tabula. Num computador já instalado assim, um administrador pode trocar a linha `greeter-session=lightdm-greeter` por `greeter-session=slick-greeter` no arquivo /etc/lightdm/lightdm.conf e reiniciar o computador.
 
 ### Problemas conhecidos

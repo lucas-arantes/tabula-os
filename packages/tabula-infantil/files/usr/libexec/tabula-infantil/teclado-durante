@@ -1,0 +1,62 @@
+#!/bin/sh
+# Usage: teclado-durante PROGRAM [ARG...]
+# Runs PROGRAM in place of this script (same pid, which the kid launcher uses
+# to raise and stop the game) with a showing on-screen keyboard hidden while
+# it runs, then shows the keyboard again when PROGRAM exits.
+#
+# For the Infantil games that bring their own keyboard (GCompris, Tux Paint):
+# the docked Onboard would cover their bottom rows, and xfwm4 does not shrink
+# a full-screen window to fit above the dock. Onboard's small floating icon
+# can still bring it back by hand.
+[ "$#" -gt 0 ] || exit 2
+
+uid=$(id -u)
+onboard() { pgrep -u "$uid" -x onboard >/dev/null 2>&1; }
+# Only while Onboard runs: a D-Bus call would start it from its service file,
+# for example after the keyboard was turned off during the game.
+teclado() {
+    onboard || return 0
+    gdbus call --session --dest org.onboard.Onboard --object-path /org/onboard/Onboard/Keyboard \
+        --method "org.onboard.Onboard.Keyboard.$1" >/dev/null 2>&1 || true
+}
+visivel() {
+    gdbus call --session --dest org.onboard.Onboard --object-path /org/onboard/Onboard/Keyboard \
+        --method org.freedesktop.DBus.Properties.Get org.onboard.Onboard.Keyboard Visible 2>/dev/null |
+        grep -q true
+}
+# One empty file per game pid that runs with Onboard hidden. A child can go
+# back to the launcher with Alt+Tab and start a second game, so the keyboard
+# comes back only when the last of them exits. A file whose game is gone (a
+# watcher that was killed) does not count.
+pasta=${XDG_RUNTIME_DIR:-/run/user/$uid}/tabula-infantil/teclado-escondido
+outros() {
+    for f in "$pasta"/*; do
+        p=${f##*/}
+        [ "$p" != "$$" ] && [ -e "$f" ] && kill -0 "$p" 2>/dev/null && return 0
+    done
+    return 1
+}
+
+if command -v tabula-acessibilidade >/dev/null 2>&1 &&
+    tabula-acessibilidade estado | grep -qx 'TECLADO=sim' && onboard; then
+    esconder=
+    if visivel; then
+        teclado Hide
+        esconder=sim
+    elif outros; then
+        # Hidden by another game that still runs: this one keeps it hidden too.
+        esconder=sim
+    fi
+    # A keyboard hidden otherwise (by the child) stays as it is.
+    if [ -n "$esconder" ]; then
+        mkdir -p "$pasta" 2>/dev/null && : >"$pasta/$$" 2>/dev/null
+        # After exec, this shell's pid is the program's ($$ keeps that value
+        # in the subshell).
+        (
+            while kill -0 "$$" 2>/dev/null; do sleep 1; done
+            rm -f "$pasta/$$"
+            outros || teclado Show
+        ) </dev/null >/dev/null 2>&1 &
+    fi
+fi
+exec "$@"
