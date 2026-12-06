@@ -59,10 +59,23 @@ if [ -n "$tem_s" ]; then
 fi
 achar "$USUARIO_DB" || achar "$SISTEMA_DB" || { echo "A propriedade \"$p\" não existe no canal \"$c\"." >&2; exit 1; }
 EOF
+# Stub notify-send: logs "TITULO|CORPO" to NOTIFICACOES and the -r it got
+# (0 when none) to NOTIFICACOES.r; with -p it prints a new id (41, 42, ...)
+# like libnotify's notify-send. MUDO=1: prints no id.
 cat >"$stubs/notify-send" <<'EOF'
 #!/bin/sh
-shift 2
+r=0 p=
+while [ $# -gt 2 ]; do
+    case "$1" in
+        -p) p=1; shift ;;
+        -r) r=$2; shift 2 ;;
+        -i) shift 2 ;;
+        *) echo "notify-send: opção $1" >&2; exit 9 ;;
+    esac
+done
 printf '%s|%s\n' "$1" "$2" >>"$NOTIFICACOES"
+echo "$r" >>"$NOTIFICACOES.r"
+if [ -n "$p" ] && [ -z "${MUDO:-}" ]; then echo $(($(wc -l <"$NOTIFICACOES.r") + 40)); fi
 EOF
 # The dispatcher's "origem": prints $ORIGEM.
 cat >"$stubs/tabula-acessibilidade" <<'EOF'
@@ -73,6 +86,9 @@ chmod 755 "$stubs"/*
 for p in notify-send tabula-acessibilidade; do ln -s "$stubs/$p" "$sem_xfconf/$p"; done
 
 export HOME="$raiz/casa"
+# The modules keep the last notification's id here, never in the real one.
+export XDG_RUNTIME_DIR="$raiz/run-user"
+aviso=$XDG_RUNTIME_DIR/tabula-acessibilidade/aviso
 export XDG_STATE_HOME="$HOME/.local/state"
 memoria=$XDG_STATE_HOME/tabula-acessibilidade/anterior
 saida=$raiz/saida
@@ -94,7 +110,7 @@ sistema() {
         done
     } | tac | awk -F'|' '!visto[$1 "|" $2]++' >"$SISTEMA_DB"
 }
-limpar() { rm -rf "$HOME" "$REGISTRO" "$NOTIFICACOES" "$USUARIO_DB"; mkdir -p "$HOME"; sistema; }
+limpar() { rm -rf "$HOME" "$REGISTRO" "$NOTIFICACOES" "$NOTIFICACOES.r" "$USUARIO_DB" "$XDG_RUNTIME_DIR"; mkdir -p "$HOME"; sistema; }
 usuario() { printf '%s\n' "$@" >"$USUARIO_DB"; } # "canal|prop|valor"...
 
 # rodar ARGS...: runs the module. AMB holds extra environment for this run,
@@ -292,6 +308,25 @@ CAMINHO=$sem_xfconf rodar iniciar
 esperar 0 "6: iniciar sem xfconf-query"
 rodar encerrar
 esperar 0 "6: encerrar"
+
+# --- 6b: each notification takes the place of the last one -------------------------------
+limpar
+AMB="TABULA_ACESSIBILIDADE=" rodar ligar contraste
+AMB="TABULA_ACESSIBILIDADE=" rodar desligar contraste
+AMB="TABULA_ACESSIBILIDADE=" rodar ligar dislexia
+usados() { tr '\n' ' ' <"$NOTIFICACOES.r"; }
+[ "$(usados)" = "0 41 42 " ] || falha "6b: -r usados: $(usados)"
+[ "$(cat "$aviso")" = 43 ] || falha "6b: id guardado: $(cat "$aviso" 2>&1)"
+[ "$(stat -c %a "${aviso%/*}")" = 700 ] || falha "6b: pasta do id com modo $(stat -c %a "${aviso%/*}")"
+# A broken id file is ignored, then replaced.
+printf 'x1\n' >"$aviso"
+AMB="TABULA_ACESSIBILIDADE=" rodar desligar dislexia
+[ "$(usados)" = "0 41 42 0 " ] || falha "6b: id quebrado: $(usados)"
+[ "$(cat "$aviso")" = 44 ] || falha "6b: id depois do quebrado: $(cat "$aviso")"
+# A notify-send that prints no id: the old id stays, no error.
+AMB="TABULA_ACESSIBILIDADE=;MUDO=1" rodar ligar contraste
+esperar 0 "6b: sem id"
+[ "$(cat "$aviso")" = 44 ] || falha "6b: id sem resposta: $(cat "$aviso")"
 
 # --- 7: through the dispatcher: alternar asks this module ------------------------------------
 limpar

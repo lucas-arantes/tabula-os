@@ -6,6 +6,13 @@ Files: *
 Copyright: 2026 Tabula contributors
 License: GPL-3.0-or-later
 
+Files: files/usr/share/tabula/infantil/onboard/Tabula-Infantil.onboard
+Copyright: 2013 Francesco Fumanti <francesco.fumanti@gmx.net>
+           2011-2014 marmuta <marmvta@gmail.com>
+           2026 Tabula contributors
+Comment: Changed from Onboard's Compact.onboard layout.
+License: GPL-3.0-or-later
+
 License: GPL-3.0-or-later
  This program is free software: you can redistribute it and/or modify
  it under the terms of the GNU General Public License as published by

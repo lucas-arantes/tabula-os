@@ -98,8 +98,19 @@ EOF
 
 nao_deu() { echo "Não foi possível mudar a aparência agora. Tente sair da conta e entrar de novo." >&2; exit 3; }
 
-notificar() { # TITULO CORPO
-    timeout 5 notify-send -i preferences-desktop-accessibility "$1" "$2" >/dev/null 2>&1 || true
+# notificar TITULO CORPO: a notification that takes the place of the last one
+# from tabula-acessibilidade in this session (the leitor module shares the
+# same id file), so turning a feature off and on again quickly leaves one
+# notification instead of a stack. AVISO holds the id the notification server
+# gave; logind removes the folder at the end of the user's last session.
+AVISO=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/tabula-acessibilidade/aviso
+notificar() {
+    anterior=
+    { read -r anterior <"$AVISO"; } 2>/dev/null || true
+    case "$anterior" in "" | *[!0-9]*) ;; *) set -- -r "$anterior" "$@" ;; esac
+    novo=$(timeout 5 notify-send -p -i preferences-desktop-accessibility "$@" 2>/dev/null) || return 0
+    case "$novo" in "" | *[!0-9]*) return 0 ;; esac
+    (umask 077 && mkdir -p "${AVISO%/*}" && printf '%s\n' "$novo" >"$AVISO") 2>/dev/null || true
 }
 
 titulo() { # RECURSO ligado|desligado

@@ -15,17 +15,21 @@ SH=$(command -v sh)
 REGISTRO=$raiz/chamadas
 # Orca "runs" while this file exists (the pgrep stub checks it).
 ORCA=$raiz/orca-rodando
-export REGISTRO ORCA
+# The module keeps the last notification's id here, never in the real one.
+XDG_RUNTIME_DIR=$raiz/run-user
+AVISO=$XDG_RUNTIME_DIR/tabula-acessibilidade/aviso
+export REGISTRO ORCA XDG_RUNTIME_DIR
 
 falhou=0
 falha() { echo "FALHOU: $*"; falhou=1; }
 
-# Only the stubs, id and rm are on PATH, so a real orca, notify-send or pkill
-# on this computer is never used.
+# Only the stubs, id, rm and mkdir are on PATH, so a real orca, notify-send
+# or pkill on this computer is never used.
 bin=$raiz/bin
 mkdir -p "$bin"
 ln -s "$(command -v id)" "$bin/id"
 ln -s "$(command -v rm)" "$bin/rm"
+ln -s "$(command -v mkdir)" "$bin/mkdir"
 stub() { # NAME BODY: a program that logs "NAME ARGS" and then runs BODY
     printf '#!/bin/sh\necho "%s $*" >>"$REGISTRO"\n%s\n' "$1" "$2" >"$bin/$1"
     chmod 755 "$bin/$1"
@@ -36,7 +40,9 @@ stub pgrep '[ -e "$ORCA" ]'
 stub orca 'exit 0'
 stub setsid ': >"$ORCA"'
 stub pkill 'rm -f "$ORCA"'
-stub notify-send 'exit 0'
+# With -p, notify-send prints a new id (71, 72, ...) like libnotify's; MUDO=1: no id.
+stub notify-send 'n=70; read -r n <"$REGISTRO.id" 2>/dev/null; n=$((n + 1)); echo "$n" >"$REGISTRO.id"
+case " $* " in *" -p "*) [ -n "${MUDO:-}" ] || echo "$n" ;; esac'
 stub logger 'exit 0'
 stub systemctl 'exit 0'
 stub sleep 'exit 0'
@@ -55,7 +61,7 @@ rodar() {
     (IFS=';' && set -f && exec env PATH="$bin" $AMB "$SH" "$modulo" "$@") >"$saida" 2>"$erro" || codigo=$?
     AMB=
 }
-limpar() { rm -f "$REGISTRO" "$ORCA"; }
+limpar() { rm -rf "$REGISTRO" "$REGISTRO.id" "$ORCA" "$XDG_RUNTIME_DIR"; }
 esperar() { [ "$codigo" -eq "$1" ] || falha "$2: código $codigo, esperado $1 ($(cat "$erro"))"; }
 chamadas() { cat "$REGISTRO" 2>/dev/null; }
 tem() { chamadas | grep -qxF "$1" || falha "$2: faltou '$1' em: $(chamadas | tr '\n' '|')"; }
@@ -124,7 +130,8 @@ rodar ligar leitor
 esperar 0 "ligar"
 tem "$LIGADO" "ligar"
 tem "setsid -f orca --replace" "ligar"
-tem "notify-send -i preferences-desktop-accessibility Leitor de tela ligado Vale até você sair da conta. Para desligar, aperte Super+Alt+S." "ligar avisa"
+tem "notify-send -p -i preferences-desktop-accessibility Leitor de tela ligado Vale até você sair da conta. Para desligar, aperte Super+Alt+S." "ligar avisa"
+[ "$(cat "$AVISO" 2>&1)" = 71 ] || falha "ligar: id guardado '$(cat "$AVISO" 2>&1)'"
 [ -s "$saida" ] && falha "ligar escreveu na saída: $(cat "$saida")"
 
 rm -f "$REGISTRO"
@@ -144,7 +151,7 @@ done
 limpar
 AMB="XDG_CURRENT_DESKTOP=X-Tabula:XFCE"
 rodar ligar leitor
-tem "notify-send -i preferences-desktop-accessibility Leitor de tela ligado Vale até você sair da conta. Para desligar, aperte Super+Alt+S." "ligar em X-Tabula:XFCE"
+tem "notify-send -p -i preferences-desktop-accessibility Leitor de tela ligado Vale até você sair da conta. Para desligar, aperte Super+Alt+S." "ligar em X-Tabula:XFCE"
 # No notify-send at all: still fine.
 limpar
 mv "$bin/notify-send" "$raiz/notify-send"
@@ -163,7 +170,7 @@ desligar_com() { # ORIGEM BODY
     esperar 0 "desligar ($1)"
     tem "$DESLIGADO" "desligar ($1)"
     tem "systemctl --user --no-block stop speech-dispatcher.service" "desligar ($1) para a fala sem esperar"
-    tem "notify-send -i preferences-desktop-accessibility Leitor de tela desligado $2" "desligar ($1)"
+    tem "notify-send -p -i preferences-desktop-accessibility Leitor de tela desligado $2" "desligar ($1)"
     [ -e "$ORCA" ] && falha "desligar ($1): o Orca continuou"
 }
 desligar_com "tela-de-entrada" "Ele liga de novo na próxima entrada, porque está ligado na tela de entrada. Para desligar de vez, aperte Super+Alt+S na tela de entrada."
@@ -188,6 +195,27 @@ tem "systemctl --user --no-block stop speech-dispatcher.service" "desligar com o
 [ "$(chamadas | grep -e '^pgrep' -e '^pkill' -e '^systemctl' | tail -n 1 | cut -d' ' -f1)" = systemctl ] ||
     falha "desligar com o Orca teimoso: a fala parou antes do Orca"
 [ -e "$ORCA" ] && falha "desligar com o Orca teimoso: o Orca continuou"
+
+# Each notification takes the place of the last one (also the visual
+# module's: they share the id file); a broken id or no id is ignored.
+limpar
+: >"$ORCA"
+AMB="XDG_CURRENT_DESKTOP=XFCE"
+rodar desligar leitor
+AMB="XDG_CURRENT_DESKTOP=XFCE"
+rodar ligar leitor
+tem "notify-send -p -i preferences-desktop-accessibility -r 71 Leitor de tela ligado Vale até você sair da conta. Para desligar, aperte Super+Alt+S." "ligar logo depois de desligar substitui o aviso"
+[ "$(cat "$AVISO")" = 72 ] || falha "ligar depois de desligar: id guardado '$(cat "$AVISO")'"
+printf '12a\n' >"$AVISO"
+AMB="XDG_CURRENT_DESKTOP=XFCE"
+rodar ligar leitor
+tem "notify-send -p -i preferences-desktop-accessibility Leitor de tela ligado Vale até você sair da conta. Para desligar, aperte Super+Alt+S." "id quebrado não vai no -r"
+[ "$(cat "$AVISO")" = 73 ] || falha "id quebrado: id guardado '$(cat "$AVISO")'"
+AMB="XDG_CURRENT_DESKTOP=XFCE;MUDO=1"
+rodar ligar leitor
+esperar 0 "ligar sem id do servidor"
+[ "$(cat "$AVISO")" = 73 ] || falha "sem id do servidor: id guardado '$(cat "$AVISO")'"
+[ "$(stat -c %a "${AVISO%/*}")" = 700 ] || falha "pasta do id com modo $(stat -c %a "${AVISO%/*}")"
 
 # Outside Xfce: no notification, the rest the same.
 limpar

@@ -10,10 +10,21 @@ uid=$(id -u)
 rodando() { pgrep -u "$uid" -x orca >/dev/null 2>&1; }
 marcar() { gsettings set org.gnome.desktop.a11y.applications screen-reader-enabled "$1" >/dev/null 2>&1 || true; }
 xfce() { case ":${XDG_CURRENT_DESKTOP:-}:" in *:XFCE:*) return 0 ;; esac; return 1; }
+# avisar TITULO CORPO: a notification that takes the place of the last one
+# from tabula-acessibilidade in this session (the visual module shares the
+# same id file), so turning the reader off and on again quickly leaves one
+# notification instead of a stack. AVISO holds the id the notification server
+# gave; logind removes the folder at the end of the user's last session.
+AVISO=${XDG_RUNTIME_DIR:-/run/user/$uid}/tabula-acessibilidade/aviso
 avisar() {
     xfce || return 0
     command -v notify-send >/dev/null || return 0
-    notify-send -i preferences-desktop-accessibility "$1" "$2" >/dev/null 2>&1 || true
+    anterior=
+    { read -r anterior <"$AVISO"; } 2>/dev/null || true
+    case "$anterior" in "" | *[!0-9]*) ;; *) set -- -r "$anterior" "$@" ;; esac
+    novo=$(notify-send -p -i preferences-desktop-accessibility "$@" 2>/dev/null) || return 0
+    case "$novo" in "" | *[!0-9]*) return 0 ;; esac
+    (umask 077 && mkdir -p "${AVISO%/*}" && printf '%s\n' "$novo" >"$AVISO") 2>/dev/null || true
 }
 iniciar_orca() { setsid -f orca --replace >/dev/null 2>&1 </dev/null; }
 ligar() {

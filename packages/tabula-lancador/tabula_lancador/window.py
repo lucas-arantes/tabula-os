@@ -49,6 +49,12 @@ def docks() -> list[Gdk.Rectangle]:
     return [w.get_frame_extents() for w in stack or [] if w.get_type_hint() == Gdk.WindowTypeHint.DOCK]
 
 
+def account_name() -> str:
+    """This account's full name, as the login screen shows it, or its login name."""
+    entry = pwd.getpwuid(os.getuid())
+    return entry.pw_gecos.split(",")[0].strip() or entry.pw_name
+
+
 def free_bottom(area: Gdk.Rectangle, docked: list[Gdk.Rectangle]) -> int:
     """The bottom of the area, raised above the docks along its bottom edge.
 
@@ -68,8 +74,10 @@ class Notice(Gtk.Window):
     """The launcher's message in a small window of its own, above other apps.
 
     While GCompris or Tux Paint is in front (both full screen), the launcher
-    and its banner are behind it, but Super+Alt+S still works. A docked
-    Onboard covers the banner too.
+    and its banner are behind it, but Super+Alt+S still works. The notice
+    goes at the top middle of the screen: GCompris has its controls along
+    the bottom, and Tux Paint its tools on the sides and its colors along the
+    bottom, while the top middle is the activity or the drawing.
     """
 
     def __init__(self):
@@ -91,7 +99,7 @@ class Notice(Gtk.Window):
         self.add(self.label)
 
     def show_text(self, text: str) -> None:
-        """Shows the text across the bottom of the screen, above a docked Onboard."""
+        """Shows the text at the top middle of the screen, as wide as it needs."""
         # Hidden first, so a second message is announced too.
         self.hide()
         self.label.set_text(text)
@@ -101,10 +109,13 @@ class Notice(Gtk.Window):
         area = monitor.get_geometry() if monitor is not None else Gdk.Rectangle()
         if monitor is None:
             area.width, area.height = 1024, 768
-        height = self.get_preferred_height_for_width(area.width)[1]
-        self.set_size_request(area.width, height)
-        self.resize(area.width, height)
-        self.move(area.x, free_bottom(area, docks()) - height)
+        # Measured without the size of an earlier, longer message.
+        self.set_size_request(-1, -1)
+        width = min(self.get_preferred_width()[1], area.width)
+        height = self.get_preferred_height_for_width(width)[1]
+        self.set_size_request(width, height)
+        self.resize(width, height)
+        self.move(area.x + (area.width - width) // 2, area.y)
         self.show()
 
 
@@ -130,7 +141,8 @@ class LauncherWindow(Gtk.ApplicationWindow):
         self.connect("destroy", self._destroy_notice)
 
         root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
-        root.pack_start(self._build_top_bar(), False, False, 0)
+        self._top_bar = self._build_top_bar()
+        root.pack_start(self._top_bar, False, False, 0)
         self._holder = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         # Many apps, or large text with the dyslexia font, can make the tiles
         # taller than a 768-pixel screen: then they scroll, and tabbing to a
@@ -140,8 +152,12 @@ class LauncherWindow(Gtk.ApplicationWindow):
         self._scroller.add(self._holder)
         self._scroller.get_child().set_shadow_type(Gtk.ShadowType.NONE)
         root.pack_start(self._scroller, True, True, 0)
-        root.pack_end(self._build_message_area(), False, False, 0)
-        self.add(root)
+        # The banner goes over the launcher, so the tiles do not move when it
+        # comes and goes.
+        overlay = Gtk.Overlay()
+        overlay.add(root)
+        overlay.add_overlay(self._build_message_area())
+        self.add(overlay)
         self.rebuild_grid()
 
     # Layout
@@ -246,7 +262,9 @@ class LauncherWindow(Gtk.ApplicationWindow):
         return button
 
     def _build_message_area(self) -> Gtk.Widget:
-        self._revealer = Gtk.Revealer(transition_type=Gtk.RevealerTransitionType.SLIDE_UP)
+        # Never FILL: the overlay's window for it would take the clicks meant
+        # for the tiles and buttons under it, pass-through or not.
+        self._revealer = Gtk.Revealer(valign=Gtk.Align.END, transition_type=Gtk.RevealerTransitionType.SLIDE_UP)
         self._message = Gtk.Label()
         self._message.get_style_context().add_class("aviso")
         self._message.set_line_wrap(True)
@@ -338,7 +356,7 @@ class LauncherWindow(Gtk.ApplicationWindow):
         dialog = AccessibilityDialog(
             self,
             acessibilidade.read_state(),
-            account=pwd.getpwuid(os.getuid()).pw_name,
+            account=account_name(),
             live=session.is_live(),
             on_style=self.apply_state,
         )
@@ -366,25 +384,36 @@ class LauncherWindow(Gtk.ApplicationWindow):
         gdk_window = self.get_window()
         return gdk_window is not None and bool(gdk_window.get_state() & Gdk.WindowState.FOCUSED)
 
-    def banner_seen(self) -> bool:
-        """Whether the banner at the launcher's bottom edge can be seen.
-
-        Not when another app is in front, nor under a docked Onboard: the
-        launcher is full screen, so the dock covers its bottom edge.
-        """
-        if not self.in_front():
-            return False
+    def docked_keyboard(self) -> bool:
+        """Whether a docked Onboard covers the launcher's bottom edge (the launcher is full screen)."""
         place = self.get_window().get_frame_extents()
-        return free_bottom(place, docks()) == place.y + place.height
+        return free_bottom(place, docks()) < place.y + place.height
+
+    def _place_banner(self) -> None:
+        """Along the bottom edge, or under the top bar when a docked Onboard covers that edge.
+
+        Right above the dock the banner would cover the tiles' labels.
+        """
+        if self.docked_keyboard():
+            self._revealer.set_valign(Gtk.Align.START)
+            self._revealer.set_margin_top(self._top_bar.get_allocated_height())
+            self._revealer.set_transition_type(Gtk.RevealerTransitionType.SLIDE_DOWN)
+        else:
+            self._revealer.set_valign(Gtk.Align.END)
+            self._revealer.set_margin_top(0)
+            self._revealer.set_transition_type(Gtk.RevealerTransitionType.SLIDE_UP)
 
     def show_message(self, text: str) -> None:
-        # Only one of them at a time: the notice sits where the banner is, so
-        # an older message there would cover a newer one in the banner.
-        if self.banner_seen():
+        # The banner while the launcher is in front, the notice over another
+        # app. Only one of them at a time, so an older message does not stay
+        # in view next to a newer one.
+        if self.in_front():
             if self.notice is not None:
                 self.notice.hide()
             self._message.set_text(text)
             self._message.get_accessible().set_name(text)
+            if not self._revealer.get_reveal_child():
+                self._place_banner()
             self._revealer.set_reveal_child(True)
         else:
             self._revealer.set_reveal_child(False)

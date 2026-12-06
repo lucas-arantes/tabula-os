@@ -14,6 +14,10 @@ export LC_ALL=C.UTF-8
 REGISTRO=$raiz/chamadas
 RODANDO=$raiz/rodando
 export REGISTRO RODANDO
+# The module keeps the last notification id under XDG_RUNTIME_DIR: never the real one.
+XDG_RUNTIME_DIR=$raiz/run
+AVISO=$XDG_RUNTIME_DIR/tabula-acessibilidade/aviso
+export XDG_RUNTIME_DIR
 uid=$(id -u)
 
 falhou=0
@@ -40,9 +44,13 @@ stub pgrep 'read -r r <"$RODANDO" 2>/dev/null; [ "${r:-}" = sim ] || exit 1'
 stub setsid 'if [ "$*" = "-f onboard" ]; then echo sim >"$RODANDO"; fi'
 stub pkill 'echo nao >"$RODANDO"'
 stub gdbus ':'
-stub notify-send ':'
+# notify-send prints the id in $ID_AVISO (none when unset), like a server that
+# returns no id.
+stub notify-send 'if [ -n "${ID_AVISO:-}" ]; then echo "$ID_AVISO"; fi'
 stub onboard ':'
-for p in "$com" "$sem"; do ln -s "$(command -v id)" "$p/id"; done
+for p in "$com" "$sem"; do
+    for b in id mkdir; do ln -s "$(command -v "$b")" "$p/$b"; done
+done
 
 saida=$raiz/saida
 erro=$raiz/erro
@@ -96,7 +104,7 @@ rodar "$com" ligar
 esperar 0 "ligar"
 chamou "setsid -f onboard" "ligar inicia o Onboard"
 nao_chamou gdbus "ligar com o Onboard parado"
-chamou "notify-send -i onboard Teclado virtual ligado Vale até você sair da conta. Para desligar, aperte Ctrl+Super+O." \
+chamou "notify-send -p -i onboard Teclado virtual ligado Vale até você sair da conta. Para desligar, aperte Ctrl+Super+O." \
     "ligar avisa"
 
 limpar sim
@@ -123,15 +131,36 @@ nao_chamou notify-send "XDG_CURRENT_DESKTOP só parecido com XFCE"
 limpar nao
 desktop=ubuntu:XFCE
 rodar "$com" ligar
-chamou "notify-send -i onboard Teclado virtual ligado Vale até você sair da conta. Para desligar, aperte Ctrl+Super+O." \
+chamou "notify-send -p -i onboard Teclado virtual ligado Vale até você sair da conta. Para desligar, aperte Ctrl+Super+O." \
     "XFCE numa lista de ambientes"
+
+# The notice replaces the last accessibility notice (shared id file).
+limpar nao
+rm -rf "$XDG_RUNTIME_DIR"
+export ID_AVISO=41
+rodar "$com" ligar
+[ "$(cat "$AVISO" 2>/dev/null)" = 41 ] || falha "ligar guarda o id do aviso"
+[ "$(stat -c %a "${AVISO%/*}")" = 700 ] || falha "pasta do id do aviso não é 700"
+limpar sim
+ID_AVISO=42
+rodar "$com" desligar
+unset ID_AVISO
+chamou "notify-send -p -i onboard -r 41 Teclado virtual desligado" "desligar substitui o aviso anterior"
+[ "$(cat "$AVISO")" = 42 ] || falha "desligar guarda o id novo"
+limpar nao
+echo 'x7' >"$AVISO"
+rodar "$com" ligar
+chamou "notify-send -p -i onboard Teclado virtual ligado Vale até você sair da conta. Para desligar, aperte Ctrl+Super+O." \
+    "id estragado é ignorado"
+[ "$(cat "$AVISO")" = x7 ] || falha "servidor sem id: o arquivo não muda"
+rm -rf "$XDG_RUNTIME_DIR"
 
 # --- desligar ----------------------------------------------------------------------
 limpar sim
 rodar "$com" desligar
 esperar 0 "desligar"
 chamou "pkill -u $uid -x onboard" "desligar para o Onboard desta conta"
-chamou "notify-send -i onboard Teclado virtual desligado" "desligar avisa"
+chamou "notify-send -p -i onboard Teclado virtual desligado" "desligar avisa"
 [ "$(cat "$RODANDO")" = nao ] || falha "desligar: o Onboard continua rodando"
 limpar nao
 quebrado=pkill

@@ -7,10 +7,18 @@ set -u
 uid=$(id -u)
 rodando() { pgrep -u "$uid" -x onboard >/dev/null 2>&1; }
 xfce() { case ":${XDG_CURRENT_DESKTOP:-}:" in *:XFCE:*) return 0 ;; esac; return 1; }
+# Same notification slot as the leitor and visual modules: each new notice
+# replaces the last one instead of stacking.
+AVISO=${XDG_RUNTIME_DIR:-/run/user/$uid}/tabula-acessibilidade/aviso
 avisar() {
     xfce || return 0
     command -v notify-send >/dev/null || return 0
-    notify-send -i onboard "$@" >/dev/null 2>&1 || true
+    anterior=
+    { read -r anterior <"$AVISO"; } 2>/dev/null || true
+    case "$anterior" in "" | *[!0-9]*) ;; *) set -- -r "$anterior" "$@" ;; esac
+    novo=$(notify-send -p -i onboard "$@" 2>/dev/null) || return 0
+    case "$novo" in "" | *[!0-9]*) return 0 ;; esac
+    (umask 077 && mkdir -p "${AVISO%/*}" && printf '%s\n' "$novo" >"$AVISO") 2>/dev/null || true
 }
 iniciar_onboard() { setsid -f onboard >/dev/null 2>&1 </dev/null; }
 # A running Onboard may only be hidden (its own "hide" key): show it again.

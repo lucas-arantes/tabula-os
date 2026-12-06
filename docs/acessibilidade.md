@@ -13,9 +13,9 @@ O Tabula tem recursos para quem não enxerga, enxerga pouco, tem dislexia ou nã
 
 A tecla Super é a que tem o logotipo do Windows.
 
-- **Na tela de entrada** (onde se escolhe a conta): Super+Alt+S liga e desliga o leitor de tela. O menu Acessibilidade, no ícone de pessoa no alto da tela (ou com a tecla F10), tem Leitor de Tela, Teclado Virtual e Alto Contraste. Ctrl+H liga e desliga o alto contraste.
+- **Na tela de entrada** (onde se escolhe a conta): Super+Alt+S liga e desliga o leitor de tela. O menu Acessibilidade, no ícone de pessoa no alto da tela (ou com a tecla F10), tem Leitor de Tela, Teclado Virtual e Alto Contraste. Ctrl+H liga e desliga o alto contraste. Com ele ligado, a seta do botão de entrar quase não aparece, mas o botão funciona: clique nele ou aperte Enter.
 - **Na área de trabalho**: Super+Alt+S ou Ctrl+Super+Enter para o leitor de tela, Ctrl+Super+O para o teclado virtual, Super+Alt+C para o alto contraste e Super+Alt+T para o texto maior. No menu, procure "Leitor de tela", "Teclado virtual", "Alto contraste", "Texto maior" ou "Letra para dislexia".
-- **Na conta das crianças pequenas**: Super+Alt+S liga e desliga o leitor de tela, sem senha, e uma faixa no pé da tela avisa, mesmo com um jogo aberto ou com o teclado virtual ligado. Os outros recursos ficam no botão ACESSIBILIDADE, no alto da tela, à direita, que pede a senha de um adulto. Na janela da senha, o leitor de tela lê o título e o campo da senha, mas não lê a mensagem da janela nem avisa quando a senha está errada.
+- **Na conta das crianças pequenas**: Super+Alt+S liga e desliga o leitor de tela, sem senha, e um aviso na tela diz se ele ligou ou desligou, mesmo com um jogo aberto ou com o teclado virtual ligado. Os outros recursos ficam no botão ACESSIBILIDADE, no alto da tela, à direita, que pede a senha de um adulto. Na janela da senha, o leitor de tela lê o título e o campo da senha, mas não lê a mensagem da janela nem avisa quando a senha está errada.
 - **Pelo pendrive**: no menu que aparece ao ligar o computador, escolha "Experimentar o Tabula com acessibilidade" (tecla A). O leitor de tela, o alto contraste e o texto maior já começam ligados. Quem não enxerga o menu pode esperar a área de trabalho aparecer, um ou dois minutos depois, e apertar Super+Alt+S.
 
 O leitor de tela começa a falar alguns segundos depois de ligado. Se o Firefox já estava aberto, feche e abra de novo para ele ser lido. Programas que já estavam abertos também podem precisar ser abertos de novo para mudar de cor.
@@ -42,13 +42,13 @@ Alguém ligou o leitor de tela na tela de entrada, e ele continua ligado em toda
 - Se o computador entra direto numa conta, sem mostrar a tela de entrada, saia da conta para chegar nela. Na conta das crianças pequenas, use o botão SAIR, que pede a senha de um adulto.
 - Ou abra a Central da Escola, página Acessibilidade, e use "Desligar na tela de entrada".
 
-Dentro da conta, Super+Alt+S desliga só até a próxima entrada. Na conta das crianças pequenas, uma faixa no pé da tela diz quando o atalho ligou ou desligou o leitor.
+Dentro da conta, Super+Alt+S desliga só até a próxima entrada. Na conta das crianças pequenas, um aviso na tela diz quando o atalho ligou ou desligou o leitor.
 
 ## Teclado virtual
 
 O teclado virtual segue o teclado ABNT2. Ele tem ç, acentos e a tecla de \\ e |. A tecla de / e ? ao lado do Shift da direita não aparece: use AltGr+Q para / e AltGr+W para ?.
 
-Na conta das crianças pequenas, o teclado fica preso na parte de baixo da tela e não pode ser fechado por engano. O GCompris e o Tux Paint mostram o seu próprio teclado (no Tux Paint, na ferramenta de texto). Enquanto um dos dois está aberto, o teclado virtual se esconde, porque cobriria os botões de baixo do jogo. Ele volta quando o jogo fecha. Para trazê-lo antes, clique no ícone pequeno de teclado, no alto da tela, à esquerda.
+Na conta das crianças pequenas, o teclado fica preso na parte de baixo da tela e não pode ser fechado por engano: ele não tem as teclas de esconder e de mover. O GCompris e o Tux Paint mostram o seu próprio teclado (no Tux Paint, na ferramenta de texto). Enquanto um dos dois está aberto, o teclado virtual se esconde, porque cobriria os botões de baixo do jogo. Ele volta quando o jogo fecha. Para trazê-lo antes, clique no ícone pequeno de teclado, no alto da tela, à esquerda.
 
 ## Ver melhor
 

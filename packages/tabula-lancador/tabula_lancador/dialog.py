@@ -11,12 +11,15 @@ from __future__ import annotations
 import dataclasses
 from collections.abc import Callable
 
-from gi.repository import Gdk, GLib, Gtk
+import gi
 
-from . import acessibilidade
-from .acessibilidade import FEATURES, State
-from .i18n import _
-from .window import docks, free_bottom
+gi.require_version("Pango", "1.0")
+from gi.repository import Gdk, GLib, Gtk, Pango  # noqa: E402
+
+from . import acessibilidade  # noqa: E402
+from .acessibilidade import FEATURES, State  # noqa: E402
+from .i18n import _  # noqa: E402
+from .window import docks, free_bottom  # noqa: E402
 
 # Keep equal to the School Center's accessibility page (tests/acessibilidade
 # checks the titles' translations).
@@ -39,15 +42,36 @@ DETAILS = {
 }
 # Features the launcher shows by restyling itself; the others are programs.
 STYLE_FEATURES = ("contraste", "texto-grande", "dislexia")
-# Room left for the window manager's title bar, which grows with Texto maior.
-TITLE_BAR = 64
-# Text width in characters: one value for the floor and the ceiling, or GTK
-# sizes the window's height for the narrower width and leaves a gap.
-TEXT_CHARS = 48
+# Room left for the window manager's title bar: 32 pixels in the Tabula theme.
+# If it is taller, the margin under Close goes under the dock first.
+TITLE_BAR = 40
+# Text width in characters, at most: wide lines keep the dialog short enough
+# to fit above a docked Onboard on a 1024x768 screen. On a narrow screen, or
+# with larger or wider letters, fewer, so the dialog stays narrower than the
+# screen. One value for the floor and the ceiling, or GTK sizes the window's
+# height for the narrower width and leaves a gap.
+TEXT_CHARS = 70
+MIN_TEXT_CHARS = 30
+# What the dialog adds to a text's width (the switch, spacings, borders and
+# window frame), plus a margin on each side of the screen.
+AROUND_TEXT = 240
+# The note shares its line with Close, which is wider than a switch.
+FOOTER_FEWER_CHARS = 8
 # Onboard starts or stops a moment after its switch: how often and how long
 # the dialog looks for its dock to come or go.
 KEYBOARD_CHECK_MS = 500
 KEYBOARD_CHECKS = 12
+
+
+def _work_area(widget: Gtk.Widget) -> Gdk.Rectangle | None:
+    """The work area of the monitor showing the widget, or None when unknown."""
+    display = Gdk.Display.get_default()
+    if display is None:
+        return None
+    gdk_window = widget.get_window()
+    monitor = display.get_monitor_at_window(gdk_window) if gdk_window is not None else None
+    monitor = monitor or display.get_primary_monitor() or display.get_monitor(0)
+    return monitor.get_workarea() if monitor is not None else None
 
 
 def screen_height(widget: Gtk.Widget) -> int:
@@ -55,16 +79,27 @@ def screen_height(widget: Gtk.Widget) -> int:
 
     It leaves out a docked on-screen keyboard (see free_bottom).
     """
-    display = Gdk.Display.get_default()
-    if display is None:
-        return 768
-    gdk_window = widget.get_window()
-    monitor = display.get_monitor_at_window(gdk_window) if gdk_window is not None else None
-    monitor = monitor or display.get_primary_monitor() or display.get_monitor(0)
-    if monitor is None:
-        return 768
-    area = monitor.get_workarea()
-    return free_bottom(area, docks()) - area.y
+    area = _work_area(widget)
+    return free_bottom(area, docks()) - area.y if area is not None else 768
+
+
+def screen_width(widget: Gtk.Widget) -> int:
+    """Usable width of the monitor showing the widget (1024 when unknown)."""
+    area = _work_area(widget)
+    return area.width if area is not None else 1024
+
+
+def char_width(label: Gtk.Label) -> int:
+    """The label's letter width in pixels, as GTK measures width-chars."""
+    context = label.get_pango_context()
+    metrics = context.get_metrics(context.get_font_description(), context.get_language())
+    width = max(metrics.get_approximate_char_width(), metrics.get_approximate_digit_width())
+    return max(1, width // Pango.SCALE)
+
+
+def _set_chars(label: Gtk.Label, chars: int) -> None:
+    label.set_width_chars(chars)
+    label.set_max_width_chars(chars)
 
 
 class AccessibilityDialog(Gtk.Dialog):
@@ -78,19 +113,16 @@ class AccessibilityDialog(Gtk.Dialog):
     ):
         super().__init__(title=_("Accessibility"), transient_for=parent, modal=True)
         self.get_style_context().add_class("tabula-acessibilidade")
-        self.close_button = self.add_button(_("Close"), Gtk.ResponseType.CLOSE)
         self._parent = parent
         self._refit_queued = False
         self._room = 0
-        # A new text size changes the room the rows have. GTK restyles a
-        # little later and in several steps: fit once, after them.
-        self.close_button.connect("style-updated", self._queue_refit)
         self._state = state
         self._on_style = on_style
         self.switches: dict[str, Gtk.Switch] = {}
+        self._details: list[Gtk.Label] = []
 
-        rows = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
-        rows.set_border_width(16)
+        rows = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4, margin=16)
+        rows.set_margin_bottom(8)
         for feature in FEATURES:
             rows.pack_start(self._build_row(feature), False, False, 0)
         if live:
@@ -99,14 +131,8 @@ class AccessibilityDialog(Gtk.Dialog):
             footer_text = _("These choices are kept for the account {account} on this computer.").format(
                 account=account
             )
-        self.footer = Gtk.Label(label=footer_text, xalign=0)
-        self.footer.set_line_wrap(True)
-        self.footer.set_width_chars(TEXT_CHARS)
-        self.footer.set_max_width_chars(TEXT_CHARS)
-        self.footer.get_style_context().add_class("rodape")
-        rows.pack_start(self.footer, False, False, 8)
-        # With larger text the rows can be taller than a 768-pixel screen:
-        # they scroll, and the Close button stays in view.
+        # With larger text the rows can be taller than the room above a docked
+        # Onboard: they scroll, and the note and Close below them stay in view.
         self.scroller = Gtk.ScrolledWindow(propagate_natural_height=True, can_focus=False)
         self.scroller.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
         self.scroller.add(rows)
@@ -114,6 +140,23 @@ class AccessibilityDialog(Gtk.Dialog):
         # Tabbing to a switch below the fold scrolls it into view.
         rows.set_focus_vadjustment(self.scroller.get_vadjustment())
         self.get_content_area().pack_start(self.scroller, True, True, 0)
+
+        # The note and Close share the last line, which takes less height than
+        # a note above the button.
+        self.footer = Gtk.Label(label=footer_text, xalign=0)
+        self.footer.set_line_wrap(True)
+        self.footer.get_style_context().add_class("rodape")
+        self.close_button = Gtk.Button.new_with_mnemonic(_("Close"))
+        self.close_button.set_valign(Gtk.Align.CENTER)
+        self.close_button.connect("clicked", lambda _b: self.response(Gtk.ResponseType.CLOSE))
+        # A new text size changes the room the rows have. GTK restyles a
+        # little later and in several steps: fit once, after them.
+        self.close_button.connect("style-updated", self._queue_refit)
+        bottom = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=16)
+        bottom.get_style_context().add_class("fim")
+        bottom.pack_start(self.footer, True, True, 0)
+        bottom.pack_end(self.close_button, False, False, 0)
+        self.get_content_area().pack_end(bottom, False, False, 0)
         self.connect("show", self._focus_first_switch)
 
     def _build_row(self, feature: str) -> Gtk.Widget:
@@ -133,9 +176,8 @@ class AccessibilityDialog(Gtk.Dialog):
         title_label.set_mnemonic_widget(switch)
         detail_label = Gtk.Label(label=detail, xalign=0)
         detail_label.set_line_wrap(True)
-        detail_label.set_width_chars(TEXT_CHARS)
-        detail_label.set_max_width_chars(TEXT_CHARS)
         detail_label.get_style_context().add_class("detalhe")
+        self._details.append(detail_label)
         texts = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
         texts.pack_start(title_label, False, False, 0)
         texts.pack_start(detail_label, False, False, 0)
@@ -151,8 +193,17 @@ class AccessibilityDialog(Gtk.Dialog):
         self._fit_screen()
         Gtk.Dialog.do_show(self)
 
+    def _fit_width(self) -> None:
+        """Sets the texts' width: TEXT_CHARS, or fewer if the dialog would not fit the screen's width."""
+        room = (screen_width(self._parent) - AROUND_TEXT) // char_width(self.footer)
+        chars = max(MIN_TEXT_CHARS, min(TEXT_CHARS, room))
+        for label in self._details:
+            _set_chars(label, chars)
+        _set_chars(self.footer, chars - FOOTER_FEWER_CHARS)
+
     def _fit_screen(self) -> None:
         """Caps the rows' height so the whole dialog, title bar included, fits the screen."""
+        self._fit_width()
         self.scroller.set_max_content_height(-1)
         dialog = self.get_preferred_height()[1]
         rows = self.scroller.get_preferred_height()[1]
@@ -160,8 +211,9 @@ class AccessibilityDialog(Gtk.Dialog):
         room = self._room - TITLE_BAR - (dialog - rows)
         self.scroller.set_max_content_height(max(room, 120))
         if self.get_realized():
-            # A window GTK has shown keeps its size when its rows get less room.
-            self.resize(self.get_allocated_width(), self.get_preferred_height()[1])
+            # A window GTK has shown keeps its size when its texts get narrower
+            # or its rows get less room.
+            self.resize(self.get_preferred_width()[1], self.get_preferred_height()[1])
 
     def _queue_refit(self, *_args) -> None:
         if not self._refit_queued:

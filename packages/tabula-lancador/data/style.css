@@ -129,3 +129,8 @@
 .tabula-acessibilidade .titulo {
   font-weight: bold;
 }
+
+/* The last line: the note about where the choices are kept, and Close. */
+.tabula-acessibilidade .fim {
+  margin: 0 16px 16px 16px;
+}

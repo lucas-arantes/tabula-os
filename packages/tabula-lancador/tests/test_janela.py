@@ -2,8 +2,8 @@
 
 Needs GTK and a display (xvfb-run in CI); skipped without them. Strings are the
 English msgids: the translations folder is pointed at an empty one before the
-launcher is imported. The screen is taken as 1024 pixels wide (monitor_width),
-whatever the display's real size.
+launcher is imported. The screen is taken as 1024 pixels wide (monitor_width,
+and screen_width for the accessibility dialog), whatever the display's real size.
 """
 
 import os
@@ -102,6 +102,7 @@ def fake_a11y(monkeypatch):
     """tabula-acessibilidade installed, with every feature; nothing runs for real."""
     record = {"spawned": [], "saved": [], "revoked": 0, "save_answer": True, "state": State()}
     monkeypatch.setattr(window, "monitor_width", lambda: 1024)
+    monkeypatch.setattr(dialog, "screen_width", lambda widget: 1024)
     monkeypatch.setattr(acessibilidade, "available", lambda: True)
     monkeypatch.setattr(acessibilidade, "installed", lambda feature: True)
     monkeypatch.setattr(acessibilidade, "read_state", lambda *a: record["state"])
@@ -271,6 +272,7 @@ def test_dialog_fits_a_768_pixel_screen(application, fake_a11y, monkeypatch, var
         if not HAS_DYSLEXIA_FONT:
             pytest.skip("OpenDyslexic is not installed")
     monkeypatch.setattr(dialog, "screen_height", lambda widget: 768)
+    monkeypatch.setattr(dialog, "screen_width", lambda widget: 1024)
     main.apply_variants(VARIANT_STATES[variant])
     parent = Gtk.Window()
     dlg = AccessibilityDialog(parent, VARIANT_STATES[variant], "criancas", live=False, on_style=main.apply_variants)
@@ -279,12 +281,43 @@ def test_dialog_fits_a_768_pixel_screen(application, fake_a11y, monkeypatch, var
     # Room for the window manager's title bar; the rows scroll if they must.
     height = dlg.get_preferred_height()[1]
     assert height <= 768 - 40, f"{variant}: {height} px"
+    # Narrower than the screen, with a margin on each side.
+    assert dlg.get_allocated_width() <= 1024 - 64, f"{variant}: {dlg.get_allocated_width()} px"
     button = dlg.close_button.translate_coordinates(dlg, 0, 0)[1] + dlg.close_button.get_allocated_height()
     assert button <= dlg.get_allocated_height() <= 768 - 40
     # Larger text turned on in the dialog: it still fits.
     dlg.switches["texto-grande"].set_active(True)
     settle(0.1)
     assert dlg.get_preferred_height()[1] <= 768 - 40
+    dlg.destroy()
+    parent.destroy()
+    settle()
+
+
+def scrolled_out(dlg) -> float:
+    """How many pixels of the rows are scrolled out of view."""
+    adjustment = dlg.scroller.get_vadjustment()
+    return adjustment.get_upper() - adjustment.get_page_size()
+
+
+@pytest.mark.parametrize("width, height", [(1024, 768), (1280, 800)])
+def test_whole_dialog_fits_above_the_keyboard(application, fake_a11y, monkeypatch, width, height):
+    """With Onboard docked (205 px), every row, the note and Close fit above it, nothing scrolls."""
+    room = height - 205
+    monkeypatch.setattr(dialog, "screen_height", lambda widget: room)
+    monkeypatch.setattr(dialog, "screen_width", lambda widget: width)
+    parent = Gtk.Window()
+    dlg = AccessibilityDialog(
+        parent, State(keyboard=True), "Crianças pequenas", live=False, on_style=main.apply_variants
+    )
+    dlg.show_all()
+    settle(0.2)
+    assert scrolled_out(dlg) == 0
+    assert dlg.get_allocated_height() <= room - dialog.TITLE_BAR, dlg.get_allocated_height()
+    assert dlg.get_allocated_width() <= width - 64
+    for widget in (dlg.footer, dlg.close_button):
+        bottom = widget.translate_coordinates(dlg, 0, 0)[1] + widget.get_allocated_height()
+        assert widget.get_mapped() and bottom <= dlg.get_allocated_height()
     dlg.destroy()
     parent.destroy()
     settle()
@@ -308,8 +341,11 @@ def test_dialog_fits_above_a_keyboard_turned_on(application, fake_a11y, monkeypa
     settle(0.3)
     assert dlg.get_preferred_height()[1] <= 563 - 40
     assert dlg.get_allocated_height() <= 563 - 40
-    button = dlg.close_button.translate_coordinates(dlg, 0, 0)[1] + dlg.close_button.get_allocated_height()
-    assert button <= dlg.get_allocated_height()
+    # The rows scroll; the note and Close below them stay in view.
+    assert scrolled_out(dlg) > 0
+    for widget in (dlg.footer, dlg.close_button):
+        bottom = widget.translate_coordinates(dlg, 0, 0)[1] + widget.get_allocated_height()
+        assert bottom <= dlg.get_allocated_height()
     dlg.destroy()
     parent.destroy()
     settle()
@@ -370,7 +406,7 @@ def test_message_is_a_notification(make_window, monkeypatch):
 
 
 def test_message_over_another_app(make_window, monkeypatch):
-    """GCompris in front: the message shows in a window above it, above a docked Onboard."""
+    """GCompris in front: the message shows in a window above it, at the top middle of the screen."""
     win = make_window(3)
     monkeypatch.setattr(win, "in_front", lambda: False)
     monitor = window._primary_monitor().get_geometry()
@@ -388,12 +424,18 @@ def test_message_over_another_app(make_window, monkeypatch):
     assert accessible.get_name() == "Screen reader on. Press Super+Alt+S to turn it off."
     x, y = notice.get_position()
     width, height = notice.get_size()
-    assert (x, width) == (monitor.x, monitor.width)
-    assert y + height == monitor.height - 205
+    # As wide as the text, not the whole screen, in the middle of the top edge.
+    assert width < monitor.width - 200, width
+    assert x == monitor.x + (monitor.width - width) // 2
+    assert y == monitor.y and height < 100
     # A second message replaces the first, and both go after MESSAGE_SECONDS.
     win.show_message("Screen reader off.")
     settle(0.05)
     assert notice.label.get_text() == "Screen reader off." and notice.get_visible()
+    # A shorter message, a narrower notice, still in the middle.
+    shorter = notice.get_size()[0]
+    assert shorter < width
+    assert notice.get_position()[0] == monitor.x + (monitor.width - shorter) // 2
     assert win._message_timeout
     win._hide_message()
     assert not notice.get_visible()
@@ -401,28 +443,63 @@ def test_message_over_another_app(make_window, monkeypatch):
     assert win.notice is None
 
 
-def test_message_over_a_docked_keyboard(make_window, monkeypatch):
-    """The launcher in front, but Onboard docked over its bottom edge, where the banner is."""
+def banner_top(win) -> int:
+    return win._revealer.translate_coordinates(win, 0, 0)[1]
+
+
+def test_banner_does_not_move_the_tiles(make_window, monkeypatch):
+    """The banner goes over the launcher's bottom edge: the tiles stay where they are."""
     win = make_window(3)
+    win.resize(1024, 768)
+    settle(0.1)
+    monkeypatch.setattr(win, "in_front", lambda: True)
+    monkeypatch.setattr(window, "docks", lambda: [])
+    tile = tiles_in_order(win)[0]
+    before = tile.translate_coordinates(win, 0, 0)
+    # Hidden, it takes no room over the launcher, where it would take the clicks.
+    assert win._revealer.get_allocated_height() <= 1
+    win.show_message("Screen reader off.")
+    settle(0.5)
+    assert win._revealer.get_child_revealed()
+    assert tile.translate_coordinates(win, 0, 0) == before
+    assert banner_top(win) + win._revealer.get_allocated_height() == win.get_allocated_height()
+    assert win.notice is None
+
+
+def test_message_over_a_docked_keyboard(make_window, monkeypatch):
+    """The launcher in front, but Onboard docked over its bottom edge: the banner goes under the top bar."""
+    win = make_window(3)
+    win.resize(1024, 768)
+    settle(0.1)
     monkeypatch.setattr(win, "in_front", lambda: True)
     place = win.get_window().get_frame_extents()
     dock = rect(place.x, place.y + place.height - 205, place.width, 205)
     monkeypatch.setattr(window, "docks", lambda: [dock])
+    tile = tiles_in_order(win)[0]
+    before = tile.translate_coordinates(win, 0, 0)
     win.show_message("Screen reader off.")
-    settle(0.05)
-    assert not win._revealer.get_reveal_child()
-    assert win.notice.get_visible() and win.notice.label.get_text() == "Screen reader off."
-    # Onboard hidden or closed: the banner again, and the older notice goes,
-    # or it would cover the banner with the wrong message.
+    settle(0.5)
+    assert win._revealer.get_child_revealed() and win.notice is None
+    assert banner_top(win) == win._top_bar.get_allocated_height()
+    assert banner_top(win) + win._revealer.get_allocated_height() <= tile.translate_coordinates(win, 0, 0)[1]
+    assert tile.translate_coordinates(win, 0, 0) == before
+    # Onboard hidden or closed: the next message along the bottom edge again.
+    win._hide_message()
+    settle(0.5)
+    assert win._revealer.get_allocated_height() <= 1
     monkeypatch.setattr(window, "docks", lambda: [])
     win.show_message("Screen reader on. Press Super+Alt+S to turn it off.")
-    assert win._revealer.get_reveal_child()
-    assert not win.notice.get_visible()
-    # And the other way round: a notice takes the banner away.
+    settle(0.5)
+    assert banner_top(win) + win._revealer.get_allocated_height() == win.get_allocated_height()
+    # Another app in front: a notice takes the banner away, and back.
     monkeypatch.setattr(win, "in_front", lambda: False)
     win.show_message("Screen reader off.")
     assert not win._revealer.get_reveal_child()
     assert win.notice.get_visible()
+    monkeypatch.setattr(win, "in_front", lambda: True)
+    win.show_message("Screen reader on. Press Super+Alt+S to turn it off.")
+    assert win._revealer.get_reveal_child()
+    assert not win.notice.get_visible()
 
 
 @pytest.mark.parametrize(
@@ -479,7 +556,7 @@ def test_the_accessibility_dialog(make_window, fake_a11y, monkeypatch):
     # The current state, and the first switch that can change has the focus.
     assert [s.get_active() for s in switches] == [False, True, False, False, False]
     assert dialog.get_focus() is switches[1]
-    account = pwd.getpwuid(os.getuid()).pw_name
+    account = window.account_name()
     assert dialog.footer.get_text() == f"These choices are kept for the account {account} on this computer."
 
     # A change is saved, then applied: programs through the dispatcher, styles at once.
@@ -502,11 +579,27 @@ def test_the_accessibility_dialog(make_window, fake_a11y, monkeypatch):
     assert fake_a11y["spawned"][-1] == [acessibilidade.TOOL, "ligar", "texto-grande"]
     assert dialog.footer.get_text() == "Could not save this choice. It applies only until you leave."
 
-    # Closing forgets the password and goes back to the launcher.
-    dialog.response(Gtk.ResponseType.CLOSE)
+    # Closing forgets the password and goes back to the launcher. Close is a
+    # plain button next to the note, not one of the dialog's own buttons.
+    dialog.close_button.clicked()
     settle(0.05)
     assert fake_a11y["revoked"] == 1
     assert not [t for t in Gtk.Window.list_toplevels() if isinstance(t, AccessibilityDialog) and t.get_visible()]
+
+
+@pytest.mark.parametrize(
+    "gecos, name",
+    [
+        ("Crianças pequenas", "Crianças pequenas"),
+        ("Crianças pequenas,,,", "Crianças pequenas"),
+        ("", "criancas"),
+        (",,,", "criancas"),
+    ],
+)
+def test_account_name(monkeypatch, gecos, name):
+    entry = pwd.struct_passwd(("criancas", "x", 1001, 1001, gecos, "/home/criancas", "/bin/bash"))
+    monkeypatch.setattr(window.pwd, "getpwuid", lambda uid: entry)
+    assert window.account_name() == name
 
 
 def test_dialog_footer_when_live(application, fake_a11y):
