@@ -25,7 +25,10 @@ dbus-update-activation-environment --systemd XDG_CONFIG_DIRS XDG_CURRENT_DESKTOP
 xdg-user-dirs-update >/dev/null 2>&1 || true
 mkdir -p "$HOME/Meus Trabalhos"
 
-xfwm4 --compositor=off &
+# Without GTK's accessibility bridge: with it, xfwm4 exports an invisible
+# window that always says it is active, and Orca starts on it ("janela.")
+# instead of reading the launcher's first tile.
+NO_AT_BRIDGE=1 xfwm4 --compositor=off &
 wm=$!
 /usr/libexec/polkit-mate-authentication-agent-1 &
 agent=$!

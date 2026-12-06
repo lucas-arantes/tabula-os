@@ -1,0 +1,14 @@
+#!/bin/sh
+set -e
+
+# xfwm4's "not responding" dialog: Tabula's copy brings back the accessibility
+# bridge that xfwm4 itself starts without, then runs xfwm4's own copy.
+case "$1" in
+    install|upgrade)
+        dpkg-divert --quiet --package tabula-base \
+            --divert /usr/lib/x86_64-linux-gnu/xfce4/xfwm4/helper-dialog.orig \
+            --rename /usr/lib/x86_64-linux-gnu/xfce4/xfwm4/helper-dialog
+        ;;
+esac
+
+#DEBHELPER#

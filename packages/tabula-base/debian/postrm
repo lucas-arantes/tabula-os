@@ -1,6 +1,13 @@
 #!/bin/sh
 set -e
 
+case "$1" in
+    remove|purge|abort-install|disappear)
+        dpkg-divert --quiet --package tabula-base --rename \
+            --remove /usr/lib/x86_64-linux-gnu/xfce4/xfwm4/helper-dialog
+        ;;
+esac
+
 # Accounts created by tabula-configurar stay; on purge, its settings go.
 if [ "$1" = purge ]; then
     rm -f /etc/lightdm/lightdm.conf.d/70-tabula-contas.conf

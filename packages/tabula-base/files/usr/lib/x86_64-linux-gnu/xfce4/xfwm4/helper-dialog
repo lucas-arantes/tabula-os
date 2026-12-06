@@ -1,0 +1,8 @@
+#!/bin/sh
+# xfwm4 runs this to ask whether to end a program that stopped responding
+# (tabula-base diverts xfwm4's own copy to helper-dialog.orig). xfwm4 starts
+# without GTK's accessibility bridge (see /usr/libexec/tabula-base/xfwm4), and
+# this dialog inherits its environment: without the bridge the screen reader
+# would not see the question.
+unset NO_AT_BRIDGE
+exec /usr/lib/x86_64-linux-gnu/xfce4/xfwm4/helper-dialog.orig "$@"

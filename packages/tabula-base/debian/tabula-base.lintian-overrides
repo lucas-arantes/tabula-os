@@ -1,0 +1,3 @@
+# Tabula is amd64 only. This is the path of xfwm4's "not responding" dialog,
+# which tabula-base diverts (see preinst).
+tabula-base: triplet-dir-and-architecture-mismatch is for amd64 instead of all [usr/lib/x86_64-linux-gnu/]

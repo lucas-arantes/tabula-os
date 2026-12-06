@@ -2,7 +2,7 @@
 
 ## O que você precisa
 
-- O arquivo do Tabula (um `.iso` de cerca de 2,6 GB). A página de download ainda não está no ar.
+- O arquivo do Tabula (um `.iso` de cerca de 2,7 GB). A página de download ainda não está no ar.
 - Um pendrive de 8 GB ou mais. Tudo o que está nele será apagado.
 - Um computador de 64 bits com pelo menos 2 GB de memória e 32 GB de disco.
 

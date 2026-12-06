@@ -290,6 +290,31 @@ def test_dialog_fits_a_768_pixel_screen(application, fake_a11y, monkeypatch, var
     settle()
 
 
+def test_dialog_fits_above_a_keyboard_turned_on(application, fake_a11y, monkeypatch):
+    """Onboard docks a moment after its switch: the dialog shrinks so Close stays above it."""
+    room = {"height": 768}
+    monkeypatch.setattr(dialog, "screen_height", lambda widget: room["height"])
+    monkeypatch.setattr(dialog, "KEYBOARD_CHECK_MS", 50)
+    main.apply_variants(State(large_text=True))
+    parent = Gtk.Window()
+    dlg = AccessibilityDialog(parent, State(large_text=True), "criancas", live=False, on_style=main.apply_variants)
+    dlg.show_all()
+    settle(0.2)
+    before = dlg.get_allocated_height()
+    assert before > 563 - 40, "the test needs a dialog taller than the room above the keyboard"
+    dlg.switches["teclado"].set_active(True)
+    settle(0.1)
+    room["height"] = 563  # 768 minus Onboard's 205 px
+    settle(0.3)
+    assert dlg.get_preferred_height()[1] <= 563 - 40
+    assert dlg.get_allocated_height() <= 563 - 40
+    button = dlg.close_button.translate_coordinates(dlg, 0, 0)[1] + dlg.close_button.get_allocated_height()
+    assert button <= dlg.get_allocated_height()
+    dlg.destroy()
+    parent.destroy()
+    settle()
+
+
 def test_restyling_keeps_open_tiles_and_focus(make_window):
     win = make_window(3)
     win._set_open("app2.desktop", True)
@@ -327,13 +352,98 @@ def test_high_contrast_and_back(make_window):
     assert Gtk.Settings.get_default().props.gtk_theme_name != "HighContrast"
 
 
+def rect(x: int, y: int, width: int, height: int) -> Gdk.Rectangle:
+    r = Gdk.Rectangle()
+    r.x, r.y, r.width, r.height = x, y, width, height
+    return r
+
+
 # T-W7
-def test_message_is_a_notification(make_window):
+def test_message_is_a_notification(make_window, monkeypatch):
     win = make_window(3)
+    monkeypatch.setattr(win, "in_front", lambda: True)
     assert win._message.get_accessible().get_role() == Atk.Role.NOTIFICATION
     win.show_message("Screen reader off.")
     assert win._message.get_accessible().get_name() == "Screen reader off."
     assert win._revealer.get_reveal_child()
+    assert win.notice is None
+
+
+def test_message_over_another_app(make_window, monkeypatch):
+    """GCompris in front: the message shows in a window above it, above a docked Onboard."""
+    win = make_window(3)
+    monkeypatch.setattr(win, "in_front", lambda: False)
+    monitor = window._primary_monitor().get_geometry()
+    monkeypatch.setattr(window, "docks", lambda: [rect(0, monitor.height - 205, monitor.width, 205)])
+    win.show_message("Screen reader on. Press Super+Alt+S to turn it off.")
+    settle(0.1)
+    notice = win.notice
+    assert not win._revealer.get_reveal_child()
+    assert notice.get_visible() and not notice.get_decorated()
+    assert notice.get_type_hint() == Gdk.WindowTypeHint.NOTIFICATION
+    assert not notice.get_accept_focus() and not notice.get_focus_on_map()
+    assert "aviso" in classes(notice.label)
+    accessible = notice.label.get_accessible()
+    assert accessible.get_role() == Atk.Role.NOTIFICATION
+    assert accessible.get_name() == "Screen reader on. Press Super+Alt+S to turn it off."
+    x, y = notice.get_position()
+    width, height = notice.get_size()
+    assert (x, width) == (monitor.x, monitor.width)
+    assert y + height == monitor.height - 205
+    # A second message replaces the first, and both go after MESSAGE_SECONDS.
+    win.show_message("Screen reader off.")
+    settle(0.05)
+    assert notice.label.get_text() == "Screen reader off." and notice.get_visible()
+    assert win._message_timeout
+    win._hide_message()
+    assert not notice.get_visible()
+    win.destroy()
+    assert win.notice is None
+
+
+def test_message_over_a_docked_keyboard(make_window, monkeypatch):
+    """The launcher in front, but Onboard docked over its bottom edge, where the banner is."""
+    win = make_window(3)
+    monkeypatch.setattr(win, "in_front", lambda: True)
+    place = win.get_window().get_frame_extents()
+    dock = rect(place.x, place.y + place.height - 205, place.width, 205)
+    monkeypatch.setattr(window, "docks", lambda: [dock])
+    win.show_message("Screen reader off.")
+    settle(0.05)
+    assert not win._revealer.get_reveal_child()
+    assert win.notice.get_visible() and win.notice.label.get_text() == "Screen reader off."
+    # Onboard hidden or closed: the banner again, and the older notice goes,
+    # or it would cover the banner with the wrong message.
+    monkeypatch.setattr(window, "docks", lambda: [])
+    win.show_message("Screen reader on. Press Super+Alt+S to turn it off.")
+    assert win._revealer.get_reveal_child()
+    assert not win.notice.get_visible()
+    # And the other way round: a notice takes the banner away.
+    monkeypatch.setattr(win, "in_front", lambda: False)
+    win.show_message("Screen reader off.")
+    assert not win._revealer.get_reveal_child()
+    assert win.notice.get_visible()
+
+
+@pytest.mark.parametrize(
+    "docks, bottom",
+    [
+        ([], 800),
+        ([rect(0, 595, 1280, 205)], 595),  # Onboard docked at the bottom
+        ([rect(100, 700, 400, 100)], 700),  # a narrower dock still covers part of the bottom
+        ([rect(0, 0, 60, 800)], 800),  # a dock down the left side
+        ([rect(0, 0, 1280, 30)], 800),  # a panel at the top
+        ([rect(1280, 595, 1280, 205)], 800),  # on the next monitor
+        ([rect(0, 500, 1280, 100)], 800),  # floating, not along the bottom edge
+    ],
+)
+def test_free_bottom(docks, bottom):
+    assert window.free_bottom(rect(0, 0, 1280, 800), docks) == bottom
+
+
+def test_free_bottom_of_a_work_area_without_the_dock():
+    # The work area already leaves the dock out: nothing more is taken.
+    assert window.free_bottom(rect(0, 0, 1280, 595), [rect(0, 595, 1280, 205)]) == 595
 
 
 # T-W8
@@ -466,6 +576,7 @@ def test_screen_reader_key(make_window, fake_a11y, monkeypatch):
 
 def test_screen_reader_key_shows_a_banner(make_window, fake_a11y, monkeypatch):
     win = make_window(3)
+    monkeypatch.setattr(win, "in_front", lambda: True)
     answers = iter([True, False])
     toggles = []
 

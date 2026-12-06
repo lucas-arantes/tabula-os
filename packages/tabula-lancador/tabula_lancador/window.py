@@ -39,6 +39,75 @@ def monitor_width() -> int:
     return monitor.get_geometry().width if monitor is not None else 1024
 
 
+def docks() -> list[Gdk.Rectangle]:
+    """Where the window manager's dock windows are, such as a docked Onboard.
+
+    A hidden Onboard is not in the window manager's list, so it is not here.
+    """
+    screen = Gdk.Screen.get_default()
+    stack = screen.get_window_stack() if screen is not None else None
+    return [w.get_frame_extents() for w in stack or [] if w.get_type_hint() == Gdk.WindowTypeHint.DOCK]
+
+
+def free_bottom(area: Gdk.Rectangle, docked: list[Gdk.Rectangle]) -> int:
+    """The bottom of the area, raised above the docks along its bottom edge.
+
+    Under xfwm4 the work area leaves out a docked Onboard only while no
+    full-screen window (such as the launcher) is active, so the docks are
+    looked at here too.
+    """
+    bottom = area.y + area.height
+    for dock in docked:
+        across = dock.x < area.x + area.width and dock.x + dock.width > area.x
+        if across and area.y < dock.y < bottom <= dock.y + dock.height:
+            bottom = dock.y
+    return bottom
+
+
+class Notice(Gtk.Window):
+    """The launcher's message in a small window of its own, above other apps.
+
+    While GCompris or Tux Paint is in front (both full screen), the launcher
+    and its banner are behind it, but Super+Alt+S still works. A docked
+    Onboard covers the banner too.
+    """
+
+    def __init__(self):
+        super().__init__()
+        self.get_style_context().add_class("tabula-lancador")
+        self.set_decorated(False)
+        # xfwm4 keeps notification windows above full-screen ones.
+        self.set_type_hint(Gdk.WindowTypeHint.NOTIFICATION)
+        self.set_keep_above(True)
+        self.set_accept_focus(False)
+        self.set_focus_on_map(False)
+        self.set_skip_taskbar_hint(True)
+        self.set_skip_pager_hint(True)
+        self.label = Gtk.Label()
+        self.label.get_style_context().add_class("aviso")
+        self.label.set_line_wrap(True)
+        # The same role as the banner, so screen readers announce it the same way.
+        self.label.get_accessible().set_role(Atk.Role.NOTIFICATION)
+        self.add(self.label)
+
+    def show_text(self, text: str) -> None:
+        """Shows the text across the bottom of the screen, above a docked Onboard."""
+        # Hidden first, so a second message is announced too.
+        self.hide()
+        self.label.set_text(text)
+        self.label.get_accessible().set_name(text)
+        self.label.show()
+        monitor = _primary_monitor()
+        area = monitor.get_geometry() if monitor is not None else Gdk.Rectangle()
+        if monitor is None:
+            area.width, area.height = 1024, 768
+        height = self.get_preferred_height_for_width(area.width)[1]
+        self.set_size_request(area.width, height)
+        self.resize(area.width, height)
+        self.move(area.x, free_bottom(area, docks()) - height)
+        self.show()
+
+
 class LauncherWindow(Gtk.ApplicationWindow):
     def __init__(self, application: Gtk.Application, apps: list[App], windowed: bool = False):
         super().__init__(application=application, title=_("Tabula Kids"))
@@ -49,6 +118,7 @@ class LauncherWindow(Gtk.ApplicationWindow):
         self._grid: Gtk.Grid | None = None
         self._runner = AppRunner(on_exit=self._app_exited)
         self._message_timeout = 0
+        self.notice: Notice | None = None
         self.exit_allowed = False
 
         if not windowed:
@@ -57,6 +127,7 @@ class LauncherWindow(Gtk.ApplicationWindow):
         else:
             self.set_default_size(1024, 700)
         self.connect("delete-event", self._on_delete)
+        self.connect("destroy", self._destroy_notice)
 
         root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         root.pack_start(self._build_top_bar(), False, False, 0)
@@ -286,15 +357,52 @@ class LauncherWindow(Gtk.ApplicationWindow):
         main.apply_variants(state)
         self.rebuild_grid()
 
+    def in_front(self) -> bool:
+        """Whether the window manager has the launcher in front, with the focus.
+
+        Not is_active(): GTK reports the launcher inactive while Keybinder's
+        key grab lasts, which is when Super+Alt+S is pressed.
+        """
+        gdk_window = self.get_window()
+        return gdk_window is not None and bool(gdk_window.get_state() & Gdk.WindowState.FOCUSED)
+
+    def banner_seen(self) -> bool:
+        """Whether the banner at the launcher's bottom edge can be seen.
+
+        Not when another app is in front, nor under a docked Onboard: the
+        launcher is full screen, so the dock covers its bottom edge.
+        """
+        if not self.in_front():
+            return False
+        place = self.get_window().get_frame_extents()
+        return free_bottom(place, docks()) == place.y + place.height
+
     def show_message(self, text: str) -> None:
-        self._message.set_text(text)
-        self._message.get_accessible().set_name(text)
-        self._revealer.set_reveal_child(True)
+        # Only one of them at a time: the notice sits where the banner is, so
+        # an older message there would cover a newer one in the banner.
+        if self.banner_seen():
+            if self.notice is not None:
+                self.notice.hide()
+            self._message.set_text(text)
+            self._message.get_accessible().set_name(text)
+            self._revealer.set_reveal_child(True)
+        else:
+            self._revealer.set_reveal_child(False)
+            if self.notice is None:
+                self.notice = Notice()
+            self.notice.show_text(text)
         if self._message_timeout:
             GLib.source_remove(self._message_timeout)
         self._message_timeout = GLib.timeout_add_seconds(MESSAGE_SECONDS, self._hide_message)
 
     def _hide_message(self) -> bool:
         self._revealer.set_reveal_child(False)
+        if self.notice is not None:
+            self.notice.hide()
         self._message_timeout = 0
         return GLib.SOURCE_REMOVE
+
+    def _destroy_notice(self, *_args) -> None:
+        if self.notice is not None:
+            self.notice.destroy()
+            self.notice = None

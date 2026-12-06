@@ -162,7 +162,7 @@ desligar_com() { # ORIGEM BODY
     rodar desligar leitor
     esperar 0 "desligar ($1)"
     tem "$DESLIGADO" "desligar ($1)"
-    tem "systemctl --user stop speech-dispatcher.service" "desligar ($1) para a fala"
+    tem "systemctl --user --no-block stop speech-dispatcher.service" "desligar ($1) para a fala sem esperar"
     tem "notify-send -i preferences-desktop-accessibility Leitor de tela desligado $2" "desligar ($1)"
     [ -e "$ORCA" ] && falha "desligar ($1): o Orca continuou"
 }
@@ -183,7 +183,10 @@ rodar desligar leitor
 esperar 0 "desligar com o Orca teimoso"
 tem "pkill -TERM -u $uid -x orca" "desligar com o Orca teimoso"
 vezes "^sleep 0.5" 10 "desligar espera 5 segundos"
-tem "systemctl --user stop speech-dispatcher.service" "desligar com o Orca teimoso"
+tem "systemctl --user --no-block stop speech-dispatcher.service" "desligar com o Orca teimoso"
+# Speech stops after Orca is gone, so nothing Orca says last is left playing.
+[ "$(chamadas | grep -e '^pgrep' -e '^pkill' -e '^systemctl' | tail -n 1 | cut -d' ' -f1)" = systemctl ] ||
+    falha "desligar com o Orca teimoso: a fala parou antes do Orca"
 [ -e "$ORCA" ] && falha "desligar com o Orca teimoso: o Orca continuou"
 
 # Outside Xfce: no notification, the rest the same.

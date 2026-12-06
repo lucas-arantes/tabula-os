@@ -42,6 +42,9 @@ SHARED_LOCKS = (
     "browser.newtabpage.activity-stream.feeds.topsites",
 )
 HOMEPAGE = "browser.startup.homepage"
+# Every account, outside the shared-account branch: pages follow GTK's
+# HighContrast theme (0), while staying a user choice (a default, not locked).
+DEFAULTS = {"browser.display.document_color_use": 0}
 NEVER_IN_POLICIES = (
     "Homepage",
     "BlockAboutConfig",
@@ -254,16 +257,18 @@ def test_shared_account(conta, inicio):
     assert out["locked"] == expected
     assert "browser.startup.page" not in out["locked"]
     assert out["user"] == {}
+    assert out["defaults"] == DEFAULTS
 
 
 @needs_node
 @pytest.mark.parametrize("env", [{"USER": "professora"}, {}], ids=["adulto", "sem-USER"])
-def test_adult_gets_nothing(env):
+def test_adult_gets_no_locks(env):
     out = run_ok(env)
     assert out["threw"] is None
     assert out["errors"] == []
     assert out["locked"] == {}
     assert out["user"] == {}
+    assert out["defaults"] == DEFAULTS
 
 
 @needs_node
@@ -272,6 +277,21 @@ def test_odd_user_names(conta):
     out = run_ok({"USER": conta})
     assert out["threw"] is None
     assert out["locked"] == {}
+    assert out["defaults"] == DEFAULTS
+
+
+@needs_node
+def test_high_contrast_default_survives_a_throw():
+    # The default sits outside the try block: a failing lookup for the shared
+    # accounts must not take the high-contrast page colours with it.
+    cfg = CFG.read_text(encoding="ascii").replace('getenv("USER")', 'getenv("USER").nada.nada', 1)
+    assert cfg != CFG.read_text(encoding="ascii")
+    proc = run_cfg(cfg, {"USER": "alunos-medio"})
+    assert proc.returncode == 0, proc.stderr
+    out = json.loads(proc.stdout)
+    assert out["threw"] is None
+    assert out["locked"] == {}
+    assert out["defaults"] == DEFAULTS
 
 
 @needs_node
@@ -296,7 +316,9 @@ def test_policies_untouched():
         assert key not in policies, f"policies.json must not set {key}: it applies to every account"
     locked = cfg_locked_names()
     assert set(SHARED_LOCKS) | {HOMEPAGE} == locked
-    assert not set(policies.get("Preferences", {})) & locked, "policies.json Preferences overlap tabula.cfg"
+    assert not set(DEFAULTS) & locked, "the high-contrast default must stay changeable"
+    overlap = set(policies.get("Preferences", {})) & (locked | set(DEFAULTS))
+    assert not overlap, "policies.json Preferences overlap tabula.cfg"
     assert policies.get("DNSOverHTTPS", {}).get("Fallback") is not False
 
 

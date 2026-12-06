@@ -13,7 +13,7 @@ O Tabula segue o [Versionamento Semântico 2.0.0](https://semver.org/lang/pt-BR/
 - Tempo de tela no modo casa: limite diário para as contas das crianças, definido na Central da Escola (timekpr-next). Os avisos dizem em português quanto tempo falta, como "Tempo restante: 0 horas, 4 minutos e 59 segundos", ficam 10 segundos na tela e não se acumulam. O relógio do computador passa a ser acertado pela internet.
 - Nas contas do Fundamental e do Médio, o Firefox abre numa página inicial do Tabula, que funciona sem internet. Essas contas não podem trocar a página inicial, e nem elas nem a conta das crianças pequenas abrem as configurações avançadas (about:config). A conta do adulto continua sem travas.
 - Leitor de tela Orca com a voz brasileira Letícia, que funciona sem internet. Super+Alt+S liga e desliga na tela de entrada e em todas as contas, e o menu do pendrive tem a opção "Experimentar o Tabula com acessibilidade".
-- Teclado virtual, alto contraste, texto maior e letra para dislexia, com atalhos parecidos com os do Windows.
+- Teclado virtual, alto contraste, texto maior e letra para dislexia, com atalhos parecidos com os do Windows. O Firefox e o LibreOffice seguem o alto contraste. No modo Infantil, o teclado virtual se esconde enquanto o GCompris ou o Tux Paint está aberto, porque os dois mostram o seu próprio teclado.
 - Página Acessibilidade na Central da Escola: o adulto escolhe o que cada conta liga sozinha ao entrar, e a escolha continua valendo no modo laboratório. No modo Infantil, o botão ACESSIBILIDADE faz o mesmo com a senha de um adulto.
 - O Firefox vem com a extensão VLibras, que traduz textos para a Libras. Ela precisa de internet e manda só o texto escolhido para o serviço VLibras do governo.
 

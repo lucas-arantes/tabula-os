@@ -31,7 +31,14 @@ desligar() {
     i=0
     while rodando && [ "$i" -lt 10 ]; do sleep 0.5; i=$((i + 1)); done
     if rodando; then pkill -TERM -u "$uid" -x orca; fi
-    systemctl --user stop speech-dispatcher.service >/dev/null 2>&1 || true
+    # Stop what Orca left in speech-dispatcher's queue, without waiting for the
+    # stop to finish: speech-dispatcher can hang on SIGTERM until systemd kills
+    # it (TimeoutStopSec in tabula-voz.conf), and the kid launcher shows its
+    # banner (and takes the next Super+Alt+S) only when this returns. The stop
+    # job still runs at once. A ligar soon after still gets speech: Orca's
+    # connection waits on speech-dispatcher.socket, which starts the service
+    # again once the stop is done.
+    systemctl --user --no-block stop speech-dispatcher.service >/dev/null 2>&1 || true
     o=$(tabula-acessibilidade origem leitor 2>/dev/null)
     case " $o " in
         *" tela-de-entrada "*) c="Ele liga de novo na próxima entrada, porque está ligado na tela de entrada. Para desligar de vez, aperte Super+Alt+S na tela de entrada." ;;

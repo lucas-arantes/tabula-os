@@ -1,0 +1,10 @@
+#!/bin/bash
+# xfwm4 for the Xfce sessions (xdg-tabula's xfce4-session.xml starts this
+# instead of plain xfwm4), without GTK's accessibility bridge. With the bridge,
+# xfwm4 exports an invisible 5x5 window that always says it is active, and
+# Orca starts on it: it says "janela." instead of reading the window that has
+# the focus. Orca follows window changes and Alt+Tab through the windows
+# themselves, so it loses nothing.
+# xfwm4 gives the session manager its own name as the command that restarts
+# it, so it gets this script's path: after a crash it comes back through here.
+NO_AT_BRIDGE=1 exec -a /usr/libexec/tabula-base/xfwm4 /usr/bin/xfwm4 "$@"

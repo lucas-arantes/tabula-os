@@ -15,7 +15,7 @@ A tecla Super é a que tem o logotipo do Windows.
 
 - **Na tela de entrada** (onde se escolhe a conta): Super+Alt+S liga e desliga o leitor de tela. O menu Acessibilidade, no ícone de pessoa no alto da tela (ou com a tecla F10), tem Leitor de Tela, Teclado Virtual e Alto Contraste. Ctrl+H liga e desliga o alto contraste.
 - **Na área de trabalho**: Super+Alt+S ou Ctrl+Super+Enter para o leitor de tela, Ctrl+Super+O para o teclado virtual, Super+Alt+C para o alto contraste e Super+Alt+T para o texto maior. No menu, procure "Leitor de tela", "Teclado virtual", "Alto contraste", "Texto maior" ou "Letra para dislexia".
-- **Na conta das crianças pequenas**: Super+Alt+S liga e desliga o leitor de tela, sem senha, e uma faixa no pé da tela avisa. Os outros recursos ficam no botão ACESSIBILIDADE, no alto da tela, à direita, que pede a senha de um adulto.
+- **Na conta das crianças pequenas**: Super+Alt+S liga e desliga o leitor de tela, sem senha, e uma faixa no pé da tela avisa, mesmo com um jogo aberto ou com o teclado virtual ligado. Os outros recursos ficam no botão ACESSIBILIDADE, no alto da tela, à direita, que pede a senha de um adulto. Na janela da senha, o leitor de tela lê o título e o campo da senha, mas não lê a mensagem da janela nem avisa quando a senha está errada.
 - **Pelo pendrive**: no menu que aparece ao ligar o computador, escolha "Experimentar o Tabula com acessibilidade" (tecla A). O leitor de tela, o alto contraste e o texto maior já começam ligados. Quem não enxerga o menu pode esperar a área de trabalho aparecer, um ou dois minutos depois, e apertar Super+Alt+S.
 
 O leitor de tela começa a falar alguns segundos depois de ligado. Se o Firefox já estava aberto, feche e abra de novo para ele ser lido. Programas que já estavam abertos também podem precisar ser abertos de novo para mudar de cor.
@@ -46,17 +46,19 @@ Dentro da conta, Super+Alt+S desliga só até a próxima entrada. Na conta das c
 
 ## Teclado virtual
 
-O teclado virtual segue o teclado ABNT2.
+O teclado virtual segue o teclado ABNT2. Ele tem ç, acentos e a tecla de \\ e |. A tecla de / e ? ao lado do Shift da direita não aparece: use AltGr+Q para / e AltGr+W para ?.
 
-Na conta das crianças pequenas, o teclado fica preso na parte de baixo da tela, por cima dos jogos, e não pode ser fechado por engano. O Tux Paint mostra o seu próprio teclado na ferramenta de texto.
+Na conta das crianças pequenas, o teclado fica preso na parte de baixo da tela e não pode ser fechado por engano. O GCompris e o Tux Paint mostram o seu próprio teclado (no Tux Paint, na ferramenta de texto). Enquanto um dos dois está aberto, o teclado virtual se esconde, porque cobriria os botões de baixo do jogo. Ele volta quando o jogo fecha. Para trazê-lo antes, clique no ícone pequeno de teclado, no alto da tela, à esquerda.
 
 ## Ver melhor
 
-- O alto contraste usa o tema de alto contraste do próprio sistema, o mesmo da tela de entrada. GCompris e Tux Paint não mudam.
+- O alto contraste usa o tema de alto contraste do próprio sistema, o mesmo da tela de entrada. O Firefox e o LibreOffice seguem esse tema, e as páginas do Firefox também mudam de cor. GCompris e Tux Paint não mudam.
 - O texto maior deixa as letras cerca de 25% maiores, além do cursor do mouse e dos títulos das janelas.
 - A letra para dislexia muda a letra dos menus e das janelas. Páginas da internet e documentos continuam com a letra deles. No GCompris, a letra se escolhe nas configurações do próprio GCompris.
 
 Quando você desliga um desses recursos, a aparência que a conta tinha antes volta.
+
+Para ver um pedaço da tela de perto, segure a tecla Alt e gire a roda do mouse. Gire para o outro lado para voltar. Isso não funciona na conta das crianças pequenas.
 
 ## Libras (VLibras)
 

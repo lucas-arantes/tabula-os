@@ -4,4 +4,14 @@
   <property name="general" type="empty">
     <property name="SaveOnExit" type="bool" value="false"/>
   </property>
+  <!-- The window manager starts without the accessibility bridge (see
+       /usr/libexec/tabula-base/xfwm4). Xfconf merges this with Xfce's own
+       file, so the other clients of the session stay as they are. -->
+  <property name="sessions" type="empty">
+    <property name="Failsafe" type="empty">
+      <property name="Client0_Command" type="array">
+        <value type="string" value="/usr/libexec/tabula-base/xfwm4"/>
+      </property>
+    </property>
+  </property>
 </channel>

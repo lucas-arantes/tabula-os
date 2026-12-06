@@ -16,6 +16,7 @@ from gi.repository import Gdk, GLib, Gtk
 from . import acessibilidade
 from .acessibilidade import FEATURES, State
 from .i18n import _
+from .window import docks, free_bottom
 
 # Keep equal to the School Center's accessibility page (tests/acessibilidade
 # checks the titles' translations).
@@ -43,12 +44,16 @@ TITLE_BAR = 64
 # Text width in characters: one value for the floor and the ceiling, or GTK
 # sizes the window's height for the narrower width and leaves a gap.
 TEXT_CHARS = 48
+# Onboard starts or stops a moment after its switch: how often and how long
+# the dialog looks for its dock to come or go.
+KEYBOARD_CHECK_MS = 500
+KEYBOARD_CHECKS = 12
 
 
 def screen_height(widget: Gtk.Widget) -> int:
     """Usable height of the monitor showing the widget (768 when unknown).
 
-    The work area leaves out a docked on-screen keyboard.
+    It leaves out a docked on-screen keyboard (see free_bottom).
     """
     display = Gdk.Display.get_default()
     if display is None:
@@ -56,7 +61,10 @@ def screen_height(widget: Gtk.Widget) -> int:
     gdk_window = widget.get_window()
     monitor = display.get_monitor_at_window(gdk_window) if gdk_window is not None else None
     monitor = monitor or display.get_primary_monitor() or display.get_monitor(0)
-    return monitor.get_workarea().height if monitor is not None else 768
+    if monitor is None:
+        return 768
+    area = monitor.get_workarea()
+    return free_bottom(area, docks()) - area.y
 
 
 class AccessibilityDialog(Gtk.Dialog):
@@ -73,6 +81,7 @@ class AccessibilityDialog(Gtk.Dialog):
         self.close_button = self.add_button(_("Close"), Gtk.ResponseType.CLOSE)
         self._parent = parent
         self._refit_queued = False
+        self._room = 0
         # A new text size changes the room the rows have. GTK restyles a
         # little later and in several steps: fit once, after them.
         self.close_button.connect("style-updated", self._queue_refit)
@@ -147,8 +156,12 @@ class AccessibilityDialog(Gtk.Dialog):
         self.scroller.set_max_content_height(-1)
         dialog = self.get_preferred_height()[1]
         rows = self.scroller.get_preferred_height()[1]
-        room = screen_height(self._parent) - TITLE_BAR - (dialog - rows)
+        self._room = screen_height(self._parent)
+        room = self._room - TITLE_BAR - (dialog - rows)
         self.scroller.set_max_content_height(max(room, 120))
+        if self.get_realized():
+            # A window GTK has shown keeps its size when its rows get less room.
+            self.resize(self.get_allocated_width(), self.get_preferred_height()[1])
 
     def _queue_refit(self, *_args) -> None:
         if not self._refit_queued:
@@ -160,6 +173,19 @@ class AccessibilityDialog(Gtk.Dialog):
         if self.get_visible():
             self._fit_screen()
         return GLib.SOURCE_REMOVE
+
+    def _watch_keyboard(self) -> None:
+        """Refits when a docked Onboard comes or goes, so Close stays above it."""
+        checks = iter(range(KEYBOARD_CHECKS - 1))
+
+        def check() -> bool:
+            if not self.get_visible():
+                return GLib.SOURCE_REMOVE
+            if screen_height(self._parent) != self._room:
+                self._fit_screen()
+            return GLib.SOURCE_CONTINUE if next(checks, None) is not None else GLib.SOURCE_REMOVE
+
+        GLib.timeout_add(KEYBOARD_CHECK_MS, check)
 
     def _focus_first_switch(self, *_args) -> None:
         for feature in FEATURES:
@@ -183,6 +209,8 @@ class AccessibilityDialog(Gtk.Dialog):
         acessibilidade.switch_now(feature, on)
         if feature in STYLE_FEATURES:
             self._on_style(self._state)
+        if feature == "teclado":
+            self._watch_keyboard()
         switch = self.switches[feature]
         switch.set_sensitive(True)
         if had_focus:
