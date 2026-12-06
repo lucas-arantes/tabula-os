@@ -1,0 +1,30 @@
+# Tabula: desktop-base puts Debian's logo in /etc/skel/.face, so every account
+# showed the red Debian swirl as its picture at the top of the Start menu
+# (whiskermenu reads ~/.face). A copy that is still Debian's own is removed,
+# and the menu shows the icon theme's avatar-default instead. A picture the
+# person chose stays. This runs at every login, so it also covers accounts
+# made before this file existed, the live user and the lab accounts, whose
+# home is put back from a template (first made from /etc/skel) at each login.
+# Every X session goes through here, the kid session too: lightdm's
+# session-wrapper is /etc/X11/Xsession. /etc/skel/.face is left
+# alone: it belongs to desktop-base (a conffile). Xsession runs with set -e:
+# nothing here may fail.
+# The main check compares with /etc/skel/.face. If a later desktop-base
+# changes that picture, homes still holding the older one would no longer
+# match, so the SHA-256 of Debian's known pictures is matched too: today
+# trixie's (desktop-base 13.0.4). When desktop-base's artwork changes, add
+# the older picture's hash to this space-separated list.
+tabula_rosto_debian="eb20ea99085c371ed0f0260545fede93dd56c29ddebfa76b068210e5b4694ab3"
+if [ -f "$HOME/.face" ] && [ -r "$HOME/.face" ] && [ ! -L "$HOME/.face" ] && {
+    cmp -s "$HOME/.face" /etc/skel/.face ||
+        case " $tabula_rosto_debian " in
+        *" $(sha256sum <"$HOME/.face" 2>/dev/null | cut -d' ' -f1) "*) true ;;
+        *) false ;;
+        esac
+}; then
+    rm -f "$HOME/.face" || true
+    if [ -L "$HOME/.face.icon" ] && [ "$(readlink "$HOME/.face.icon")" = .face ]; then
+        rm -f "$HOME/.face.icon" || true
+    fi
+fi
+unset tabula_rosto_debian
