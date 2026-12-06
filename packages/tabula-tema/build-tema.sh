@@ -147,6 +147,19 @@ install -D -m 644 "$PKG/grub/50-tabula.cfg" "$ROOT/etc/default/grub.d/50-tabula.
 # Login screen.
 install -d "$ROOT/etc/lightdm"
 sed "s/@LOUSA@/$TABULA_CORE_LOUSA/" "$PKG/greeter/slick-greeter.conf.in" > "$ROOT/etc/lightdm/slick-greeter.conf"
+# Its logo. slick-greeter puts the image's top left corner 80 px (two of its
+# 40 px grid cells) above the bottom edge, so a taller image is cut off. This
+# one is 80 px tall: the lockup 48 px tall, 20 px above the edge, lined up
+# with the left side of the login box.
+rsvg-convert -h 48 "$DESIGN/logo/tabula-lockup-on-dark.svg" -o "$WORK/lockup-greeter.png"
+python3 - "$WORK/lockup-greeter.png" "$ROOT/usr/share/tabula/logo/tabula-lockup-greeter.png" <<'PY'
+import sys
+from PIL import Image
+lockup = Image.open(sys.argv[1]).convert("RGBA")
+image = Image.new("RGBA", (82 + lockup.width, 80), (0, 0, 0, 0))
+image.paste(lockup, (82, 12))
+image.save(sys.argv[2], optimize=True)
+PY
 
 # Boot splash: the logo on Lousa and a growing Giz stroke.
 ply="$ROOT/usr/share/plymouth/themes/tabula"

@@ -7,7 +7,8 @@ draw-grid=false
 theme-name=Tabula-Dark
 icon-theme-name=Tabula
 font-name=Inter 11
-logo=/usr/share/tabula/logo/tabula-lockup-on-dark-96.png
+# Made by build-tema.sh to fit the room slick-greeter leaves for it.
+logo=/usr/share/tabula/logo/tabula-lockup-greeter.png
 show-hostname=true
 show-a11y=true
 show-keyboard=true
