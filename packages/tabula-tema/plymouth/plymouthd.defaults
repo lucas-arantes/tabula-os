@@ -1,0 +1,9 @@
+# Distribution defaults: Tabula's boot screen. tabula-tema puts this file in
+# place of plymouth's own (kept as plymouthd.defaults.debian), because
+# plymouth reads Theme= here before it looks at the default.plymouth link.
+# An administrator can still choose another theme in
+# /etc/plymouth/plymouthd.conf or with plymouth-set-default-theme.
+[Daemon]
+Theme=tabula
+ShowDelay=0
+DeviceTimeout=8

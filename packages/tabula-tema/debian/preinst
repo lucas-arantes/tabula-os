@@ -9,6 +9,13 @@ case "$1" in
         dpkg-divert --quiet --package tabula-tema \
             --divert /usr/share/backgrounds/xfce/xfce-x.svg.orig \
             --rename /usr/share/backgrounds/xfce/xfce-x.svg
+        # plymouth reads Theme= from this file before the default.plymouth
+        # link that postinst sets, and Debian's says ceratopsian. Without
+        # this, installed computers showed Debian's boot screen, and the
+        # initramfs held no Tabula theme.
+        dpkg-divert --quiet --package tabula-tema \
+            --divert /usr/share/plymouth/plymouthd.defaults.debian \
+            --rename /usr/share/plymouth/plymouthd.defaults
         ;;
 esac
 

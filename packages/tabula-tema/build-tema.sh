@@ -165,6 +165,8 @@ PY
 ply="$ROOT/usr/share/plymouth/themes/tabula"
 install -d "$ply"
 cp "$PKG/plymouth/tabula.plymouth" "$ply/"
+# plymouth picks the theme named here (see debian/preinst).
+install -m 0644 "$PKG/plymouth/plymouthd.defaults" "$ROOT/usr/share/plymouth/plymouthd.defaults"
 rsvg-convert -w 160 -h 160 "$DESIGN/logo/tabula-mark-on-dark.svg" -o "$ply/logo.png"
 printf '<svg xmlns="http://www.w3.org/2000/svg" width="240" height="6"><rect width="240" height="6" rx="3" fill="%s"/></svg>' \
     "$TABULA_CORE_GIZ" > "$WORK/stroke.svg"
