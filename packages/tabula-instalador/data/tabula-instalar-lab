@@ -238,7 +238,8 @@ fi
 # The live system's own user must not survive into the installed one.
 no_alvo userdel -r tabula >/dev/null 2>&1 || true
 no_alvo useradd -m -s /bin/bash -c "$admin_nome" -p "$admin_hash" "$admin_usuario"
-for grupo in sudo audio video plugdev netdev lpadmin scanner bluetooth; do
+# Not in "audio": see the note in calamares/modules/users.conf.
+for grupo in sudo video plugdev netdev lpadmin scanner bluetooth; do
     no_alvo getent group "$grupo" >/dev/null && no_alvo adduser "$admin_usuario" "$grupo" >/dev/null
 done
 
