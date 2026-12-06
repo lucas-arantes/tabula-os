@@ -38,7 +38,8 @@ TEMAS=/usr/share/plymouth/themes
 step "instalando o plymouth"
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq >/dev/null
-# No initramfs-tools: its triggers would try to build an initramfs here.
+# plymouth pulls in initramfs-tools, but with no kernel here its trigger does
+# nothing.
 apt-get install -y -qq --no-install-recommends plymouth >/dev/null || { echo "apt falhou"; exit 1; }
 original=$(sha256sum "$DEFAULTS" | cut -d' ' -f1)
 

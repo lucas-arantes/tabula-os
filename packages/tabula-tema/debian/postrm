@@ -10,4 +10,9 @@ case "$1" in
         ;;
 esac
 
+# The initramfs still holds Tabula's boot screen: rebuild it with Debian's.
+if [ "$1" = remove ] && command -v update-initramfs >/dev/null 2>&1; then
+    update-initramfs -u -k all || true
+fi
+
 #DEBHELPER#
