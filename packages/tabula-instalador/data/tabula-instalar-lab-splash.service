@@ -1,0 +1,17 @@
+[Unit]
+Description=Close the boot splash before the lab installation takes tty1
+ConditionKernelCommandLine=tabula.lab
+After=plymouth-start.service
+
+[Service]
+Type=oneshot
+# No StandardInput=tty or TTYPath here, on purpose. While plymouthd runs it
+# reads tty1, and systemd's TTYReset= setup for a unit on tty1 also reads it
+# (a terminal size query). When plymouthd takes the reply first, systemd
+# waits for a keypress that never comes and the boot hangs. So the splash is
+# closed here, by a unit without a terminal, and the installer starts after.
+# The name must not start with plymouth-quit: lightdm conflicts with
+# plymouth-quit.service.
+ExecStart=-/usr/bin/plymouth quit
+ExecStart=-/usr/bin/plymouth --wait
+TimeoutStartSec=30

@@ -29,6 +29,7 @@ O Tabula segue o [Versionamento Semântico 2.0.0](https://semver.org/lang/pt-BR/
 
 ### Correções
 
+- A instalação pelo pendrive de laboratório às vezes não começava e ficava parada na tela de abertura do Tabula. Agora ela começa sempre.
 - Um computador instalado pelo pendrive de laboratório no modo casa ficava com o Veyon ligado, e o computador do professor podia ver a tela dele. Agora o Veyon fica desligado no modo casa, também nos computadores que já estavam instalados.
 - Os computadores instalados pelo pendrive de laboratório começavam em inglês: a tela de entrada, os nomes das pastas e os ícones da área de trabalho. Agora o sistema instalado começa em português do Brasil.
 - Alguns itens do menu, como o Tux Typing, o Thonny e o Veyon, tinham a descrição em inglês. Agora o menu está todo em português.

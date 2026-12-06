@@ -1,13 +1,13 @@
 [Unit]
 Description=Tabula lab installation (boot option "Instalar no laboratório")
 ConditionKernelCommandLine=tabula.lab
-After=systemd-udevd.service local-fs.target
+Wants=tabula-instalar-lab-splash.service
+After=systemd-udevd.service local-fs.target tabula-instalar-lab-splash.service
 Before=display-manager.service
 Conflicts=getty@tty1.service
 
 [Service]
 Type=oneshot
-ExecStartPre=-/usr/bin/plymouth quit
 ExecStart=/usr/sbin/tabula-instalar-lab
 StandardInput=tty
 StandardOutput=tty

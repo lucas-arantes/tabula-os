@@ -8,3 +8,4 @@ data/tabula-live-icones usr/libexec/tabula-instalador
 data/tabula-live-icones.desktop etc/xdg/autostart
 data/tabula-instalar-lab usr/sbin
 data/tabula-instalar-lab.service usr/lib/systemd/system
+data/tabula-instalar-lab-splash.service usr/lib/systemd/system
