@@ -25,6 +25,8 @@ O Tabula abre sem mexer no computador. Na área de trabalho há dois ícones:
 - "Modo Infantil" mostra o que as crianças vão ver. Para voltar, use o botão SAIR no canto da tela.
 - "Instalar o Tabula" começa a instalação.
 
+Em alguns computadores com placa de Wi-Fi antiga da Broadcom, o Wi-Fi não aparece ao experimentar. Dá para resolver depois de instalar: veja [Depois de instalar](#depois-de-instalar).
+
 ## 4. Instalar
 
 O instalador faz algumas perguntas:
@@ -43,3 +45,11 @@ A instalação leva alguns minutos. No fim, tire o pendrive e reinicie.
 - O trabalho das crianças fica na pasta "Meus Trabalhos", que nunca é apagada.
 - As contas das crianças e dos alunos passam por um filtro de sites: sites adultos ficam bloqueados e a busca segura fica sempre ligada em buscadores como Google, Bing e Yandex, no YouTube e em outros sites que têm busca segura. A conta do adulto não tem filtro. No modo casa, a Central da Escola permite tirar o filtro de uma conta.
 - As atualizações de segurança são instaladas sozinhas quando há internet.
+- Algumas placas de Wi-Fi antigas da Broadcom precisam de um firmware que não vem no Tabula. Nesses computadores, o Wi-Fi não funciona ao experimentar pelo pendrive nem logo depois de instalar. Para saber se é o seu caso, entre na conta do adulto, abra o Terminal e rode `lspci | grep -i 'network controller'`. Se não aparecer nenhuma linha com a palavra Broadcom, estes passos não servem para o seu computador. Se aparecer, ligue o computador à internet com um cabo de rede e rode no Terminal:
+
+  ```bash
+  sudo apt update
+  sudo apt install firmware-b43-installer
+  ```
+
+  Digite a senha do adulto quando ela for pedida e aperte Enter. A senha não aparece na tela enquanto você digita. Se o Terminal perguntar se você quer continuar, aperte Enter de novo. No fim, reinicie o computador. Se o Wi-Fi continuar sem aparecer, rode `sudo apt install firmware-b43legacy-installer`, que serve para placas ainda mais antigas, e reinicie de novo. Se nem assim funcionar, estes passos não resolvem o problema desse computador.

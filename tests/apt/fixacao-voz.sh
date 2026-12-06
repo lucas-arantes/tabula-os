@@ -95,12 +95,13 @@ Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg
 EOF
 conferir "a Tabula install's debian.sources (.gpg)"
 
-# The live session: live-build's one-line sources.list.
+# The live session: live-build's one-line sources.list (no contrib: see
+# iso/auto/config).
 rm /etc/apt/sources.list.d/debian.sources
 cat >/etc/apt/sources.list <<'EOF'
-deb http://deb.debian.org/debian/ trixie main contrib non-free-firmware
-deb http://security.debian.org/debian-security/ trixie-security main contrib non-free-firmware
-deb http://deb.debian.org/debian/ trixie-updates main contrib non-free-firmware
+deb http://deb.debian.org/debian/ trixie main non-free-firmware
+deb http://security.debian.org/debian-security/ trixie-security main non-free-firmware
+deb http://deb.debian.org/debian/ trixie-updates main non-free-firmware
 EOF
 conferir "the live session's one-line sources.list"
 

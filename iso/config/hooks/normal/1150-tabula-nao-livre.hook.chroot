@@ -2,6 +2,10 @@
 # Stops the build when the image holds anything from Debian's non-free area
 # other than the screen reader's Brazilian voice and its engine, or when the
 # voice is missing. Firmware comes from non-free-firmware and is not counted.
+# Nothing may come from contrib either (see auto/config): its firmware packages
+# are installers that download Broadcom's b43 firmware from the maker during
+# the build (firmware-b43-installer, firmware-b43legacy-installer), firmware
+# Tabula may not pass on.
 set -e
 esperados="librhvoice-audio2 librhvoice-core10 rhvoice-brazilian-portuguese speech-dispatcher-rhvoice"
 achados=$(dpkg-query -W -f '${Package} ${Section}\n' | awk '$2 ~ /^non-free\// { print $1 }' | sort | xargs)
@@ -9,3 +13,14 @@ if [ "$achados" != "$esperados" ]; then
     echo "Tabula: non-free packages in the image: '$achados'; expected exactly: '$esperados'" >&2
     exit 1
 fi
+contrib=$(dpkg-query -W -f '${Package} ${Section}\n' | awk '$2 ~ /^contrib\// { print $1 }' | sort | xargs)
+if [ -n "$contrib" ]; then
+    echo "Tabula: contrib packages in the image: '$contrib'" >&2
+    exit 1
+fi
+for d in /usr/lib/firmware/b43 /usr/lib/firmware/b43legacy; do
+    if [ -e "$d" ]; then
+        echo "Tabula: $d is in the image (Broadcom firmware downloaded during the build)" >&2
+        exit 1
+    fi
+done

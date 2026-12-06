@@ -7,12 +7,19 @@ VERSAO=${TABULA_VERSAO:-0.0.0}
 # The disc label has a 32-character limit and no use for build metadata.
 ROTULO=${VERSAO%%+*}
 
+# No contrib in the image. With --firmware-chroot, live-build installs every
+# package of the archive areas that ships files under lib/firmware, and in
+# contrib those are only firmware-b43-installer and firmware-b43legacy-installer,
+# which download Broadcom's firmware from the maker during the build: firmware
+# Tabula may not pass on. Installed systems keep contrib in their sources
+# (tabula-sources-final, tabula-instalar-lab), so it can be installed there.
+# The 1150 hook and tools/lint.sh check this.
 lb config noauto \
     --distribution trixie \
     --architectures amd64 \
     --binary-images iso-hybrid \
-    --archive-areas "main contrib non-free-firmware" \
-    --parent-archive-areas "main contrib non-free-firmware" \
+    --archive-areas "main non-free-firmware" \
+    --parent-archive-areas "main non-free-firmware" \
     --mirror-bootstrap http://deb.debian.org/debian/ \
     --mirror-chroot http://deb.debian.org/debian/ \
     --mirror-binary http://deb.debian.org/debian/ \

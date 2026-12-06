@@ -74,7 +74,7 @@ O aplicativo VLibras para computador não funciona mais nas versões atuais do L
 
 Quase tudo no Tabula é software livre. As exceções são estas:
 
-- Firmwares, os programas que alguns componentes do computador (placas de rede sem fio, de vídeo e outros) precisam para funcionar. Eles vêm da parte "non-free-firmware" do Debian, como no instalador oficial do Debian. O firmware de algumas placas sem fio da Broadcom é baixado do fabricante quando a imagem do Tabula é criada, por instaladores da parte "contrib" do Debian.
+- Firmwares, os programas que alguns componentes do computador (placas de rede sem fio, de vídeo e outros) precisam para funcionar. Eles vêm da parte "non-free-firmware" do Debian, como no instalador oficial do Debian. O firmware de algumas placas sem fio antigas da Broadcom não vem mais no Tabula, porque as regras do fabricante não deixam claro se ele pode ser distribuído. Os computadores instalados com a versão 0.2 continuam com ele. O guia [Instalar o Tabula](instalar.md#depois-de-instalar) mostra como instalá-lo.
 - A voz Letícia do leitor de tela.
 - O avatar 3D do VLibras, feito com o motor Unity, que não é livre. Ele vem dentro da extensão, do jeito que a loja da Mozilla distribui. O resto do VLibras é software livre (LGPL 3.0).
 

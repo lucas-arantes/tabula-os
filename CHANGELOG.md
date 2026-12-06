@@ -33,6 +33,7 @@ O Tabula segue o [Versionamento Semântico 2.0.0](https://semver.org/lang/pt-BR/
 - No modo casa, o Veyon fica desligado, e ninguém vê a tela do computador da família por ele. Um computador de aluno que passa para o modo casa desliga o Veyon e apaga a chave do professor. Para ligar de novo no modo escola, é preciso importar a chave outra vez. No modo casa, o Veyon também some do menu e da Central da Escola, inclusive na conta do adulto.
 - Na página "Contas" do instalador, um clique marca uma faixa de idade e outro clique desmarca, sem precisar segurar Ctrl. A lista ficou maior, e cada faixa mostra uma imagem de como é a conta dela.
 - A página "Usuários" do instalador não tem mais a opção de entrar automaticamente. Quem decide isso são as contas compartilhadas: se só uma faixa de idade foi marcada, a conta dela entra sozinha.
+- A imagem do Tabula não traz mais o firmware de algumas placas de Wi-Fi antigas da Broadcom, porque as regras do fabricante não deixam claro se ele pode ser distribuído. Nesses computadores, o Wi-Fi não funciona ao experimentar pelo pendrive. Depois de instalar, dá para instalar o firmware com um cabo de rede ligado. Veja [Instalar o Tabula](docs/instalar.md#depois-de-instalar).
 
 ### Correções
 
