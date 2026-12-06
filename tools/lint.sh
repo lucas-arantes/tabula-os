@@ -96,6 +96,15 @@ grep -qx 'onscreen-keyboard-layout=/usr/share/onboard/layouts/Compact.onboard' \
 
 step "session and image (tabula-base, ISO)"
 sh tests/base/rosto.sh || fail "tests/base/rosto.sh"
+# GRUB shows desktop-base's blue picture behind "Loading Linux" unless
+# GRUB_BACKGROUND names an image tabula-tema actually builds.
+fundo=$(sed -n 's/^GRUB_BACKGROUND=//p' packages/tabula-tema/grub/50-tabula.cfg)
+case "$fundo" in
+    /usr/share/grub/themes/tabula/*.png)
+        grep -qF "\$ROOT$fundo" packages/tabula-tema/build-tema.sh ||
+            fail "50-tabula.cfg: build-tema.sh does not build $fundo" ;;
+    *) fail "50-tabula.cfg: no Tabula GRUB_BACKGROUND" ;;
+esac
 # No contrib in the image: there live-build's --firmware-chroot finds only the
 # b43 installers, which download Broadcom's firmware during the build (see
 # iso/auto/config). The 1150 hook checks the built image too.

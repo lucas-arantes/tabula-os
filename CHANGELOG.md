@@ -56,7 +56,7 @@ O Tabula segue o [Versionamento Semântico 2.0.0](https://semver.org/lang/pt-BR/
 - Alguns textos do instalador estavam em português de Portugal ou em inglês, como "Este programa irá fazer-lhe algumas perguntas", "Toggle log" e os nomes dos teclados. Agora estão em português do Brasil, e as cidades do fuso horário aparecem com acento, como São Paulo e Belém.
 - No instalador, o botão "Sobre" quase não aparecia na barra lateral escura. Agora ele está claro.
 - O menu Iniciar mostrava o logotipo do Debian como foto de todas as contas. Agora mostra um ícone de pessoa. Quem escolheu a própria foto continua com ela.
-- Os computadores instalados mostravam a tela de carregamento do Debian ao ligar e ao desligar. Agora mostram a do Tabula.
+- Os computadores instalados mostravam telas do Debian ao ligar e ao desligar: o fundo azul do menu de inicialização e a tela de carregamento. Agora as duas são do Tabula.
 
 ### Problemas conhecidos
 

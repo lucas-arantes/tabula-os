@@ -142,6 +142,9 @@ PY
 install -D -m 644 "$PKG/grub/theme.txt" "$ROOT/usr/share/grub/themes/tabula/theme.txt"
 install -m 644 "$DESIGN/logo/png/tabula-lockup-on-dark-96.png" "$ROOT/usr/share/grub/themes/tabula/logo.png"
 install -m 644 "$PKG/grub/select_c.png" "$ROOT/usr/share/grub/themes/tabula/select_c.png"
+# GRUB_BACKGROUND in 50-tabula.cfg: plain Lousa (GRUB stretches it).
+python3 -c 'import sys; from PIL import Image; Image.new("RGB", (64, 48), sys.argv[1]).save(sys.argv[2], optimize=True)' \
+    "$TABULA_CORE_LOUSA" "$ROOT/usr/share/grub/themes/tabula/fundo.png"
 install -D -m 644 "$PKG/grub/50-tabula.cfg" "$ROOT/etc/default/grub.d/50-tabula.cfg"
 
 # Login screen.
