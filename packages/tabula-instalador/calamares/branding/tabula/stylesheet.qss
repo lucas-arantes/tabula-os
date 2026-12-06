@@ -98,17 +98,29 @@ QLabel#productName {
 /* The log button on the install page. Calamares 3.3.14 writes "Toggle log"
    as a plain literal, not tr() (ExecutionViewStep.cpp), so no translation
    can reach it. That toolbar is the only QToolBar in the installer. A
-   QToolBar shows icons only by default, and the button gets a theme icon
-   (utilities-log-viewer, utilities-terminal...) whenever one is found, so
-   the toolbar is told to show the text beside the icon; it passes the
-   style on to its buttons. */
+   QToolBar shows icons only by default, and the theme icon it would use is
+   not in the image, so the toolbar shows text only (it passes the style on
+   to its buttons). A flat tool button looks like plain text, so it gets a
+   frame like the other buttons. */
 QToolBar {
-    qproperty-toolButtonStyle: ToolButtonTextBesideIcon;
+    qproperty-toolButtonStyle: ToolButtonTextOnly;
 }
 
 QToolBar QToolButton {
     qproperty-text: "Ver detalhes";
     qproperty-toolTip: "Mostrar ou esconder os detalhes da instalação";
+    background-color: #FFFFFF;
+    border: 1px solid #848C96;
+    border-radius: 4px;
+    padding: 4px 12px;
+}
+
+QToolBar QToolButton:hover {
+    background-color: #E8ECF0;
+}
+
+QToolBar QToolButton:focus {
+    border: 2px solid #2F6FC0;
 }
 
 /* "Sobre" at the bottom of the slate sidebar: Calamares gives it a dark
@@ -133,7 +145,8 @@ QToolBar QToolButton {
     border-color: #8DB8E8;
 }
 
-#sidebarApp QPushButton#aboutButton:checked,
+/* Only while pressed: the button stays checked after its dialog closes, and a
+   checked style would look like a selected step for the rest of the install. */
 #sidebarApp QPushButton#aboutButton:pressed {
     background-color: #9DB4CC;
     color: #1C2530;

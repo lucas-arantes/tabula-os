@@ -61,7 +61,7 @@ Presentation {
                 horizontalAlignment: Text.AlignHCenter
                 color: "#1C2530"
                 font.pixelSize: 22
-                text: "A senha que você criou é do adulto que cuida do computador. Ela é pedida para entrar na conta do adulto, para mudar configurações e para sair do modo Infantil."
+                text: "A senha que você criou é do adulto que cuida do computador. Ela é pedida para entrar na conta do adulto e para mudar configurações. No modo Infantil, ela também é pedida para sair."
             }
         }
     }

@@ -69,6 +69,11 @@ conf = open("packages/tabula-base/files/usr/share/lightdm/lightdm.conf.d/60-tabu
 greeters = dm.get("lightdm", {}).get("preferred_greeters", [])
 assert greeters and greeters[0].endswith(".desktop"), "displaymanager.conf: no preferred greeter"
 assert f"greeter-session={greeters[0][:-8]}" in conf.split("\n"), "displaymanager.conf: not the 60-tabula.conf greeter"
+# The adult's password must not be empty. Calamares 3.3 ignores "nonempty", and
+# with weak passwords allowed every check is only a warning.
+users = yaml.safe_load(open("packages/tabula-instalador/calamares/modules/users.conf", encoding="utf-8"))
+assert users.get("allowWeakPasswords") is False, "users.conf: weak passwords turn the empty check into a warning"
+assert users.get("passwordRequirements", {}).get("minLength", 0) >= 1, "users.conf: empty adult password allowed"
 PY
 
 step "firefox (autoconfig)"

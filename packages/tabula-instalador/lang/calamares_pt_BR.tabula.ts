@@ -198,7 +198,7 @@
     <name>Page_Keyboard</name>
     <message>
       <source>Type here to test your keyboard</source>
-      <translation>Digite aqui para testar o teclado</translation>
+      <translation>Teste aqui</translation>
     </message>
     <message>
       <source>Switch Keyboard:</source>
