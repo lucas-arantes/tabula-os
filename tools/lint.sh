@@ -61,6 +61,14 @@ files += glob.glob(".github/workflows/*.yml")
 for f in files:
     yaml.safe_load(open(f, encoding="utf-8"))
 print(f"{len(files)} files ok")
+# The installer must prefer the greeter 60-tabula.conf names. Otherwise Calamares
+# writes Debian's lightdm-greeter (lightdm-gtk-greeter) into the installed
+# system's lightdm.conf, which overrides 60-tabula.conf.
+dm = yaml.safe_load(open("packages/tabula-instalador/calamares/modules/displaymanager.conf", encoding="utf-8"))
+conf = open("packages/tabula-base/files/usr/share/lightdm/lightdm.conf.d/60-tabula.conf", encoding="utf-8").read()
+greeters = dm.get("lightdm", {}).get("preferred_greeters", [])
+assert greeters and greeters[0].endswith(".desktop"), "displaymanager.conf: no preferred greeter"
+assert f"greeter-session={greeters[0][:-8]}" in conf.split("\n"), "displaymanager.conf: not the 60-tabula.conf greeter"
 PY
 
 step "firefox (autoconfig)"
