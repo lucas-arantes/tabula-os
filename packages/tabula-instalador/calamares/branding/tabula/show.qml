@@ -45,7 +45,39 @@ Presentation {
                 horizontalAlignment: Text.AlignHCenter
                 color: "#1C2530"
                 font.pixelSize: 22
-                text: "Quando o computador ligar, ele abre o modo Infantil, com ícones grandes e sem acesso às configurações. Para sair, um adulto digita a senha que você está criando agora."
+                text: "Cada faixa de idade que você marcou ganha uma conta sem senha. Se marcou só uma, essa conta entra sozinha quando o computador ligar. Se marcou mais de uma, cada pessoa escolhe a sua na tela de entrada."
+            }
+        }
+    }
+
+    Slide {
+        Rectangle {
+            anchors.fill: parent
+            color: "#F6F4EF"
+            Text {
+                anchors.centerIn: parent
+                width: parent.width * 0.75
+                wrapMode: Text.WordWrap
+                horizontalAlignment: Text.AlignHCenter
+                color: "#1C2530"
+                font.pixelSize: 22
+                text: "A senha que você criou é do adulto que cuida do computador. Ela é pedida para entrar na conta do adulto, para mudar configurações e para sair do modo Infantil."
+            }
+        }
+    }
+
+    Slide {
+        Rectangle {
+            anchors.fill: parent
+            color: "#F6F4EF"
+            Text {
+                anchors.centerIn: parent
+                width: parent.width * 0.75
+                wrapMode: Text.WordWrap
+                horizontalAlignment: Text.AlignHCenter
+                color: "#1C2530"
+                font.pixelSize: 22
+                text: "Na escola, as contas dos alunos voltam ao estado original a cada entrada, e os trabalhos ficam guardados em \"Meus Trabalhos\". Em casa, nada é apagado entre um uso e outro."
             }
         }
     }
