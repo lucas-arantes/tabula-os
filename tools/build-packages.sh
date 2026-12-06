@@ -31,13 +31,6 @@ pkgs=("$@")
 if [ ${#pkgs[@]} -eq 0 ]; then
     for d in "$ROOT"/packages/*/; do
         [ -f "$d/debian/control" ] || continue
-        # tabula-repositorio needs the repository's public key, which only
-        # exists once the repository does.
-        if [ "$(basename "$d")" = tabula-repositorio ] &&
-            [ ! -s "$d/files/usr/share/keyrings/tabula-arquivo.asc" ]; then
-            echo "skipping tabula-repositorio: no repository key yet" >&2
-            continue
-        fi
         pkgs+=("$(basename "$d")")
     done
 fi

@@ -1,6 +1,8 @@
 #!/bin/bash
 # Checks everything that can be checked without building: shell scripts,
-# Python, XML, desktop files, JSON and YAML. Same checks as CI.
+# Python, XML and SVG, desktop files, JSON and YAML, the Firefox autoconfig,
+# tabula-tempo, the version, the design tokens, the website and the
+# translations. Same checks as CI.
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
 # Messages with accents must print the same in CI containers.
@@ -11,9 +13,8 @@ step() { echo "==> $*"; }
 fail() { echo "FAIL: $*"; failed=1; }
 
 step "shell scripts (shellcheck)"
-mapfile -t scripts < <(grep -rlE '^#!/bin/(ba)?sh' --exclude-dir=.git --exclude-dir=.planning \
-    --exclude-dir=out --exclude-dir=build --exclude-dir=design --exclude-dir=.debhelper \
-    --exclude-dir=__pycache__ \
+mapfile -t scripts < <(grep -rlE '^#!/bin/(ba)?sh' \
+    --exclude-dir=build --exclude-dir=.debhelper --exclude-dir=__pycache__ \
     packages tools iso tests)
 mapfile -t sourced < <(find packages -path '*/Xsession.d/*' -type f; echo packages/tabula-instalador/helpers/tabula-common)
 if command -v shellcheck >/dev/null; then
@@ -25,17 +26,20 @@ else
 fi
 
 step "python (ruff, pytest)"
-ruff check packages tests tools || fail ruff
-ruff format --check packages tests tools || fail "ruff format"
+# The apps' entry scripts have no .py extension, so ruff needs their names.
+python=(packages tests tools design packages/tabula-central/tabula-central packages/tabula-lancador/tabula-lancador)
+ruff check "${python[@]}" || fail ruff
+ruff format --check "${python[@]}" || fail "ruff format"
 for app in tabula-lancador tabula-central; do
     (cd "packages/$app" && python3 -m pytest -q -p no:cacheprovider tests) || fail "pytest $app"
 done
 python3 -m pytest -q -p no:cacheprovider tests/vm || fail "pytest tests/vm"
 
-step "xml"
+step "xml and svg"
 while IFS= read -r f; do
     python3 -c 'import sys, xml.dom.minidom as m; m.parse(sys.argv[1])' "$f" || fail "$f"
-done < <(find packages -path '*/build' -prune -o \( -name '*.xml' -o -name '*.policy' -o -name '*.conf' -path '*fontconfig*' \) -print)
+done < <(find packages design iso site -path '*/build' -prune -o \( -name '*.xml' -o -name '*.policy' \
+    -o -name '*.conf' -path '*fontconfig*' -o -name '*.menu' -o -name '*.svg' \) -print)
 
 step "desktop files"
 if command -v desktop-file-validate >/dev/null; then
@@ -51,6 +55,7 @@ import glob, yaml
 files = glob.glob("packages/tabula-instalador/calamares/**/*.conf", recursive=True)
 files += glob.glob("packages/tabula-instalador/calamares/**/*.desc", recursive=True)
 files += glob.glob("packages/tabula-instalador/calamares-modules/*/module.desc")
+files += glob.glob(".github/workflows/*.yml")
 for f in files:
     yaml.safe_load(open(f, encoding="utf-8"))
 print(f"{len(files)} files ok")

@@ -1,0 +1,2 @@
+# The "function" lintian sees is inside a single-quoted awk program.
+tabula-infantil: bash-term-in-posix-shell 'function soltar(' [usr/libexec/tabula-infantil/gcompris-offline:*]

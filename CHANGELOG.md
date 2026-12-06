@@ -77,4 +77,5 @@ Primeira versão de testes. Serve para experimentar em computadores e laboratór
 - Algumas tarefas de administração ainda precisam do Terminal. Veja os [guias](docs/README.md).
 - O aplicativo de escritório padrão ainda não foi escolhido; por enquanto é o LibreOffice.
 
+[Não publicado]: https://github.com/lucas-arantes/tabula-os/compare/v0.2.0-alpha.1...HEAD
 [0.2.0-alpha.1]: https://github.com/lucas-arantes/tabula-os/releases/tag/v0.2.0-alpha.1

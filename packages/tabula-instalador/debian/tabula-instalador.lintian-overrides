@@ -1,3 +1,6 @@
 # calamares.desktop belongs to the calamares package, which this package
 # depends on. The diversion hides it so only "Instalar o Tabula" shows.
 tabula-instalador: diversion-for-unknown-file usr/share/applications/calamares.desktop [preinst:*]
+# The live ISO always installs tabula-lancador, and this launcher only runs
+# there.
+tabula-instalador: desktop-command-not-in-package tabula-lancador [usr/share/applications/tabula-experimentar-infantil.desktop]

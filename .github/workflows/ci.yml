@@ -37,7 +37,7 @@ jobs:
             python3 python3-gi gir1.2-gtk-3.0 python3-pytest python3-yaml python3-venv \
             shellcheck desktop-file-utils gettext nodejs xvfb xauth >/dev/null
           python3 -m venv --system-site-packages /opt/venv
-          /opt/venv/bin/pip install -q ruff
+          /opt/venv/bin/pip install -q ruff==0.17.6
       - name: Lint
         run: PATH=/opt/venv/bin:$PATH xvfb-run -a tools/lint.sh
 
@@ -57,7 +57,7 @@ jobs:
           git checkout -q FETCH_HEAD
       - name: Build packages
         run: TABULA_IN_CONTAINER=1 tools/build-packages.sh
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: debs
           path: out/debs/*.deb
@@ -132,7 +132,7 @@ jobs:
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
           sudo docker image prune --all --force
           df -h /
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: debs
           path: out/debs
@@ -144,7 +144,7 @@ jobs:
           size=$(stat -c %s out/*.iso)
           # Must fit on an 8 GB USB stick with room to spare.
           test "$size" -lt 7000000000
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: iso
           path: |
@@ -185,7 +185,7 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq --no-install-recommends qemu-system-x86 ovmf xorriso >/dev/null
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: iso
           path: out
@@ -196,8 +196,8 @@ jobs:
       - name: Test name
         if: always()
         id: name
-        run: echo "slug=$(echo '${{ matrix.test }}' | tr ' ' '-' | tr -d '-' )" >> "$GITHUB_OUTPUT"
-      - uses: actions/upload-artifact@v4
+        run: echo "slug=$(echo '${{ matrix.test }}' | tr -cd '[:alnum:]')" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: vm-test-${{ steps.name.outputs.slug }}
@@ -234,13 +234,13 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq --no-install-recommends \
             qemu-system-x86 qemu-utils ovmf xorriso mtools dosfstools fdisk openssl >/dev/null
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: iso
           path: out
       - name: Lab install test
         run: python3 tests/vm/lab_test.py out/*.iso --modo ${{ matrix.modo }} --logs out/lab-test
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: lab-test-${{ matrix.modo }}
