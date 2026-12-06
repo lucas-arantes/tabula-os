@@ -3,6 +3,7 @@
 # design (design/ in the repo, or $TABULA_DESIGN) and the pinned Orchis source.
 #
 #   GTK 3/4 + xfwm4 theme   usr/share/themes/Tabula, Tabula-Dark (+ -hdpi, -xhdpi)
+#   high-contrast xfwm4     usr/share/themes/Tabula-AltoContraste (window borders only)
 #   icon theme              usr/share/icons/Tabula (Papirus with slate blue folders)
 #   named colors            usr/share/tabula/tema/cores.css (GTK @define-color)
 #   logo                    usr/share/tabula/logo, icons/hicolor/*/apps/tabula
@@ -85,6 +86,11 @@ for dir in "$ROOT"/usr/share/themes/*; do
 done
 
 python3 "$DESIGN/gen_tokens.py" --format json --output "$WORK/tokens.json"
+# Window borders for the high-contrast option (tabula-acessibilidade): Tabula's
+# xfwm4 theme with black glyphs, a white title bar and a black outline. GTK apps
+# use GTK's built-in HighContrast theme, so only xfwm4 is built here.
+python3 "$PKG/contraste-xfwm4.py" "$WORK/tokens.json" \
+    "$ROOT/usr/share/themes/Tabula/xfwm4" "$ROOT/usr/share/themes/Tabula-AltoContraste/xfwm4"
 # Orchis draws slider knobs and a few other controls from blue PNG files;
 # give them the accent color too.
 python3 "$PKG/recolorir-assets.py" "$WORK/tokens.json" "$ROOT"/usr/share/themes/*

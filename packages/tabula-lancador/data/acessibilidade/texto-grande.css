@@ -1,0 +1,7 @@
+/* Larger text (tabula-acessibilidade): every launcher text one step (x1.25)
+ * larger, the same step as the desktop's DPI 120. Sizes: the design tokens'
+ * kids-*-large-size. */
+.tabula-lancador .rotulo { font-size: 30px; }
+.tabula-lancador .sair, .tabula-lancador .acessibilidade { font-size: 19px; min-height: 40px; }
+.tabula-lancador .aviso { font-size: 23px; }
+.tabula-acessibilidade { font-size: 23px; }

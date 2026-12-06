@@ -1,0 +1,17 @@
+# Tabula: Debian's non-free area, for one thing only: the Brazilian Portuguese
+# voice of the screen reader (RHVoice, voice Letícia). The pin in
+# /etc/apt/preferences.d/tabula-voz.pref lets apt take those packages from it
+# and nothing else.
+# No Signed-By on purpose: debian.sources already names Debian's key for the
+# same addresses, and apt refuses two different Signed-By values for one
+# address (Tabula installs use the .gpg key file, Debian's own the .pgp one).
+# Review the suites at the next Debian release (trixie -> forky).
+Types: deb
+URIs: http://deb.debian.org/debian
+Suites: trixie trixie-updates
+Components: non-free
+
+Types: deb
+URIs: http://security.debian.org/debian-security
+Suites: trixie-security
+Components: non-free

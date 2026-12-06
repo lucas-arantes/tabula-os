@@ -102,6 +102,7 @@ class CentralWindow(Gtk.ApplicationWindow):
             ("laboratorio", _("Lab"), self._pagina_laboratorio),
             ("filtro", _("Website filter"), self._pagina_filtro),
             ("tempo", _("Screen time"), self._pagina_tempo),
+            ("acessibilidade", _("Accessibility"), self._pagina_acessibilidade),
             ("atualizacoes", _("Updates"), self._pagina_atualizacoes),
             ("veyon", _("Classroom (Veyon)"), self._pagina_veyon),
             ("relatorio", _("Report a problem"), self._pagina_relatorio),
@@ -810,6 +811,132 @@ class CentralWindow(Gtk.ApplicationWindow):
             _("To give more time just for today, raise the limit and lower it again tomorrow."),
         ):
             caixa.pack_start(_rotulo(texto, "detalhe"), False, False, 0)
+
+    def _recursos(self) -> dict[str, tuple[str, str]]:
+        """Each accessibility feature's title and detail, in estado.RECURSOS order."""
+        textos = {
+            "leitor": (
+                _("Screen reader"),
+                _(
+                    "Reads the screen aloud with the Letícia voice. Needs speakers or headphones. Super+Alt+S turns "
+                    "it on and off at any time."
+                ),
+            ),
+            "teclado": (_("On-screen keyboard"), _("A keyboard on the screen, for typing with the mouse or by touch.")),
+            "contraste": (_("High contrast"), _("Black text on a white background, with strong outlines.")),
+            "texto-grande": (_("Larger text"), _("Larger letters, mouse pointer and window titles.")),
+            "dislexia": (
+                _("Dyslexia font"),
+                _("Menus and windows use the OpenDyslexic font. Web pages and documents keep their own fonts."),
+            ),
+        }
+        return {recurso: textos[recurso] for recurso in estado.RECURSOS}
+
+    def _nota_vlibras(self, caixa: Gtk.Box) -> None:
+        caixa.pack_start(
+            _rotulo(
+                _(
+                    "Libras: Firefox has the VLibras button in every account. It translates the text you choose into "
+                    "Libras with a 3D avatar. It needs the internet, and the chosen text goes to the federal "
+                    "government's VLibras service."
+                )
+            ),
+            False,
+            False,
+            6,
+        )
+
+    def _pagina_acessibilidade(self, caixa: Gtk.Box) -> None:
+        if not estado.acessibilidade_instalada(self._raiz):
+            caixa.pack_start(_rotulo(_("Accessibility settings are not installed on this computer.")), False, False, 0)
+            if estado.vlibras_instalado(self._raiz):
+                self._nota_vlibras(caixa)
+            return
+        modo_atual = estado.modo(self._raiz)
+        textos = [
+            _(
+                "Choose what each account turns on by itself at login. The choice is kept on this computer and "
+                "works from the next login."
+            ),
+            _(
+                "Shared accounts have no password, so the choice applies to whoever opens the account on this "
+                "computer. In a school lab, turn it on in the computer where the student sits."
+            ),
+        ]
+        if modo_atual != "casa":
+            textos.append(_("In school mode, students' own changes disappear at every login. These choices do not."))
+        for texto in textos:
+            caixa.pack_start(_rotulo(texto), False, False, 0)
+
+        # The login screen keeps the screen reader and the on-screen keyboard on for every account.
+        na_entrada = estado.tela_de_entrada(self._raiz)
+        if na_entrada:
+            nomes = {"leitor": _("the screen reader"), "teclado": _("the on-screen keyboard")}
+            lista = f" {_('and')} ".join(nomes[r] for r in na_entrada)
+            if len(na_entrada) == 1:
+                aviso = _("At the login screen, {lista} stays on for every account on this computer.")
+            else:
+                aviso = _("At the login screen, {lista} stay on for every account on this computer.")
+            linha = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+            linha.pack_start(_rotulo(aviso.format(lista=lista)), True, True, 0)
+            desligar = Gtk.Button(label=_("Turn off at the login screen"), valign=Gtk.Align.CENTER)
+            desligar.get_accessible().set_name(_("Turn off at the login screen"))
+            desligar.connect(
+                "clicked",
+                lambda _b: self._executar(
+                    ["acessibilidade-tela-de-entrada", "desligar"],
+                    _("Done. The login screen no longer turns them on, from the next login."),
+                ),
+            )
+            linha.pack_end(desligar, False, False, 0)
+            caixa.pack_start(linha, False, False, 6)
+
+        proprio = GLib.get_user_name()
+        caixa.pack_start(_rotulo(_("This account ({conta})").format(conta=proprio), "subtitulo"), False, False, 6)
+        self._lista_acessibilidade(caixa, proprio, proprio)
+        perfis = [p for p in estado.perfis_acessibilidade(self._raiz, self._usuario_existe) if p.usuario != proprio]
+        for perfil in perfis:
+            nome = perfil.nome(modo_atual)
+            caixa.pack_start(_rotulo(nome, "subtitulo"), False, False, 6)
+            self._lista_acessibilidade(caixa, perfil.usuario, nome)
+        if not perfis:
+            caixa.pack_start(
+                _rotulo(_("There are no shared accounts on this computer. Create one in Accounts and mode.")),
+                False,
+                False,
+                6,
+            )
+        if estado.vlibras_instalado(self._raiz):
+            self._nota_vlibras(caixa)
+
+    def _lista_acessibilidade(self, caixa: Gtk.Box, usuario: str, conta: str) -> None:
+        """One account's five switches. A change is saved at once, for the account's next login."""
+        ligados = estado.recursos_acessibilidade(usuario, self._raiz)
+        lista = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE)
+        lista.get_style_context().add_class("lista")
+        for recurso, (titulo, detalhe) in self._recursos().items():
+            ligado = recurso in ligados
+            linha = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+            textos = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+            textos.pack_start(_rotulo(titulo), False, False, 0)
+            textos.pack_start(_rotulo(detalhe, "detalhe"), False, False, 0)
+            linha.pack_start(textos, True, True, 0)
+            chave = Gtk.Switch(active=ligado, valign=Gtk.Align.CENTER)
+            chave.get_accessible().set_name(_("{recurso} for {conta}").format(recurso=titulo, conta=conta))
+
+            def mudou(interruptor: Gtk.Switch, _param: object, recurso: str = recurso, antes: bool = ligado) -> None:
+                novo = interruptor.get_active()
+                if novo == antes:
+                    return
+                self._executar(
+                    ["acessibilidade", usuario, recurso, "ligar" if novo else "desligar"],
+                    _("Saved. It takes effect the next time someone opens {conta}.").format(conta=conta),
+                )
+
+            chave.connect("notify::active", mudou)
+            linha.pack_end(chave, False, False, 0)
+            lista.add(linha)
+        caixa.pack_start(lista, False, False, 0)
 
     def _pagina_atualizacoes(self, caixa: Gtk.Box) -> None:
         linha = estado.linha(self._raiz)

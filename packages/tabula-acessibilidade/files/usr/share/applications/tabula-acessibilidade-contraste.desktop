@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=High contrast
+Name[pt_BR]=Alto contraste
+Comment=Turns high contrast on or off until you log out (Super+Alt+C)
+Comment[pt_BR]=Liga ou desliga o alto contraste até você sair da conta (Super+Alt+C)
+Keywords=contrast;vision;low vision;accessibility;
+Keywords[pt_BR]=contraste;enxergar;visão;acessibilidade;
+Icon=preferences-desktop-accessibility
+TryExec=tabula-acessibilidade
+Exec=tabula-acessibilidade alternar contraste
+Categories=Settings;Accessibility;
+OnlyShowIn=XFCE;

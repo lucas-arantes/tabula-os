@@ -1,3 +1,7 @@
 # Adding Tabula's own repository to apt is what this package is for, like the
 # source packages that Debian derivatives ship for their archives.
 tabula-repositorio: package-installs-apt-sources [etc/apt/sources.list.d/tabula.sources]
+# Debian's non-free area for the screen reader's Brazilian voice only, and the
+# pin that keeps every other non-free package out (see both files' comments).
+tabula-repositorio: package-installs-apt-sources [etc/apt/sources.list.d/tabula-voz.sources]
+tabula-repositorio: package-installs-apt-preferences [etc/apt/preferences.d/tabula-voz.pref]

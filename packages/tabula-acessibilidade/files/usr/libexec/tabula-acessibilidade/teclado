@@ -1,0 +1,42 @@
+#!/bin/sh
+# On-screen keyboard module of tabula-acessibilidade (Onboard). Called by
+# /usr/bin/tabula-acessibilidade: ligar|desligar|estado teclado, iniciar, encerrar.
+# Onboard is a Python script, so its process name is the script's name, onboard.
+# Exit codes: 0 done, 2 usage error, 4 Onboard is not installed.
+set -u
+uid=$(id -u)
+rodando() { pgrep -u "$uid" -x onboard >/dev/null 2>&1; }
+xfce() { case ":${XDG_CURRENT_DESKTOP:-}:" in *:XFCE:*) return 0 ;; esac; return 1; }
+avisar() {
+    xfce || return 0
+    command -v notify-send >/dev/null || return 0
+    notify-send -i onboard "$@" >/dev/null 2>&1 || true
+}
+iniciar_onboard() { setsid -f onboard >/dev/null 2>&1 </dev/null; }
+# A running Onboard may only be hidden (its own "hide" key): show it again.
+mostrar() {
+    gdbus call --session --dest org.onboard.Onboard --object-path /org/onboard/Onboard/Keyboard \
+        --method org.onboard.Onboard.Keyboard.Show >/dev/null 2>&1 || true
+}
+parar() { pkill -u "$uid" -x onboard >/dev/null 2>&1 || true; }
+ligar() {
+    if ! command -v onboard >/dev/null; then
+        printf '%s\n' "O teclado virtual não está instalado neste computador." >&2
+        exit 4
+    fi
+    if rodando; then mostrar; else iniciar_onboard; fi
+    avisar "Teclado virtual ligado" "Vale até você sair da conta. Para desligar, aperte Ctrl+Super+O."
+}
+case "${1:-}" in
+    ligar) ligar ;;
+    desligar) parar; avisar "Teclado virtual desligado" ;;
+    estado) if rodando; then echo ligado; else echo desligado; fi ;;
+    iniciar)
+        command -v onboard >/dev/null || exit 0
+        case " ${TABULA_ACESSIBILIDADE:-} " in
+            *" teclado "*) rodando || iniciar_onboard ;;
+        esac ;;
+    encerrar) parar ;;
+    *) exit 2 ;;
+esac
+exit 0

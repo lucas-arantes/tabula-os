@@ -37,12 +37,20 @@ def to_label(name: str) -> str:
     return name.upper()
 
 
+def to_accessible_name(label: str | None, name: str | None, desktop_id: str) -> str:
+    """Normal case for screen readers: 'PROGRAMAR' -> 'Programar', 'Tux Paint' stays."""
+    text = label or name or desktop_id
+    return text.capitalize() if text.isupper() else text
+
+
 @dataclass
 class App:
     desktop_id: str
     label: str
     icon: Any  # Gio.Icon, or None
     argv: list[str]
+    accessible_name: str = ""  # what the screen reader says for the tile
+    description: str = ""  # the .desktop file's Comment
 
 
 def _default_lookup(desktop_id: str) -> Any:
@@ -67,8 +75,11 @@ def resolve(entries: Iterable[AppEntry], lookup: Callable[[str], Any] = _default
             if not argv:
                 log.warning("%s has no command to run", desktop_id)
                 continue
-            label = to_label(entry.label or info.get_name() or desktop_id)
-            apps.append(App(desktop_id, label, info.get_icon(), argv))
+            name = info.get_name()
+            label = to_label(entry.label or name or desktop_id)
+            accessible_name = to_accessible_name(entry.label, name, desktop_id)
+            description = info.get_description() or ""
+            apps.append(App(desktop_id, label, info.get_icon(), argv, accessible_name, description))
             break
         else:
             log.warning("not installed: %s", " | ".join(entry.desktop_ids))

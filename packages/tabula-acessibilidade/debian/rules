@@ -1,0 +1,16 @@
+#!/usr/bin/make -f
+
+PKG := debian/tabula-acessibilidade
+
+%:
+	dh $@
+
+override_dh_auto_install:
+	cp -a files/. $(PKG)/
+
+# Only the self-contained shell tests run here: the build copies this folder
+# alone, so tests that read other packages live in tests/acessibilidade.
+override_dh_auto_test:
+ifeq (,$(filter nocheck,$(DEB_BUILD_OPTIONS)))
+	set -e; for t in tests/*.sh; do sh "$$t"; done
+endif

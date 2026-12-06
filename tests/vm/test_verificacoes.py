@@ -29,6 +29,26 @@ def _linha() -> str:
     return _modules()[1].LINHA
 
 
+TECLADO = "teclado onboard=sim rodando=nao greeter=/usr/share/onboard/layouts/Compact.onboard"
+VOZ = "repositorio-voz fonte=sim fixacao=sim"
+# What autoteste prints for an Xfce session with no accessibility feature on.
+VISUAL_XFCE = 'acessibilidade-visual tema=Tabula gtk-theme=- dpi=96 cursor=0 xfwm4=Tabula fonte="Inter 10"'
+
+
+def acessibilidade_lines(ativos: str, conta: str, visual: str, leitor: str = "orca=nao") -> list[str]:
+    """autoteste's accessibility lines, in its order. With `leitor` "orca=sim" the screen reader and the
+    on-screen keyboard are on."""
+    ligados = leitor == "orca=sim"
+    return [
+        f"acessibilidade ativos={ativos} conta={conta} tela-de-entrada=nenhum",
+        visual,
+        "fala processos=" + ("3" if ligados else "0"),
+        f"leitor {leitor} voz=leticia padrao=sim modulos=" + ("dummy,espeak-ng,rhvoice" if ligados else "nenhum"),
+        TECLADO.replace("rodando=nao", "rodando=sim") if ligados else TECLADO,
+        VOZ,
+    ]
+
+
 def escola_report() -> list[str]:
     linha = _linha()
     return [
@@ -39,6 +59,12 @@ def escola_report() -> list[str]:
         "memoria total=1967 usada=820 disponivel=1012",
         "swap total=0 usada=0",
         "processo rss-kb=180000 nome=tabula-lancador",
+        *acessibilidade_lines(
+            "contraste",
+            "contraste",
+            "acessibilidade-visual tema=HighContrast gtk-theme=HighContrast dpi=96 cursor=0"
+            ' xfwm4=Tabula-AltoContraste fonte="Inter 10"',
+        ),
         "bloqueio-tela nenhum",
         "nome tabula-lab-01",
         "modo escola contas infantil,",
@@ -49,7 +75,7 @@ def escola_report() -> list[str]:
         "veyon Computador de aluno (Veyon ligado).",
         "veyon-servico ativo chave=sim",
         f"central modo=escola contas=infantil laboratorio=criancas filtro=ligado veyon=aluno linha={linha}"
-        " semfiltro=nenhuma tempo=nenhum",
+        " semfiltro=nenhuma tempo=nenhum acessibilidade=criancas:contraste",
         f"repositorio suite={linha} chave=sim origem=sim",
         "unidade-falhou algo-sem-relacao.service",
         "fim",
@@ -67,6 +93,7 @@ def casa_report() -> list[str]:
         "swap total=0 usada=0",
         "processo rss-kb=180000 nome=tabula-lancador",
         "processo rss-kb=40000 nome=timekprc",
+        *acessibilidade_lines("nenhum", "nenhum", VISUAL_XFCE),
         "bloqueio-tela nenhum",
         "nome tabula-lab-01",
         "modo casa contas infantil,",
@@ -77,7 +104,7 @@ def casa_report() -> list[str]:
         "veyon Veyon desligado neste computador.",
         "veyon-servico inativo chave=nao",
         f"central modo=casa contas=infantil laboratorio=nenhum filtro=ligado veyon=desligado linha={linha}"
-        " semfiltro=nenhuma tempo=criancas:15",
+        " semfiltro=nenhuma tempo=criancas:15 acessibilidade=nenhuma",
         f"repositorio suite={linha} chave=sim origem=sim",
         "fim",
     ]
@@ -122,7 +149,7 @@ def common_mutations(modo: str) -> list[tuple[str, str | None, str | None]]:
         ("the filter answers for the kid account", "filtro-sonda", "filtro-sonda criancas=filtrado root=filtrado"),
         (
             f"follows Tabula's repository, suite {linha}",
-            "repositorio",
+            "repositorio ",
             f"repositorio suite={linha} chave=nao origem=sim",
         ),
         ("no filter or screen-time service failed", None, "unidade-falhou tabula-filtro-dns.service"),
@@ -134,6 +161,31 @@ def common_mutations(modo: str) -> list[tuple[str, str | None, str | None]]:
         ("School Center sees home-mode choices", "central ", central),
         ("School Center sees home-mode choices", "central ", central + " semfiltro=criancas tempo=nenhum"),
         ("School Center sees home-mode choices", "central ", central + " semfiltro=nenhuma tempo=criancas:60"),
+        # The Central before accessibility: no acessibilidade= field.
+        (
+            "School Center sees home-mode choices",
+            "central ",
+            central + " semfiltro=nenhuma tempo=" + ("nenhum" if modo == "escola" else "criancas:15"),
+        ),
+        ("accessibility as saved", "acessibilidade ", None),
+        ("accessibility as saved", "acessibilidade-visual", None),
+        ("accessibility as saved", "leitor ", "leitor orca=sim voz=leticia padrao=sim modulos=espeak-ng,rhvoice"),
+        ("accessibility as saved", "leitor ", "leitor orca=nao voz=ausente padrao=sim modulos=nenhum"),
+        ("accessibility as saved", "leitor ", "leitor orca=nao voz=leticia padrao=nao modulos=nenhum"),
+        ("accessibility as saved", "leitor ", None),
+        ("accessibility as saved", "fala ", "fala processos=3"),
+        ("accessibility as saved", "fala ", None),
+        ("accessibility as saved", "teclado ", TECLADO.replace("onboard=sim", "onboard=nao")),
+        ("accessibility as saved", "teclado ", TECLADO.replace("rodando=nao", "rodando=sim")),
+        ("accessibility as saved", "teclado ", TECLADO.replace("Compact.onboard", "Small.onboard")),
+        (
+            "accessibility as saved",
+            "teclado ",
+            TECLADO.replace("greeter=/usr/share/onboard/layouts/Compact.onboard", "greeter=-"),
+        ),
+        ("accessibility as saved", "repositorio-voz", "repositorio-voz fonte=sim fixacao=nao"),
+        ("accessibility as saved", "repositorio-voz", "repositorio-voz fonte=nao fixacao=sim"),
+        ("accessibility as saved", "repositorio-voz", None),
     ]
 
 
@@ -149,6 +201,43 @@ ESCOLA_MUTATIONS = [
     ("Veyon as student PC", "veyon-servico", "veyon-servico inativo chave=sim"),
     ("Veyon as student PC", "veyon-servico", "veyon-servico ativo chave=nao"),
     ("Veyon as student PC", "veyon-servico", None),
+    (
+        "School Center sees home-mode choices",
+        "central ",
+        central_line("escola") + " semfiltro=nenhuma tempo=nenhum acessibilidade=nenhuma",
+    ),
+    # High contrast saved for the kid must reach the Infantil session after the lab reset.
+    (
+        "accessibility as saved",
+        "acessibilidade ",
+        "acessibilidade ativos=contraste conta=nenhum tela-de-entrada=nenhum",
+    ),
+    (
+        "accessibility as saved",
+        "acessibilidade ",
+        "acessibilidade ativos=nenhum conta=contraste tela-de-entrada=nenhum",
+    ),
+    (
+        "accessibility as saved",
+        "acessibilidade ",
+        "acessibilidade ativos=leitor,contraste conta=contraste tela-de-entrada=nenhum",
+    ),
+    (
+        "accessibility as saved",
+        "acessibilidade ",
+        "acessibilidade ativos=contraste conta=contraste tela-de-entrada=ausente",
+    ),
+    (
+        "accessibility as saved",
+        "acessibilidade-visual",
+        "acessibilidade-visual tema=HighContrast gtk-theme=- dpi=96 cursor=0 xfwm4=Tabula-AltoContraste"
+        ' fonte="Inter 10"',
+    ),
+    (
+        "accessibility as saved",
+        "acessibilidade-visual",
+        'acessibilidade-visual tema=HighContrast gtk-theme=HighContrast dpi=96 cursor=0 xfwm4=Tabula fonte="Inter 10"',
+    ),
 ]
 CASA_MUTATIONS = [
     ("home mode with Infantil", "modo ", "modo escola contas infantil,"),
@@ -179,6 +268,22 @@ CASA_MUTATIONS = [
     ("Veyon off at home", "veyon-servico", "veyon-servico ativo chave=nao"),
     ("Veyon off at home", "veyon-servico", "veyon-servico inativo chave=sim"),
     ("Veyon off at home", "veyon-servico", None),
+    (
+        "School Center sees home-mode choices",
+        "central ",
+        central_line("casa") + " semfiltro=nenhuma tempo=criancas:15 acessibilidade=criancas:contraste",
+    ),
+    (
+        "accessibility as saved",
+        "acessibilidade ",
+        "acessibilidade ativos=contraste conta=contraste tela-de-entrada=nenhum",
+    ),
+    ("accessibility as saved", "acessibilidade-visual", VISUAL_XFCE.replace("gtk-theme=-", "gtk-theme=HighContrast")),
+    (
+        "accessibility as saved",
+        "acessibilidade-visual",
+        VISUAL_XFCE.replace("xfwm4=Tabula", "xfwm4=Tabula-AltoContraste"),
+    ),
 ]
 
 
@@ -215,7 +320,8 @@ def test_lab_central_line_before_the_new_fields():
     home-mode choices."""
     lab_test = _modules()[1]
     report = escola_report()
-    report = [r.removesuffix(" semfiltro=nenhuma tempo=nenhum") if r.startswith("central ") else r for r in report]
+    sufixo = " semfiltro=nenhuma tempo=nenhum acessibilidade=criancas:contraste"
+    report = [r.removesuffix(sufixo) if r.startswith("central ") else r for r in report]
     result = lab_test.checks(report, "infantil", "escola")
     assert result["School Center reads the settings"] is True
     assert result["School Center sees home-mode choices"] is False
@@ -228,13 +334,18 @@ def test_lab_desktop_session_needs_shared_settings():
         for r in escola_report()
     ]
     report = mutate(report, "ambiente", "ambiente XDG_CONFIG_DIRS=/etc/xdg/xdg-tabula-compartilhada:/etc/xdg")
+    # Xfce sessions get high contrast from the settings daemon, not from GTK_THEME.
+    visual = next(r for r in report if r.startswith("acessibilidade-visual"))
+    assert lab_test.checks(report, "medio", "escola")["accessibility as saved"] is False
+    report = mutate(report, "acessibilidade-visual", visual.replace("gtk-theme=HighContrast", "gtk-theme=-"))
     result = lab_test.checks(report, "medio", "escola")
     assert all(result.values()), [name for name, ok in result.items() if not ok]
     result = lab_test.checks(mutate(report, "ambiente", "ambiente XDG_CONFIG_DIRS=padrao"), "medio", "escola")
     assert result["no screen lock for the shared account"] is False
 
 
-AUTOTESTE = Path(__file__).resolve().parents[2] / "packages/tabula-base/files/usr/libexec/tabula-base/autoteste"
+ROOT = Path(__file__).resolve().parents[2]
+AUTOTESTE = ROOT / "packages/tabula-base/files/usr/libexec/tabula-base/autoteste"
 
 
 def autoteste_laboratorio(pasta: Path) -> list[str]:
@@ -286,13 +397,14 @@ def live_report() -> list[str]:
         "locale LANG=pt_BR.UTF-8 sessao=pt_BR.UTF-8",
         "memoria total=1967 usada=700 disponivel=1100",
         "processo rss-kb=300000 nome=firefox-esr",
+        *acessibilidade_lines("nenhum", "nenhum", VISUAL_XFCE),
         "bloqueio-tela nenhum",
         "nome tabula",
         "filtro Filtro ligado para as contas: nenhuma. Sites bloqueados: 0. Sites liberados: 0.",
         "filtro-sonda root=livre",
         "tempo modo=nenhum servico=inativo limites=nenhum console=nenhum cliente=nao",
         "central modo=nenhum contas=nenhuma laboratorio=nenhum filtro=ligado veyon=desligado linha=nenhuma"
-        " semfiltro=nenhuma tempo=nenhum",
+        " semfiltro=nenhuma tempo=nenhum acessibilidade=nenhuma",
         "repositorio nenhum",
         "unidade-falhou algo-sem-relacao.service",
         "fim",
@@ -347,14 +459,17 @@ INICIO = "file:///usr/share/tabula/inicio"
 HOMEPAGE = "browser.startup.homepage"
 
 
+VLIBRAS = " vlibras=7.0.0 vlibras-barra=sim"
+
+
 def firefox_report() -> list[str]:
-    fim = " about-config=nao politicas=ativas privativa=sim"
+    fim = " about-config=nao politicas=ativas privativa=sim" + VLIBRAS
     return [
         f"firefox conta=alunos-fundamental inicio={INICIO}/fundamental.html travadas={TRAVADAS},{HOMEPAGE}{fim}",
         f"firefox conta=alunos-medio inicio={INICIO}/medio.html travadas={TRAVADAS},{HOMEPAGE}{fim}",
         f"firefox conta=criancas inicio=padrao travadas={TRAVADAS}{fim}",
         "firefox conta=tabula-autoteste-adulto inicio=padrao travadas=nenhuma about-config=sim politicas=ativas"
-        " privativa=sim",
+        " privativa=sim" + VLIBRAS,
         "firefox fim",
     ]
 
@@ -370,34 +485,34 @@ def test_firefox_report_passes():
         (
             "firefox conta=criancas",
             "firefox conta=criancas inicio=padrao travadas=" + TRAVADAS + " about-config=sim"
-            " politicas=ativas privativa=sim",
+            " politicas=ativas privativa=sim" + VLIBRAS,
         ),
         (None, "firefox falha conta=alunos-medio motivo=TimeoutError"),
         ("firefox conta=alunos-medio", None),
         (
             "firefox conta=alunos-medio",
             f"firefox conta=alunos-medio inicio={INICIO}/medio.html travadas={TRAVADAS}"
-            " about-config=nao politicas=ativas privativa=sim",
+            " about-config=nao politicas=ativas privativa=sim" + VLIBRAS,
         ),
         (
             "firefox conta=criancas",
             "firefox conta=criancas inicio=padrao travadas=general.aboutConfig.enable"
-            " about-config=nao politicas=ativas privativa=sim",
+            " about-config=nao politicas=ativas privativa=sim" + VLIBRAS,
         ),
         (
             "firefox conta=criancas",
             "firefox conta=criancas inicio=padrao travadas=" + TRAVADAS + " about-config=nao"
-            " politicas=status-0 privativa=sim",
+            " politicas=status-0 privativa=sim" + VLIBRAS,
         ),
         (
             "firefox conta=tabula-autoteste-adulto",
             "firefox conta=tabula-autoteste-adulto inicio=padrao"
-            " travadas=general.aboutConfig.enable about-config=nao politicas=ativas privativa=sim",
+            " travadas=general.aboutConfig.enable about-config=nao politicas=ativas privativa=sim" + VLIBRAS,
         ),
         (
             "firefox conta=tabula-autoteste-adulto",
             "firefox conta=tabula-autoteste-adulto inicio=padrao"
-            " travadas=nenhuma about-config=sim politicas=ativas privativa=nao",
+            " travadas=nenhuma about-config=sim politicas=ativas privativa=nao" + VLIBRAS,
         ),
     ],
 )
@@ -471,3 +586,302 @@ def test_autoteste_veyon_teachers_own_pair_at_home(tmp_path):
     linhas = autoteste_veyon(tmp_path, "Veyon desligado neste computador.", ativo=False, chave=True, privada=True)
     assert linhas[-1] == "veyon-servico inativo chave=nao"
     assert _modules()[1].checks(com_veyon(casa_report(), linhas), "infantil", "casa")["Veyon off at home"] is True
+
+
+@pytest.mark.parametrize(
+    "vlibras",
+    [
+        " vlibras=ausente vlibras-barra=nao",
+        " vlibras=desligado vlibras-barra=sim",
+        " vlibras=erro vlibras-barra=nao",
+        " vlibras=7.0.0 vlibras-barra=nao",
+        " vlibras=6.9.0 vlibras-barra=sim",
+        "",
+    ],
+)
+@pytest.mark.parametrize("conta", ["criancas", "tabula-autoteste-adulto"])
+def test_firefox_vlibras_mutation_fails(conta, vlibras):
+    report = [r.replace(VLIBRAS, vlibras) if r.startswith(f"firefox conta={conta} ") else r for r in firefox_report()]
+    assert _modules()[0].check_firefox(report)
+
+
+def test_firefox_vlibras_version_is_the_lock():
+    """The expected version comes from tabula-vlibras's lock file."""
+    lock = Path(__file__).resolve().parents[2] / "packages/tabula-vlibras/vlibras.lock"
+    linhas = [linha for linha in lock.read_text(encoding="utf-8").splitlines() if linha and not linha.startswith("#")]
+    assert _modules()[0].vlibras_version() == linhas[0].split()[1]
+    assert VLIBRAS == f" vlibras={linhas[0].split()[1]} vlibras-barra=sim"
+
+
+# Accessibility (check_acessibilidade): the live report above has nothing on.
+TODOS = ("leitor", "teclado", "contraste", "texto-grande", "dislexia")
+VISUAL_TODOS_XFCE = (
+    "acessibilidade-visual tema=HighContrast gtk-theme=- dpi=120 cursor=48 xfwm4=Tabula-AltoContraste"
+    ' fonte="OpenDyslexic 10"'
+)
+# Infantil has no settings daemon, but xfconf still shows the overlays' values.
+VISUAL_TODOS_INFANTIL = VISUAL_TODOS_XFCE.replace("gtk-theme=-", "gtk-theme=HighContrast")
+
+
+def acessivel_report(session: str) -> list[str]:
+    """A live boot with every feature on (tabula.acessibilidade=leitor,teclado,contraste,texto-grande,dislexia)."""
+    visual = VISUAL_TODOS_INFANTIL if session == "infantil" else VISUAL_TODOS_XFCE
+    linhas = acessibilidade_lines(",".join(TODOS), "nenhum", visual, leitor="orca=sim")
+    report = [r for r in live_report() if not r.startswith(tuple(linha.split()[0] + " " for linha in linhas))]
+    i = report.index("bloqueio-tela nenhum")
+    return report[:i] + linhas + report[i:]
+
+
+def test_acessibilidade_live_nothing_on():
+    assert _modules()[0].check_acessibilidade(live_report(), "adulto", ()) == []
+
+
+@pytest.mark.parametrize("session", ["fundamental", "infantil"])
+def test_acessibilidade_everything_on(session):
+    assert _modules()[0].check_acessibilidade(acessivel_report(session), session, TODOS) == []
+
+
+def test_acessibilidade_lab_infantil_contrast():
+    boot_test = _modules()[0]
+    assert boot_test.check_acessibilidade(escola_report(), "infantil", ("contraste",), ("contraste",)) == []
+    assert boot_test.check_acessibilidade(escola_report(), "infantil", ("contraste",))
+    assert boot_test.check_acessibilidade(escola_report(), "infantil", ())
+
+
+@pytest.mark.parametrize(
+    ("old", "new"),
+    [
+        ("acessibilidade ", None),
+        ("acessibilidade ", "acessibilidade ativos=leitor conta=nenhum tela-de-entrada=nenhum"),
+        ("acessibilidade ", "acessibilidade ativos=nenhum conta=nenhum tela-de-entrada=leitor"),
+        ("acessibilidade ", "acessibilidade ativos=nenhum conta=nenhum tela-de-entrada=ausente"),
+        ("acessibilidade-visual", None),
+        ("acessibilidade-visual", VISUAL_XFCE.replace("tema=Tabula", "tema=HighContrast")),
+        ("acessibilidade-visual", VISUAL_XFCE.replace("dpi=96", "dpi=120")),
+        ("acessibilidade-visual", VISUAL_XFCE.replace("dpi=96", "dpi=-")),
+        ("acessibilidade-visual", VISUAL_XFCE.replace("cursor=0", "cursor=48")),
+        ("acessibilidade-visual", VISUAL_XFCE.replace("xfwm4=Tabula", "xfwm4=Tabula-AltoContraste")),
+        ("acessibilidade-visual", VISUAL_XFCE.replace('"Inter 10"', '"OpenDyslexic 10"')),
+        ("acessibilidade-visual", VISUAL_XFCE.replace("gtk-theme=-", "gtk-theme=HighContrast")),
+        ("leitor ", "leitor orca=sim voz=leticia padrao=sim modulos=espeak-ng,rhvoice"),
+        ("leitor ", "leitor orca=nao voz=ausente padrao=sim modulos=nenhum"),
+        ("leitor ", "leitor orca=nao voz=leticia padrao=nao modulos=nenhum"),
+        ("fala ", "fala processos=3"),
+        ("fala ", None),
+        ("teclado ", TECLADO.replace("onboard=sim", "onboard=nao")),
+        ("teclado ", TECLADO.replace("rodando=nao", "rodando=sim")),
+        ("teclado ", TECLADO.replace("Compact.onboard", "Small.onboard")),
+        ("repositorio-voz", "repositorio-voz fonte=sim fixacao=nao"),
+        ("repositorio-voz", None),
+    ],
+)
+def test_acessibilidade_live_mutation_fails(old, new):
+    assert _modules()[0].check_acessibilidade(mutate(live_report(), old, new), "adulto", ())
+
+
+@pytest.mark.parametrize(
+    ("old", "new"),
+    [
+        (
+            "acessibilidade ",
+            "acessibilidade ativos=leitor,teclado,contraste,texto-grande conta=nenhum tela-de-entrada=nenhum",
+        ),
+        ("acessibilidade-visual", VISUAL_TODOS_XFCE.replace("tema=HighContrast", "tema=Tabula")),
+        ("acessibilidade-visual", VISUAL_TODOS_XFCE.replace("dpi=120", "dpi=96")),
+        ("acessibilidade-visual", VISUAL_TODOS_XFCE.replace("cursor=48", "cursor=0")),
+        ("acessibilidade-visual", VISUAL_TODOS_XFCE.replace('"OpenDyslexic 10"', '"Inter 10"')),
+        ("acessibilidade-visual", VISUAL_TODOS_XFCE.replace("xfwm4=Tabula-AltoContraste", "xfwm4=Tabula")),
+        ("leitor ", "leitor orca=nao voz=leticia padrao=sim modulos=nenhum"),
+        ("leitor ", "leitor orca=sim voz=leticia padrao=sim modulos=dummy,espeak-ng"),
+        ("leitor ", "leitor orca=sim voz=leticia padrao=sim modulos=rhvoice"),
+        ("teclado ", TECLADO),
+    ],
+)
+def test_acessibilidade_everything_on_mutation_fails(old, new):
+    assert _modules()[0].check_acessibilidade(mutate(acessivel_report("fundamental"), old, new), "fundamental", TODOS)
+
+
+@pytest.mark.parametrize(
+    "new",
+    [
+        VISUAL_TODOS_INFANTIL.replace("gtk-theme=HighContrast", "gtk-theme=-"),
+        VISUAL_TODOS_INFANTIL.replace("xfwm4=Tabula-AltoContraste", "xfwm4=Tabula"),
+    ],
+)
+def test_acessibilidade_infantil_mutation_fails(new):
+    report = mutate(acessivel_report("infantil"), "acessibilidade-visual", new)
+    assert _modules()[0].check_acessibilidade(report, "infantil", TODOS)
+
+
+def test_acessibilidade_unknown_feature():
+    assert _modules()[0].check_acessibilidade(live_report(), "adulto", ("lupa",))
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [
+        ("dislexia,leitor", ("leitor", "dislexia")),
+        ("leitor,teclado,contraste,texto-grande,dislexia", TODOS),
+        ("", ()),
+    ],
+)
+def test_boot_option_acessibilidade(value, expected):
+    assert _modules()[0].features(value) == expected
+
+
+@pytest.mark.parametrize("value", ["lupa", "leitor,leitor", "Leitor", "texto_grande"])
+def test_boot_option_acessibilidade_refused(value):
+    import argparse
+
+    with pytest.raises(argparse.ArgumentTypeError):
+        _modules()[0].features(value)
+
+
+def autoteste_acessibilidade(tmp_path: Path, **kw) -> list[str]:
+    """Runs autoteste's accessibility lines with stub programs, and its files under tmp_path.
+
+    kw: ambiente (the session's environment), conta (the saved file), entrada (the login screen's file, or
+    None), xfconf ("canal/propriedade" -> value), processos (lines `pgrep -f` matches), orca, onboard,
+    voz (Letícia's folder and module), instalado (onboard installed).
+    """
+    linhas = AUTOTESTE.read_text(encoding="utf-8").splitlines()
+    inicio = next(i for i, linha in enumerate(linhas) if linha.startswith("fala() {"))
+    fim = next(i for i, linha in enumerate(linhas) if linha.startswith('say "repositorio-voz'))
+    raiz = tmp_path / "raiz"
+    trocas = {
+        '"/proc/$pid/environ"': str(raiz / "environ"),
+        "/etc/tabula/acessibilidade": str(raiz / "contas"),
+        "/run/tabula-acessibilidade/tela-de-entrada": str(raiz / "tela-de-entrada"),
+        "/usr/share/RHVoice/voices/Leticia-F123": str(raiz / "Leticia-F123"),
+        "/usr/lib/speech-dispatcher-modules/sd_rhvoice": str(raiz / "sd_rhvoice"),
+        "/etc/speech-dispatcher/clients/tabula-voz.conf": str(
+            ROOT / "packages/tabula-acessibilidade/files/etc/speech-dispatcher/clients/tabula-voz.conf"
+        ),
+        "/etc/lightdm/slick-greeter.conf": str(ROOT / "packages/tabula-tema/greeter/slick-greeter.conf.in"),
+        "/etc/apt/sources.list.d/tabula-voz.sources": str(
+            ROOT / "packages/tabula-repositorio/files/etc/apt/sources.list.d/tabula-voz.sources"
+        ),
+        "/etc/apt/preferences.d/tabula-voz.pref": str(
+            ROOT / "packages/tabula-repositorio/files/etc/apt/preferences.d/tabula-voz.pref"
+        ),
+    }
+    bloco = "\n".join(linhas[inicio : fim + 1])
+    for antes, depois in trocas.items():
+        assert antes in bloco, antes
+        bloco = bloco.replace(antes, depois)
+    (raiz / "contas").mkdir(parents=True)
+    ambiente = kw.get("ambiente", {"DISPLAY": ":0", "TABULA_ACESSIBILIDADE": ""})
+    (raiz / "environ").write_bytes(b"".join(f"{k}={v}".encode() + b"\0" for k, v in ambiente.items()))
+    if kw.get("conta"):
+        (raiz / "contas" / "criancas").write_text(kw["conta"], encoding="utf-8")
+    if kw.get("entrada") is not None:
+        (raiz / "tela-de-entrada").write_text(kw["entrada"], encoding="utf-8")
+    if kw.get("voz", True):
+        (raiz / "Leticia-F123").mkdir()
+        (raiz / "sd_rhvoice").write_text("", encoding="utf-8")
+        (raiz / "sd_rhvoice").chmod(0o755)
+    xfconf = kw.get("xfconf", {})
+    processos = kw.get("processos", [])
+    (raiz / "processos").write_text("".join(p + "\n" for p in processos), encoding="utf-8")
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    stubs = {
+        "tabula-acessibilidade": "exit 0",
+        "ps": "echo ' criancas'",
+        "id": "echo 1001",
+        # runuser -u USER -- CMD...: runs CMD.
+        "runuser": 'shift 3; exec "$@"',
+        "timeout": 'shift; exec "$@"',
+        "xfconf-query": 'case "$2/$4" in\n'
+        + "".join(f'    "{k}") echo "{v}" ;;\n' for k, v in xfconf.items())
+        + '    *) echo "Property $4 does not exist on channel $2" >&2; exit 1 ;;\nesac',
+        # pgrep -c -f RE: counts the fake process lines; pgrep -u U -x NAME / -x NAME: the fake programs.
+        "pgrep": f"""case "$1" in
+    -c) n=$(grep -cE "$3" {raiz / "processos"}); echo "$n"; [ "$n" -gt 0 ] ;;
+    -u) [ "$4" = orca ] && [ {"1" if kw.get("orca") else "0"} = 1 ] ;;
+    -x) [ "$2" = onboard ] && [ {"1" if kw.get("onboard") else "0"} = 1 ] ;;
+    *) exit 3 ;;
+esac""",
+        "spd-say": "printf 'OUTPUT MODULES\\nespeak-ng\\nrhvoice\\ndummy\\n'",
+    }
+    if kw.get("instalado", True):
+        stubs["onboard"] = "exit 0"
+    for nome, corpo in stubs.items():
+        (bin_dir / nome).write_text(f"#!/bin/sh\n{corpo}\n", encoding="utf-8")
+        (bin_dir / nome).chmod(0o755)
+    proc = subprocess.run(
+        ["sh", "-c", 'pid=123\nsay() { echo "$*"; }\n' + bloco],
+        capture_output=True,
+        text=True,
+        check=True,
+        env={"PATH": f"{bin_dir}:/usr/bin:/bin", "LC_ALL": "C"},
+    )
+    return proc.stdout.splitlines()
+
+
+XFCONF_NORMAL = {
+    "xsettings//Net/ThemeName": "Tabula",
+    "xsettings//Xft/DPI": "96",
+    "xsettings//Gtk/CursorThemeSize": "0",
+    "xfwm4//general/theme": "Tabula",
+    "xsettings//Gtk/FontName": "Inter 10",
+}
+
+
+def test_autoteste_acessibilidade_nothing_on(tmp_path):
+    linhas = autoteste_acessibilidade(tmp_path, xfconf=XFCONF_NORMAL, entrada="LEITOR=nao\nTECLADO=nao\n")
+    assert linhas == acessibilidade_lines("nenhum", "nenhum", VISUAL_XFCE)
+    report = [r for r in live_report() if r not in linhas]
+    report = report[:-1] + linhas + report[-1:]
+    assert _modules()[0].check_acessibilidade(report, "adulto", ()) == []
+
+
+def test_autoteste_acessibilidade_everything_on(tmp_path):
+    linhas = autoteste_acessibilidade(
+        tmp_path,
+        ambiente={"DISPLAY": ":0", "TABULA_ACESSIBILIDADE": " ".join(TODOS), "GTK_THEME": "HighContrast"},
+        conta="# comentário\nLEITOR=sim\nTECLADO=nao\nCONTRASTE=sim\nTEXTO_GRANDE=sim\nDISLEXIA=sim\n",
+        entrada="LEITOR=sim\nTECLADO=sim\n",
+        xfconf={
+            "xsettings//Net/ThemeName": "HighContrast",
+            "xsettings//Xft/DPI": "120",
+            "xsettings//Gtk/CursorThemeSize": "48",
+            "xfwm4//general/theme": "Tabula-AltoContraste",
+            "xsettings//Gtk/FontName": "OpenDyslexic 10",
+        },
+        processos=[
+            "/usr/bin/speech-dispatcher -s -t 120",
+            "/usr/lib/speech-dispatcher-modules/sd_rhvoice /etc/speech-dispatcher/modules/rhvoice.conf",
+            "/usr/lib/speech-dispatcher-modules/sd_espeak-ng /etc/speech-dispatcher/modules/espeak-ng.conf",
+            "/usr/bin/python3 /usr/bin/orca --replace",
+            "spd-say -O",
+        ],
+        orca=True,
+        onboard=True,
+    )
+    assert linhas == [
+        f"acessibilidade ativos={','.join(TODOS)} conta=leitor,contraste,texto-grande,dislexia"
+        " tela-de-entrada=leitor,teclado",
+        VISUAL_TODOS_INFANTIL,
+        "fala processos=3",
+        "leitor orca=sim voz=leticia padrao=sim modulos=espeak-ng,rhvoice,dummy",
+        TECLADO.replace("rodando=nao", "rodando=sim"),
+        VOZ,
+    ]
+
+
+def test_autoteste_acessibilidade_missing_pieces(tmp_path):
+    """No login-screen file, no voice, no Onboard, xfconf unreachable: the lines say so and the checks fail."""
+    linhas = autoteste_acessibilidade(tmp_path, voz=False, instalado=False)
+    assert linhas == [
+        "acessibilidade ativos=nenhum conta=nenhum tela-de-entrada=ausente",
+        'acessibilidade-visual tema=- gtk-theme=- dpi=- cursor=- xfwm4=- fonte="-"',
+        "fala processos=0",
+        "leitor orca=nao voz=ausente padrao=sim modulos=nenhum",
+        "teclado onboard=nao rodando=nao greeter=/usr/share/onboard/layouts/Compact.onboard",
+        VOZ,
+    ]
+    report = [r for r in live_report() if not r.startswith(("acessibilidade", "fala ", "leitor ", "teclado "))]
+    report = report[:-1] + linhas[:-1] + report[-1:]
+    erros = _modules()[0].check_acessibilidade(report, "adulto", ())
+    assert len(erros) == 8, erros

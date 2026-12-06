@@ -3,11 +3,15 @@ from tabula_lancador.config import AppEntry
 
 
 class FakeInfo:
-    def __init__(self, name, commandline, icon="icon"):
+    def __init__(self, name, commandline, icon="icon", description=None):
         self._name, self._commandline, self._icon = name, commandline, icon
+        self._description = description
 
     def get_name(self):
         return self._name
+
+    def get_description(self):
+        return self._description
 
     def get_commandline(self):
         return self._commandline
@@ -43,3 +47,26 @@ def test_resolve_skips_apps_that_are_not_installed_or_have_no_command():
     installed = {"empty.desktop": FakeInfo("Empty", "")}
     entries = [AppEntry(("gone.desktop",)), AppEntry(("empty.desktop",))]
     assert apps.resolve(entries, lookup=installed.get) == []
+
+
+def test_to_accessible_name():
+    assert apps.to_accessible_name("PROGRAMAR", "Scratch", "x.desktop") == "Programar"
+    assert apps.to_accessible_name("DESENHAR E PINTAR", None, "x.desktop") == "Desenhar e pintar"
+    assert apps.to_accessible_name(None, "Tux Paint", "tuxpaint.desktop") == "Tux Paint"
+    assert apps.to_accessible_name(None, "GCOMPRIS", "g.desktop") == "Gcompris"
+    assert apps.to_accessible_name(None, None, "tuxpaint.desktop") == "tuxpaint.desktop"
+    assert apps.to_accessible_name("", "", "x.desktop") == "x.desktop"
+    assert apps.to_accessible_name("AÇÃO", None, "x.desktop") == "Ação"
+
+
+def test_resolve_fills_accessible_name_and_description():
+    installed = {
+        "tuxpaint.desktop": FakeInfo("Tux Paint", "tuxpaint", description="Drawing program"),
+        "scratch.desktop": FakeInfo("Scratch", "scratch"),
+    }
+    entries = [AppEntry(("tuxpaint.desktop",)), AppEntry(("scratch.desktop",), "PROGRAMAR")]
+    result = apps.resolve(entries, lookup=installed.get)
+    assert [(a.label, a.accessible_name, a.description) for a in result] == [
+        ("TUX PAINT", "Tux Paint", "Drawing program"),
+        ("PROGRAMAR", "Programar", ""),
+    ]

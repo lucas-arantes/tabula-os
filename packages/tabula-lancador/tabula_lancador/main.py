@@ -12,16 +12,22 @@ import gi
 
 gi.require_version("Gtk", "3.0")
 gi.require_version("Gdk", "3.0")
+gi.require_version("Atk", "1.0")
 
-from gi.repository import Gio, Gtk  # noqa: E402
+from gi.repository import Gdk, Gio, Gtk  # noqa: E402
 
-from . import APP_ID, __version__, apps, config  # noqa: E402
+from . import APP_ID, __version__, acessibilidade, apps, config  # noqa: E402
 
 DATA_DIRS = (
     Path(os.environ.get("TABULA_LANCADOR_DATADIR", "/usr/share/tabula-lancador")),
     Path(__file__).resolve().parent.parent / "data",
 )
 THEME_COLORS = Path(os.environ.get("TABULA_TEMA_CORES", "/usr/share/tabula/tema/cores.css"))
+# Accessibility style layers, in data/acessibilidade/: (State field, file).
+VARIANTS = (("contrast", "alto-contraste.css"), ("large_text", "texto-grande.css"), ("dyslexia", "dislexia.css"))
+
+_variants: Gtk.CssProvider | None = None
+_startup_theme: str | None = None
 
 
 def _data_file(name: str) -> Path | None:
@@ -32,15 +38,46 @@ def _data_file(name: str) -> Path | None:
 
 
 def _load_css() -> None:
-    """Named colors first (from tabula-tema, or the fallback), then the style."""
-    colors = THEME_COLORS if THEME_COLORS.is_file() else _data_file("cores-padrao.css")
-    style = _data_file("style.css")
-    css = "".join(path.read_text(encoding="utf-8") for path in (colors, style) if path is not None)
+    """Named colors first (the fallback, then tabula-tema's over it), then the style."""
+    colors = THEME_COLORS if THEME_COLORS.is_file() else None
+    paths = (_data_file("cores-padrao.css"), colors, _data_file("style.css"))
+    css = "".join(path.read_text(encoding="utf-8") for path in paths if path is not None)
     provider = Gtk.CssProvider()
     provider.load_from_data(css.encode("utf-8"))
     Gtk.StyleContext.add_provider_for_screen(
-        Gtk.Window().get_screen(), provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
+        Gdk.Screen.get_default(), provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
     )
+
+
+def _variant_file(name: str) -> Path | None:
+    return _data_file(f"acessibilidade/{name}")
+
+
+def _variant_provider() -> Gtk.CssProvider:
+    """The second style layer, above the base style; created on first use."""
+    global _variants, _startup_theme
+    if _variants is None:
+        _startup_theme = Gtk.Settings.get_default().props.gtk_theme_name
+        _variants = Gtk.CssProvider()
+        Gtk.StyleContext.add_provider_for_screen(
+            Gdk.Screen.get_default(), _variants, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 1
+        )
+    return _variants
+
+
+def apply_variants(state) -> None:
+    """Reloads the second style layer from the accessibility state."""
+    css = "".join(
+        _variant_file(n).read_text(encoding="utf-8")
+        for attr, n in VARIANTS
+        if getattr(state, attr) and _variant_file(n)
+    )
+    _variant_provider().load_from_data(css.encode("utf-8"))  # "" clears the layer
+    settings = Gtk.Settings.get_default()
+    # Dialogs (the accessibility one, Gtk message boxes) follow GTK's own
+    # high-contrast theme. With GTK_THEME set (Infantil with contrast on at
+    # login) GTK ignores this setting: see the Infantil session script.
+    settings.props.gtk_theme_name = "HighContrast" if state.contrast else _startup_theme
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -66,9 +103,15 @@ def main(argv: list[str] | None = None) -> int:
 
     def on_activate(app: Gtk.Application) -> None:
         if state["window"] is None:
+            from . import shortcuts
+
             _load_css()
-            state["window"] = LauncherWindow(app, resolved, windowed=args.windowed)
-            state["window"].show_all()
+            apply_variants(acessibilidade.read_state())
+            window = LauncherWindow(app, resolved, windowed=args.windowed)
+            state["window"] = window
+            window.show_all()
+            window.focus_first_tile()
+            shortcuts.bind_screen_reader(window)
         state["window"].present()
 
     application.connect("activate", on_activate)

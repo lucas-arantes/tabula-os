@@ -16,6 +16,8 @@ Com o pendrive conectado, ligue o computador e abra o menu de inicialização. A
 
 Aparece o menu do Tabula. Em 5 segundos ele abre sozinho em "Experimentar o Tabula". Se a tela ficar preta ou piscando, desligue, ligue de novo e escolha "Experimentar o Tabula (se a tela falhar)".
 
+Para experimentar com leitor de tela, alto contraste e texto maior, escolha "Experimentar o Tabula com acessibilidade" (tecla A). Se o leitor de tela estiver ligado durante a instalação, o computador instalado começa com ele ligado. O instalador ainda não é lido pelo leitor de tela. Veja o [guia de acessibilidade](acessibilidade.md).
+
 ## 3. Experimentar
 
 O Tabula abre sem mexer no computador. Na área de trabalho há dois ícones:

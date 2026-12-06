@@ -1,0 +1,35 @@
+# Tabula accessibility, visual part: each visual feature that is on (from
+# TABULA_ACESSIBILIDADE, set by 41) is an XDG folder holding only Xfce
+# settings (xfconf XML). For xfconf the first folder listed wins, so they go
+# in front. They never hold gtk-3.0/settings.ini: for that file GTK lets the
+# LAST folder win. Larger text also sets the pointer size and X resources,
+# which GTK and Qt read in sessions without Xfce's settings daemon (Infantil).
+TABULA_ACESSIBILIDADE_PASTAS=
+for tabula_a11y_r in contraste texto-grande dislexia; do
+    case " ${TABULA_ACESSIBILIDADE:-} " in
+        *" $tabula_a11y_r "*)
+            TABULA_ACESSIBILIDADE_PASTAS="${TABULA_ACESSIBILIDADE_PASTAS:+$TABULA_ACESSIBILIDADE_PASTAS:}/etc/xdg/xdg-tabula-$tabula_a11y_r" ;;
+    esac
+done
+export TABULA_ACESSIBILIDADE_PASTAS
+if [ -n "$TABULA_ACESSIBILIDADE_PASTAS" ]; then
+    case ":${XDG_CONFIG_DIRS:-}:" in
+        *":$TABULA_ACESSIBILIDADE_PASTAS:"*) ;;
+        *) XDG_CONFIG_DIRS="$TABULA_ACESSIBILIDADE_PASTAS:${XDG_CONFIG_DIRS:-/etc/xdg}"; export XDG_CONFIG_DIRS ;;
+    esac
+fi
+# Larger text is a fixed 120 dpi (125%). On a HiDPI screen that can be less
+# than the automatic value; such screens are out of scope for now. Not in Xfce
+# (LightDM sets XDG_CURRENT_DESKTOP from the session's DesktopNames): there
+# xfsettingsd applies the overlay's values, and XCURSOR_SIZE would beat its
+# cursor size, so the pointer would stay large after larger text is turned off.
+case ":${XDG_CURRENT_DESKTOP:-}: ${TABULA_ACESSIBILIDADE:-} " in
+    *:XFCE:*) ;;
+    *" texto-grande "*)
+        XCURSOR_SIZE=48
+        export XCURSOR_SIZE
+        if command -v xrdb >/dev/null 2>&1; then
+            printf 'Xft.dpi: 120\nXcursor.size: 48\n' | xrdb -nocpp -merge >/dev/null 2>&1 || true
+        fi ;;
+esac
+unset tabula_a11y_r

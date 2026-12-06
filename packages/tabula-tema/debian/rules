@@ -11,3 +11,8 @@ override_dh_auto_install:
 
 override_dh_auto_clean:
 	rm -rf build
+
+override_dh_auto_test:
+ifeq (,$(filter nocheck,$(DEB_BUILD_OPTIONS)))
+	python3 -m pytest -q -p no:cacheprovider tests
+endif

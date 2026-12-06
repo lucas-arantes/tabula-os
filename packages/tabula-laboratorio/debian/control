@@ -15,7 +15,7 @@ Depends: avahi-daemon,
          libnss-mdns,
          lightdm,
          rsync,
-         tabula-base,
+         tabula-base (>= ${binary:Version}),
          veyon-plugins,
          veyon-service,
          ${misc:Depends}

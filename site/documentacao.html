@@ -75,7 +75,8 @@
         <li><a href="https://github.com/lucas-arantes/tabula-os/blob/main/docs/instalar.md">Instalar em um computador</a>: do pendrive ao primeiro uso.</li>
         <li><a href="https://github.com/lucas-arantes/tabula-os/blob/main/docs/laboratorio.md">Pendrive de laboratório</a>: instalar vários computadores de uma vez, sem responder perguntas em cada um.</li>
         <li><a href="https://github.com/lucas-arantes/tabula-os/blob/main/docs/veyon.md">Acompanhar a turma com o Veyon</a>: ver e ajudar os computadores dos alunos a partir do computador do professor.</li>
-        <li><a href="https://github.com/lucas-arantes/tabula-os/blob/main/docs/administrar.md">Central da Escola</a>: contas, modo laboratório, filtro de sites, atualizações e relatório de problemas.</li>
+        <li><a href="https://github.com/lucas-arantes/tabula-os/blob/main/docs/administrar.md">Central da Escola</a>: contas, modo laboratório, filtro de sites, acessibilidade de cada conta, atualizações e relatório de problemas.</li>
+        <li><a href="https://github.com/lucas-arantes/tabula-os/blob/main/docs/acessibilidade.md">Acessibilidade</a>: leitor de tela com voz em português, teclado virtual, alto contraste, texto maior e letra para dislexia; como ligar e como deixar ligado.</li>
         <li><a href="https://github.com/lucas-arantes/tabula-os/blob/main/docs/professores/primeira-aula.md">Primeira aula com o Tabula</a>: para o professor, com três planos de aula ligados à BNCC.</li>
       </ul>
     </section>
@@ -149,6 +150,7 @@
         <li>Contas e modo: modo escola ou casa, e criação das contas sem senha de cada faixa de idade. A Central cria contas, mas não apaga nenhuma.</li>
         <li>Laboratório: guarda a arrumação atual de uma conta de aluno como o modelo que ela recupera a cada entrada.</li>
         <li>Filtro de sites: liga e desliga o AdGuard DNS Família para todas as contas compartilhadas. Desligado, continua desligado depois de reiniciar.</li>
+        <li>Acessibilidade: o que cada conta liga sozinha ao entrar (leitor de tela, teclado virtual, alto contraste, texto maior e letra para dislexia), inclusive no modo laboratório.</li>
         <li>Atualizações: versão, linha de correções, data da última atualização automática e aviso de reinício.</li>
         <li>Sala de aula: só aparece no modo escola. Mostra se o computador é do professor, de aluno, ou se o Veyon está desligado.</li>
         <li>Relatar um problema: salva um arquivo de texto com a versão, as configurações, as peças do computador e os serviços com erro. O texto aparece inteiro antes de salvar.</li>
@@ -186,6 +188,7 @@ tabula-central --relatorio &gt; relatorio.txt</code></pre>
         <li>A imagem ISO híbrida é gerada com o live-build, e a instalação usa o Calamares.</li>
         <li>A cada mudança, a integração contínua gera a ISO e testa a inicialização em máquinas virtuais com 2 GB de memória (BIOS, UEFI e UEFI com Secure Boot), além de uma instalação completa pelo pendrive de laboratório.</li>
         <li>As versões seguem o <a href="https://semver.org/lang/pt-BR/">Versionamento Semântico 2.0.0</a>.</li>
+        <li>Quase tudo é software livre. As exceções são alguns firmwares, a voz Letícia do leitor de tela e o avatar 3D do VLibras, explicadas no <a href="https://github.com/lucas-arantes/tabula-os/blob/main/docs/acessibilidade.md">guia de acessibilidade</a>.</li>
       </ul>
     </section>
 
@@ -193,6 +196,7 @@ tabula-central --relatorio &gt; relatorio.txt</code></pre>
       <h2 id="privacidade">Privacidade</h2>
       <p>O Tabula não coleta dados sobre quem usa o computador nem sobre o uso dele, e este site não usa cookies, rastreadores nem contadores de visitas. Se você escolher o tema escuro, a escolha fica guardada só no seu navegador.</p>
       <p>Nas contas com filtro, as consultas de endereço dos sites passam pelo AdGuard DNS Família, que bloqueia os sites adultos e liga a busca segura. A conta do adulto não usa esse serviço.</p>
+      <p>O VLibras, a extensão de Libras do Firefox, só se comunica com o serviço VLibras do governo federal quando alguém pede uma tradução, e manda apenas o texto escolhido. A extensão não manda estatísticas de uso.</p>
     </section>
 
     <section aria-labelledby="contribuir">

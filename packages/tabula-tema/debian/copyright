@@ -15,6 +15,12 @@ Copyright: 2018-2024 Vince Liuice
            2026 Tabula contributors
 License: GPL-3.0-or-later
 
+Files: tests/fixtures/*
+Copyright: 2018-2024 Vince Liuice
+           2026 Tabula contributors
+License: GPL-3.0-or-later
+Comment: Copies of xfwm4 theme files built from Orchis, used by the tests.
+
 Files: usr/share/icons/Tabula/*
 Copyright: 2017-2025 Papirus Development Team
            2026 Tabula contributors

@@ -1,0 +1,28 @@
+#!/bin/sh
+# Runs through pkexec for the kid launcher's accessibility button, after polkit
+# checked an adult's password. It changes only the account that is logged in,
+# the one pkexec was started from.
+#
+#   acessibilidade verificar                         only the password check
+#   acessibilidade definir RECURSO ligar|desligar    saves it for this account
+#
+# Test hook: TABULA_ACESSIBILIDADE_APLICAR (the writer's path). pkexec clears
+# the environment, so it cannot be set through the launcher.
+set -eu
+APLICAR=${TABULA_ACESSIBILIDADE_APLICAR:-/usr/sbin/tabula-acessibilidade-aplicar}
+die() { printf 'tabula-lancador: %s\n' "$*" >&2; exit 1; }
+[ "$(id -u)" -eq 0 ] || die "precisa rodar como administrador (pelo pkexec)"
+uid=${PKEXEC_UID:-}
+case "$uid" in "" | *[!0-9]*) die "não sei qual conta pediu (falta PKEXEC_UID)" ;; esac
+usuario=$(getent passwd "$uid" | cut -d: -f1)
+[ -n "$usuario" ] || die "conta desconhecida: $uid"
+case "${1:-}" in
+    verificar) [ $# -eq 1 ] || die "uso: verificar"; exit 0 ;;
+    definir)
+        [ $# -eq 3 ] || die "uso: definir RECURSO ligar|desligar"
+        case "$2" in leitor | teclado | contraste | texto-grande | dislexia) ;; *) die "recurso desconhecido: $2" ;; esac
+        case "$3" in ligar | desligar) ;; *) die "uso: definir RECURSO ligar|desligar" ;; esac
+        [ -x "$APLICAR" ] || die "a acessibilidade não está instalada"
+        exec "$APLICAR" --conta "$usuario" "$2" "$3" ;;
+    *) die "uso: verificar | definir RECURSO ligar|desligar" ;;
+esac

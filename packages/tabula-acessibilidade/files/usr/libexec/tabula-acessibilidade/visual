@@ -1,0 +1,200 @@
+#!/bin/sh
+# Visual module of tabula-acessibilidade: high contrast (contraste), larger
+# text (texto-grande) and the dyslexia font (dislexia). Called by
+# /usr/bin/tabula-acessibilidade: ligar|desligar|estado RECURSO, iniciar, encerrar.
+#
+# At login, 42tabula-acessibilidade-visual puts the folder of each feature
+# that is on (/etc/xdg/xdg-tabula-RECURSO, Xfce settings only) in front of
+# XDG_CONFIG_DIRS. In a session, ligar and desligar set the same Xfce
+# settings for this account with xfconf-query, until logout. The account's own
+# values (for example Tabula-Dark or 144 dpi chosen in Appearance) are kept in
+# a memory file first and come back when the feature turns off, in this
+# session or at the next login.
+#
+# Only in Xfce sessions. Elsewhere (Infantil, where the kid launcher restyles
+# itself) ligar and desligar change nothing, estado says desconhecido and
+# iniciar does nothing. encerrar is always a no-op.
+set -u
+
+# RECURSO|CANAL|PROPRIEDADE|TIPO|LIGADO|NORMAL, one line per Xfce setting.
+# NORMAL is what Tabula sets (xdg-tabula); for /Xft/DPI and
+# /Gtk/CursorThemeSize it is Xfce's own default (96, 0).
+# Keep equal to the overlay XML and to xdg-tabula's xsettings.xml / xfwm4.xml (tests/acessibilidade/test_visual.py checks it).
+PROPRIEDADES='contraste|xsettings|/Net/ThemeName|string|HighContrast|Tabula
+contraste|xfwm4|/general/theme|string|Tabula-AltoContraste|Tabula
+texto-grande|xsettings|/Xft/DPI|int|120|96
+texto-grande|xsettings|/Gtk/CursorThemeSize|int|48|0
+dislexia|xsettings|/Gtk/FontName|string|OpenDyslexic 10|Inter 10
+dislexia|xfwm4|/general/title_font|string|OpenDyslexic Bold 10|Inter Semi-Bold 10'
+
+# Memory file: "RECURSO CANAL PROPRIEDADE VALOR" lines. VALOR is the rest of
+# the line; "-" means the account had no value of its own.
+MEMORIA=${XDG_STATE_HOME:-$HOME/.local/state}/tabula-acessibilidade/anterior
+
+uso() { echo "Usage: ${0##*/} ligar|desligar|estado contraste|texto-grande|dislexia | iniciar | encerrar" >&2; exit 2; }
+xfce() { case ":${XDG_CURRENT_DESKTOP:-}:" in *:XFCE:*) return 0 ;; esac; return 1; }
+props() { printf '%s\n' "$PROPRIEDADES" | grep "^$1|"; }
+
+# lembrado RECURSO CANAL PROPRIEDADE: prints the kept value; fails when none.
+lembrado() {
+    [ -f "$MEMORIA" ] || return 1
+    awk -v r="$1" -v c="$2" -v p="$3" '
+        $1 == r && $2 == c && $3 == p { v = $0; sub(/^[^ ]+ [^ ]+ [^ ]+ /, "", v); achou = 1 }
+        END { if (achou) print v; exit !achou }' "$MEMORIA"
+}
+
+# sobreposta RECURSO: whether the login put the feature's folder in front
+# (it is in TABULA_ACESSIBILIDADE, or in XDG_CONFIG_DIRS when that is unset).
+sobreposta() {
+    if [ -n "${TABULA_ACESSIBILIDADE+x}" ]; then
+        case " $TABULA_ACESSIBILIDADE " in *" $1 "*) return 0 ;; esac
+        return 1
+    fi
+    case ":${XDG_CONFIG_DIRS:-}:" in *":/etc/xdg/xdg-tabula-$1:"*) return 0 ;; esac
+    return 1
+}
+
+# The xfconf-query calls read nothing: </dev/null keeps them off the loops' input.
+ler() { xfconf-query -c "$1" -p "$2" </dev/null 2>/dev/null; }
+definir() { xfconf-query -c "$1" -p "$2" -n -t "$3" -s "$4" </dev/null >/dev/null 2>&1; }
+remover() { xfconf-query -c "$1" -p "$2" -r </dev/null >/dev/null 2>&1 || true; }
+
+# lembrar RECURSO: keeps the account's current value of each setting that has
+# no line yet ("-" when it has none, or only Tabula's or the feature's value).
+lembrar() {
+    (umask 077 && mkdir -p "${MEMORIA%/*}") 2>/dev/null || return 0
+    while IFS='|' read -r r canal prop _ ligado normal; do
+        if lembrado "$r" "$canal" "$prop" >/dev/null; then continue; fi
+        v=$(ler "$canal" "$prop") || v=-
+        case "$v" in "" | "$normal" | "$ligado") v=- ;; esac
+        printf '%s %s %s %s\n' "$r" "$canal" "$prop" "$v" >>"$MEMORIA"
+    done <<EOF
+$(props "$1")
+EOF
+}
+
+# esquecer RECURSO: drops the feature's lines from the memory file.
+esquecer() {
+    [ -f "$MEMORIA" ] || return 0
+    grep -v "^$1 " "$MEMORIA" >"$MEMORIA.novo"
+    if [ -s "$MEMORIA.novo" ]; then mv -f "$MEMORIA.novo" "$MEMORIA"; else rm -f "$MEMORIA.novo" "$MEMORIA"; fi
+}
+
+# restaurar RECURSO [todos]: puts back each kept value ("-": removes the
+# account's value) and forgets them. With "todos", a setting with nothing
+# kept is removed too.
+restaurar() {
+    while IFS='|' read -r r canal prop tipo _ _; do
+        if v=$(lembrado "$r" "$canal" "$prop"); then
+            if [ "$v" = - ]; then remover "$canal" "$prop"; else definir "$canal" "$prop" "$tipo" "$v" || true; fi
+        elif [ "${2:-}" = todos ]; then
+            remover "$canal" "$prop"
+        fi
+    done <<EOF
+$(props "$1")
+EOF
+    esquecer "$1"
+}
+
+nao_deu() { echo "Não foi possível mudar a aparência agora. Tente sair da conta e entrar de novo." >&2; exit 3; }
+
+notificar() { # TITULO CORPO
+    timeout 5 notify-send -i preferences-desktop-accessibility "$1" "$2" >/dev/null 2>&1 || true
+}
+
+titulo() { # RECURSO ligado|desligado
+    case "$1" in
+        contraste) echo "Alto contraste $2" ;;
+        texto-grande) echo "Texto maior $2" ;;
+        dislexia) echo "Letra para dislexia ${2%o}a" ;;
+    esac
+}
+
+ligar() {
+    lembrar "$1"
+    while IFS='|' read -r _ canal prop tipo ligado _; do
+        definir "$canal" "$prop" "$tipo" "$ligado" || nao_deu
+    done <<EOF
+$(props "$1")
+EOF
+    notificar "$(titulo "$1" ligado)" \
+        "Vale até você sair da conta. Programas que já estavam abertos podem precisar ser abertos de novo."
+}
+
+desligar() {
+    if sobreposta "$1"; then
+        # The login's folder still holds the feature, so removing the
+        # account's values would only show it again: set the account's own
+        # values (or Tabula's) instead. The next login's iniciar undoes this.
+        lembrar "$1"
+        while IFS='|' read -r r canal prop tipo _ normal; do
+            v=$(lembrado "$r" "$canal" "$prop") || v=-
+            if [ "$v" = - ]; then v=$normal; fi
+            definir "$canal" "$prop" "$tipo" "$v" || nao_deu
+        done <<EOF
+$(props "$1")
+EOF
+    else
+        restaurar "$1" todos
+    fi
+    if tabula-acessibilidade origem "$1" 2>/dev/null | grep -qw conta; then
+        corpo="Este recurso volta na próxima entrada, porque está guardado para esta conta na Central da Escola."
+    else
+        corpo="Para ligar de novo, use o mesmo atalho ou o menu."
+    fi
+    notificar "$(titulo "$1" desligado)" "$corpo"
+}
+
+estado() {
+    IFS='|' read -r _ canal prop _ ligado _ <<EOF
+$(props "$1")
+EOF
+    if ! v=$(ler "$canal" "$prop"); then echo desconhecido
+    elif [ "$v" = "$ligado" ]; then echo ligado
+    else echo desligado
+    fi
+}
+
+iniciar() {
+    for recurso in contraste texto-grande dislexia; do
+        if sobreposta "$recurso"; then
+            # Keep the account's own values, then remove them so the
+            # login's folder shows.
+            lembrar "$recurso"
+            while IFS='|' read -r _ canal prop _ _ _; do
+                remover "$canal" "$prop"
+            done <<EOF
+$(props "$recurso")
+EOF
+        elif [ -f "$MEMORIA" ] && grep -q "^$recurso " "$MEMORIA"; then
+            restaurar "$recurso"
+        fi
+    done
+}
+
+acao=${1:-}
+case "$acao" in
+    ligar | desligar | estado)
+        [ $# -eq 2 ] || uso
+        case "$2" in contraste | texto-grande | dislexia) ;; *) uso ;; esac
+        if ! xfce; then
+            if [ "$acao" = estado ]; then echo desconhecido; fi
+            exit 0
+        fi
+        if ! command -v xfconf-query >/dev/null 2>&1; then
+            if [ "$acao" = estado ]; then echo desconhecido; exit 0; fi
+            echo "Esse recurso não está instalado neste computador." >&2
+            exit 4
+        fi
+        case "$acao" in
+            ligar) ligar "$2" ;;
+            desligar) desligar "$2" ;;
+            estado) estado "$2" ;;
+        esac ;;
+    iniciar)
+        [ $# -eq 1 ] || uso
+        if xfce && command -v xfconf-query >/dev/null 2>&1; then iniciar; fi ;;
+    encerrar) [ $# -eq 1 ] || uso ;;
+    *) uso ;;
+esac
+exit 0

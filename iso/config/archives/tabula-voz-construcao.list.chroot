@@ -1,0 +1,6 @@
+# Tabula: Debian's non-free area while the image is built, for the Brazilian
+# voice only (pin: tabula-voz-construcao.pref.chroot). live-build removes this
+# file afterwards; the system gets tabula-voz.sources from tabula-repositorio.
+deb http://deb.debian.org/debian/ @DISTRIBUTION@ non-free
+deb http://deb.debian.org/debian/ @DISTRIBUTION@-updates non-free
+deb http://security.debian.org/debian-security/ @DISTRIBUTION@-security non-free

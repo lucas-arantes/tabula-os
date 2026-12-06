@@ -1,0 +1,45 @@
+Source: tabula-acessibilidade
+Section: misc
+Priority: optional
+Maintainer: Projeto Tabula <lucas-arantes@users.noreply.github.com>
+Build-Depends: debhelper-compat (= 13),
+               python3 <!nocheck>,
+               python3-pytest <!nocheck>
+Standards-Version: 4.7.2
+Rules-Requires-Root: no
+Homepage: https://github.com/lucas-arantes/tabula-os
+Vcs-Browser: https://github.com/lucas-arantes/tabula-os
+Vcs-Git: https://github.com/lucas-arantes/tabula-os.git
+
+Package: tabula-acessibilidade
+Architecture: all
+Depends: dbus-daemon,
+         dconf-cli,
+         fonts-opendyslexic,
+         libglib2.0-bin,
+         libnotify-bin,
+         onboard,
+         orca,
+         procps,
+         speech-dispatcher,
+         speech-dispatcher-espeak-ng,
+         tabula-base,
+         tabula-tema,
+         x11-xserver-utils,
+         xfconf,
+         ${misc:Depends}
+Recommends: rhvoice-brazilian-portuguese,
+            speech-dispatcher-rhvoice,
+            tabula-vlibras
+Description: Tabula accessibility: screen reader, on-screen keyboard, high contrast
+ Tabula is a Debian Pure Blend for Brazilian schools and families.
+ .
+ The Orca screen reader speaks Brazilian Portuguese with the RHVoice voice
+ Leticia, which works with no internet, and falls back to eSpeak NG. Onboard
+ is the on-screen keyboard. High contrast uses GTK's own HighContrast theme;
+ larger text and the OpenDyslexic font are options too.
+ .
+ Each feature can be turned on for the current session with a shortcut or
+ the menu, saved for an account in the Central da Escola (kept through the
+ lab reset), or left on at the login screen. Super+Alt+S turns the screen
+ reader on and off at the login screen and in every session.

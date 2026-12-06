@@ -19,3 +19,6 @@ Description: Tabula's package repository and its signing key
  receive fixes to Tabula's packages, and lets unattended-upgrades install
  them. Each release line (for example 0.3) is its own suite: moving to the
  next line is a separate step.
+ .
+ It also adds Debian's non-free area for the screen reader's Brazilian
+ Portuguese voice only; an APT pin keeps every other non-free package out.

@@ -1,0 +1,8 @@
+# Tabula accessibility: which features this account turns on at login (saved
+# by an adult, left on at the login screen, or asked for on the kernel command
+# line). 42tabula-acessibilidade-visual, the autostart entry and the kid
+# session read this variable.
+if [ -x /usr/bin/tabula-acessibilidade ]; then
+    TABULA_ACESSIBILIDADE=$(/usr/bin/tabula-acessibilidade ao-entrar 2>/dev/null || true)
+    export TABULA_ACESSIBILIDADE
+fi

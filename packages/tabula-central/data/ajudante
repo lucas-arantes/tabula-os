@@ -16,6 +16,10 @@
 #   ajudante tempo remover USUARIO          screen-time limit
 #   ajudante laboratorio-modelo USUARIO     this account's current home becomes
 #                                           its template
+#   ajudante acessibilidade USUARIO RECURSO ligar|desligar
+#                                  what this account turns on at login
+#   ajudante acessibilidade-tela-de-entrada desligar
+#                                  turns off what the login screen keeps on for every account
 #   ajudante atualizar                      look for updates now
 set -eu
 
@@ -128,6 +132,20 @@ case "$acao" in
         [ -f "$LABORATORIO/$1" ] || die "a conta $1 não está no modo laboratório"
         [ -x /usr/sbin/tabula-laboratorio-restaurar ] || die "o modo laboratório não está instalado"
         exec /usr/sbin/tabula-laboratorio-restaurar --salvar-modelo "$1"
+        ;;
+    acessibilidade)
+        [ $# -eq 3 ] || die "uso: acessibilidade USUARIO RECURSO ligar|desligar"
+        conta_valida "$1"
+        case "$2" in leitor | teclado | contraste | texto-grande | dislexia) ;; *) die "recurso desconhecido: $2" ;; esac
+        case "$3" in ligar | desligar) ;; *) die "uso: acessibilidade USUARIO RECURSO ligar|desligar" ;; esac
+        [ -x /usr/sbin/tabula-acessibilidade-aplicar ] || die "a acessibilidade não está instalada; atualize o computador"
+        exec /usr/sbin/tabula-acessibilidade-aplicar --conta "$1" "$2" "$3"
+        ;;
+    acessibilidade-tela-de-entrada)
+        [ $# -eq 1 ] || die "uso: acessibilidade-tela-de-entrada desligar"
+        [ "$1" = desligar ] || die "uso: acessibilidade-tela-de-entrada desligar"
+        [ -x /usr/sbin/tabula-acessibilidade-aplicar ] || die "a acessibilidade não está instalada; atualize o computador"
+        exec /usr/sbin/tabula-acessibilidade-aplicar --tela-de-entrada desligar
         ;;
     atualizar)
         [ $# -eq 0 ] || die "uso: atualizar"

@@ -1,0 +1,62 @@
+#!/bin/sh
+# Screen reader module of tabula-acessibilidade (Orca). Called by
+# /usr/bin/tabula-acessibilidade: ligar|desligar|estado leitor, iniciar, encerrar.
+# GNOME's screen-reader-enabled setting is kept equal to whether Orca should
+# run: Orca quits by itself when it becomes false, and programs read it to know
+# a screen reader is on.
+# Exit codes: 0 done, 2 usage error, 4 Orca is not installed.
+set -u
+uid=$(id -u)
+rodando() { pgrep -u "$uid" -x orca >/dev/null 2>&1; }
+marcar() { gsettings set org.gnome.desktop.a11y.applications screen-reader-enabled "$1" >/dev/null 2>&1 || true; }
+xfce() { case ":${XDG_CURRENT_DESKTOP:-}:" in *:XFCE:*) return 0 ;; esac; return 1; }
+avisar() {
+    xfce || return 0
+    command -v notify-send >/dev/null || return 0
+    notify-send -i preferences-desktop-accessibility "$1" "$2" >/dev/null 2>&1 || true
+}
+iniciar_orca() { setsid -f orca --replace >/dev/null 2>&1 </dev/null; }
+ligar() {
+    if ! command -v orca >/dev/null; then
+        printf '%s\n' "O leitor de tela não está instalado neste computador." >&2
+        exit 4
+    fi
+    marcar true
+    rodando || iniciar_orca
+    avisar "Leitor de tela ligado" "Vale até você sair da conta. Para desligar, aperte Super+Alt+S."
+}
+desligar() {
+    marcar false
+    # Orca quits by itself once the setting is false; give it up to 5 seconds.
+    i=0
+    while rodando && [ "$i" -lt 10 ]; do sleep 0.5; i=$((i + 1)); done
+    if rodando; then pkill -TERM -u "$uid" -x orca; fi
+    systemctl --user stop speech-dispatcher.service >/dev/null 2>&1 || true
+    o=$(tabula-acessibilidade origem leitor 2>/dev/null)
+    case " $o " in
+        *" tela-de-entrada "*) c="Ele liga de novo na próxima entrada, porque está ligado na tela de entrada. Para desligar de vez, aperte Super+Alt+S na tela de entrada." ;;
+        *" conta "*) c="Ele liga de novo na próxima entrada, porque está guardado para esta conta na Central da Escola." ;;
+        *" inicio "*) c="Ele liga de novo se o computador for ligado pelo mesmo item do menu do pendrive." ;;
+        *) c="Para ligar de novo, aperte Super+Alt+S." ;;
+    esac
+    avisar "Leitor de tela desligado" "$c"
+}
+case "${1:-}" in
+    ligar) ligar ;;
+    desligar) desligar ;;
+    estado) if rodando; then echo ligado; else echo desligado; fi ;;
+    iniciar)
+        command -v orca >/dev/null || exit 0
+        case " ${TABULA_ACESSIBILIDADE:-} " in
+            *" leitor "*)
+                marcar true
+                if ! rodando; then
+                    logger -t tabula-acessibilidade "starting Orca for $(id -un) ($(tabula-acessibilidade origem leitor))" 2>/dev/null || true
+                    iniciar_orca
+                fi ;;
+            *) marcar false ;;
+        esac ;;
+    encerrar) marcar false; pkill -u "$uid" -x orca >/dev/null 2>&1 || true ;;
+    *) exit 2 ;;
+esac
+exit 0

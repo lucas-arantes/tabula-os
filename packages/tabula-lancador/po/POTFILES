@@ -1,1 +1,4 @@
 tabula_lancador/window.py
+tabula_lancador/acessibilidade.py
+tabula_lancador/dialog.py
+tabula_lancador/shortcuts.py

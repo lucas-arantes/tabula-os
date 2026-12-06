@@ -153,7 +153,7 @@ def test_summary_line(raiz: Path) -> None:
     assert (
         estado.resumo(raiz, existe("criancas"))
         == "modo=escola contas=infantil laboratorio=criancas filtro=ligado veyon=aluno linha=0.3 "
-        "semfiltro=nenhuma tempo=nenhum"
+        "semfiltro=nenhuma tempo=nenhum acessibilidade=nenhuma"
     )
 
 
@@ -161,7 +161,7 @@ def test_summary_of_unconfigured_computer(tmp_path: Path) -> None:
     assert (
         estado.resumo(tmp_path, existe())
         == "modo=nenhum contas=nenhuma laboratorio=nenhum filtro=ligado veyon=desligado linha=nenhuma "
-        "semfiltro=nenhuma tempo=nenhum"
+        "semfiltro=nenhuma tempo=nenhum acessibilidade=nenhuma"
     )
 
 
@@ -399,11 +399,13 @@ def test_summary_with_home_mode_choices(raiz: Path) -> None:
     assert (
         estado.resumo(raiz, existe("criancas"))
         == "modo=casa contas=infantil laboratorio=nenhum filtro=ligado veyon=desligado linha=nenhuma "
-        "semfiltro=criancas tempo=criancas:60"
+        "semfiltro=criancas tempo=criancas:60 acessibilidade=nenhuma"
     )
     # In school mode the choice is kept but not in force; the saved limit is still listed.
     escrever(raiz, estado.MODO, "escola\n")
-    assert estado.resumo(raiz, existe("criancas")).endswith(" semfiltro=nenhuma tempo=criancas:60")
+    assert estado.resumo(raiz, existe("criancas")).endswith(
+        " semfiltro=nenhuma tempo=criancas:60 acessibilidade=nenhuma"
+    )
 
 
 def test_time_limits_follow_the_account_list(raiz: Path) -> None:
@@ -422,7 +424,7 @@ def test_time_limits_follow_the_account_list(raiz: Path) -> None:
             ("criancas", 60),
             ("alunos-fundamental", 90),
         ], repr(texto)
-    assert estado.resumo(raiz, todos).endswith(" tempo=criancas:60,alunos-fundamental:90")
+    assert estado.resumo(raiz, todos).endswith(" tempo=criancas:60,alunos-fundamental:90 acessibilidade=nenhuma")
 
 
 # Problem report
@@ -482,6 +484,156 @@ def test_report_screen_time_not_installed(raiz: Path) -> None:
     texto = relatorio_com_listas(raiz, "casa")
     assert "Tempo de tela: não instalado" in texto
     assert "segredo" not in texto
+
+
+# Accessibility
+
+TODOS_DESLIGADOS = "LEITOR=nao\nTECLADO=nao\nCONTRASTE=nao\nTEXTO_GRANDE=nao\nDISLEXIA=nao\n"
+CABECALHO = "# Acessibilidade desta conta.\n"
+
+
+def test_accessibility_without_a_file(raiz: Path) -> None:
+    assert estado.recursos_acessibilidade("criancas", raiz) == ()
+    assert estado.tela_de_entrada(raiz) == ()
+    assert estado.contas_acessibilidade(raiz, existe("criancas")) == []
+
+
+def test_accessibility_in_canonical_order(raiz: Path) -> None:
+    escrever(
+        raiz,
+        f"{estado.ACESSIBILIDADE}/criancas",
+        CABECALHO + "DISLEXIA=sim\nTEXTO_GRANDE=sim\nCONTRASTE=nao\nTECLADO=sim\nLEITOR=sim\n",
+    )
+    assert estado.recursos_acessibilidade("criancas", raiz) == ("leitor", "teclado", "texto-grande", "dislexia")
+    assert estado.RECURSOS == ("leitor", "teclado", "contraste", "texto-grande", "dislexia")
+
+
+@pytest.mark.parametrize(
+    "conteudo",
+    [
+        b"LEITOR=sim\r\nCONTRASTE=sim\r\n",
+        b"LEITOR=yes\nCONTRASTE=Sim\n",
+        b" LEITOR=sim\nCONTRASTE=sim \n",
+        b"leitor=sim\nLEITOR = sim\nLEITOR=sim # ligado\n",
+        b"TEXTO-GRANDE=sim\nLUPA=sim\nRECURSO=leitor\n",
+        b"",
+        b"\xff\xfe\x00",
+    ],
+)
+def test_accessibility_only_exact_lines_count(raiz: Path, conteudo: bytes) -> None:
+    escrever(raiz, f"{estado.ACESSIBILIDADE}/criancas").write_bytes(conteudo)
+    assert estado.recursos_acessibilidade("criancas", raiz) == ()
+
+
+def test_accessibility_unknown_lines_and_bad_bytes_are_ignored(raiz: Path) -> None:
+    escrever(raiz, f"{estado.ACESSIBILIDADE}/criancas").write_bytes(
+        b"# cabe\xe7alho\nLUPA=sim\nCONTRASTE=sim\n\xff\nTEXTO_GRANDE=sim\n"
+    )
+    assert estado.recursos_acessibilidade("criancas", raiz) == ("contraste", "texto-grande")
+
+
+@pytest.mark.parametrize("nome", ["", "../criancas", "-x", "Criancas", "criancas/", ".criancas", "a b", "crianças"])
+def test_accessibility_bad_names_read_nothing(raiz: Path, nome: str) -> None:
+    escrever(raiz, f"{estado.ACESSIBILIDADE}/criancas", "LEITOR=sim\n")
+    escrever(raiz, "etc/tabula/criancas", "LEITOR=sim\n")
+    assert estado.recursos_acessibilidade(nome, raiz) == ()
+
+
+def test_accessibility_folder_instead_of_a_file(raiz: Path) -> None:
+    (raiz / estado.ACESSIBILIDADE / "criancas").mkdir(parents=True)
+    assert estado.recursos_acessibilidade("criancas", raiz) == ()
+    assert estado.contas_acessibilidade(raiz, existe("criancas")) == []
+
+
+def test_login_screen_carry_over(raiz: Path) -> None:
+    escrever(raiz, estado.TELA_DE_ENTRADA, "LEITOR=nao\nTECLADO=nao\n")
+    assert estado.tela_de_entrada(raiz) == ()
+    escrever(raiz, estado.TELA_DE_ENTRADA, "TECLADO=sim\nLEITOR=sim\n")
+    assert estado.tela_de_entrada(raiz) == ("leitor", "teclado")
+    # Only the reader and the keyboard come from the login screen.
+    escrever(raiz, estado.TELA_DE_ENTRADA, "LEITOR=nao\nTECLADO=sim\nCONTRASTE=sim\n")
+    assert estado.tela_de_entrada(raiz) == ("teclado",)
+
+
+def test_accessibility_profiles_follow_the_account_list(raiz: Path) -> None:
+    todos = existe("criancas", "alunos-fundamental", "alunos-medio")
+    assert estado.perfis_acessibilidade(raiz, todos) == []
+    escrever(raiz, estado.CONTAS, "medio\ninfantil\n")
+    assert [p.usuario for p in estado.perfis_acessibilidade(raiz, todos)] == ["criancas", "alunos-medio"]
+    # Listed but not created: no switches for it.
+    assert [p.usuario for p in estado.perfis_acessibilidade(raiz, existe("alunos-medio"))] == ["alunos-medio"]
+
+
+def test_accessibility_accounts_like_the_writer(raiz: Path) -> None:
+    pasta = estado.ACESSIBILIDADE
+    escrever(raiz, f"{pasta}/criancas", CABECALHO + "LEITOR=sim\nTECLADO=sim\n")
+    escrever(raiz, f"{pasta}/ana", "CONTRASTE=sim\n")
+    escrever(raiz, f"{pasta}/apagada", "LEITOR=sim\n")  # the account was deleted
+    escrever(raiz, f"{pasta}/alunos-medio", TODOS_DESLIGADOS)
+    escrever(raiz, f"{pasta}/.criancas.Ab12Cd", "DISLEXIA=sim\n")  # the writer's temporary file
+    escrever(raiz, f"{pasta}/Maiuscula", "LEITOR=sim\n")
+    existentes = existe("criancas", "ana", "alunos-medio", "Maiuscula", ".criancas.Ab12Cd")
+    assert estado.contas_acessibilidade(raiz, existentes) == [
+        ("ana", ("contraste",)),
+        ("criancas", ("leitor", "teclado")),
+    ]
+
+
+def test_summary_with_accessibility(raiz: Path) -> None:
+    assert estado.resumo(raiz, existe("criancas")).endswith(" acessibilidade=nenhuma")
+    escrever(raiz, f"{estado.ACESSIBILIDADE}/criancas", CABECALHO + "TECLADO=sim\nLEITOR=sim\n")
+    assert estado.resumo(raiz, existe("criancas")).endswith(" tempo=nenhum acessibilidade=criancas:leitor+teclado")
+    escrever(raiz, f"{estado.ACESSIBILIDADE}/alunos-medio", "CONTRASTE=sim\n")
+    assert estado.resumo(raiz, existe("criancas", "alunos-medio")).endswith(
+        " acessibilidade=alunos-medio:contraste,criancas:leitor+teclado"
+    )
+
+
+def test_accessibility_and_vlibras_installed(raiz: Path) -> None:
+    assert not estado.acessibilidade_instalada(raiz)
+    assert not estado.vlibras_instalado(raiz)
+    escrever(raiz, estado.ACESSIBILIDADE_APLICAR, "#!/bin/sh\n")
+    escrever(raiz, estado.VLIBRAS, "PK")
+    assert estado.acessibilidade_instalada(raiz)
+    assert estado.vlibras_instalado(raiz)
+    assert estado.VLIBRAS == "usr/share/tabula-vlibras/vlibras.xpi"
+
+
+def relatorio_acessibilidade(raiz: Path, *usuarios: str) -> list[str]:
+    texto = relatorio.gerar(raiz, dt.datetime(2026, 12, 4, 10, 5), comandos=False, usuario_existe=existe(*usuarios))
+    return [
+        linha for linha in texto.splitlines() if linha.startswith(("Acessibilidade:", "Tela de entrada:", "VLibras"))
+    ]
+
+
+def test_report_accessibility_not_installed(raiz: Path) -> None:
+    assert relatorio_acessibilidade(raiz) == [
+        "Acessibilidade: não instalada",
+        "Tela de entrada: nada ligado",
+        "VLibras no Firefox: não instalado",
+    ]
+
+
+def test_report_accessibility_counts_without_names(raiz: Path) -> None:
+    escrever(raiz, estado.ACESSIBILIDADE_APLICAR, "#!/bin/sh\n")
+    escrever(raiz, estado.VLIBRAS, "PK")
+    assert relatorio_acessibilidade(raiz, "criancas")[0] == "Acessibilidade: nenhuma conta"
+    escrever(raiz, f"{estado.ACESSIBILIDADE}/criancas", "LEITOR=sim\n")
+    escrever(raiz, estado.TELA_DE_ENTRADA, "LEITOR=sim\nTECLADO=nao\n")
+    assert relatorio_acessibilidade(raiz, "criancas") == [
+        "Acessibilidade: 1 conta com recursos ligados",
+        "Tela de entrada: leitor de tela ligado",
+        "VLibras no Firefox: instalado",
+    ]
+    escrever(raiz, f"{estado.ACESSIBILIDADE}/ana-paula", "DISLEXIA=sim\n")
+    escrever(raiz, estado.TELA_DE_ENTRADA, "LEITOR=sim\nTECLADO=sim\n")
+    linhas = relatorio_acessibilidade(raiz, "criancas", "ana-paula")
+    assert linhas[:2] == [
+        "Acessibilidade: 2 contas com recursos ligados",
+        "Tela de entrada: leitor de tela e teclado virtual ligados",
+    ]
+    texto = relatorio.gerar(raiz, comandos=False, usuario_existe=existe("criancas", "ana-paula"))
+    assert "ana-paula" not in texto and "dislexia" not in texto.lower()
 
 
 # Translations

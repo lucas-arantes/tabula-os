@@ -356,8 +356,17 @@ class FakeTime:
 class FakeSystem:
     """systemd-run and systemctl for one unit at a time, plus a Marionette peer on a socket pair."""
 
-    def __init__(self, pid_firefox: int, pid_unidade: int = 4242, para: bool = True, resultado: dict | None = None):
+    def __init__(
+        self,
+        pid_firefox: int,
+        pid_unidade: int = 4242,
+        para: bool = True,
+        resultado: dict | None = None,
+        erro_vlibras: bool = False,
+    ):
         self.pid_firefox = pid_firefox
+        # Answers the VLibras script with a JavaScript error (a moved Firefox module, for one).
+        self.script_com_erro = load_probe().SCRIPT_VLIBRAS if erro_vlibras else None
         self.pid_unidade = pid_unidade
         self.para = para
         self.resultado = resultado or {
@@ -366,6 +375,9 @@ class FakeSystem:
             "aboutConfig": "nao",
             "politicas": "ativas",
             "privativa": "sim",
+            # The answer to the second script (VLibras); each script reads only its own keys.
+            "vlibras": "7.0.0",
+            "barra": "sim",
         }
         self.comando_sh = ""
         self.ativa = False
@@ -413,6 +425,8 @@ class FakeSystem:
                     # Firefox 153 refuses the chrome context without this flag.
                     if params["value"] == "chrome" and SYSTEM_ACCESS not in shlex.split(self.comando_sh):
                         erro = {"error": "unsupported operation", "message": "System access is required."}
+                elif nome == "WebDriver:ExecuteScript" and params["script"] == self.script_com_erro:
+                    erro = {"error": "javascript error", "message": "Failed to load CustomizableUI.sys.mjs"}
                 elif nome == "WebDriver:ExecuteScript":
                     resultado = {"value": self.resultado}
                 enviar([1, mid, erro, resultado])
@@ -443,7 +457,19 @@ def test_probe_line(monkeypatch, capsys):
     linhas = run_probe(monkeypatch, capsys, FakeSystem(pid_firefox=4242), ["alunos-medio"])
     assert linhas == [
         "firefox conta=alunos-medio inicio=file:///usr/share/tabula/inicio/medio.html "
-        "travadas=general.aboutConfig.enable,browser.startup.homepage about-config=nao politicas=ativas privativa=sim",
+        "travadas=general.aboutConfig.enable,browser.startup.homepage about-config=nao politicas=ativas privativa=sim "
+        "vlibras=7.0.0 vlibras-barra=sim",
+        "firefox fim",
+    ]
+
+
+def test_probe_vlibras_error_keeps_the_line(monkeypatch, capsys):
+    """An error in the VLibras script only marks VLibras: the lock fields still print."""
+    linhas = run_probe(monkeypatch, capsys, FakeSystem(pid_firefox=4242, erro_vlibras=True), ["alunos-medio"])
+    assert linhas == [
+        "firefox conta=alunos-medio inicio=file:///usr/share/tabula/inicio/medio.html "
+        "travadas=general.aboutConfig.enable,browser.startup.homepage about-config=nao politicas=ativas privativa=sim "
+        "vlibras=erro vlibras-barra=nao",
         "firefox fim",
     ]
 

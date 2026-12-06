@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Dyslexia font
+Name[pt_BR]=Letra para dislexia
+Comment=Uses the OpenDyslexic font in menus and windows until you log out
+Comment[pt_BR]=Usa a letra OpenDyslexic nos menus e janelas até você sair da conta
+Keywords=dyslexia;font;reading;OpenDyslexic;accessibility;
+Keywords[pt_BR]=dislexia;letra;fonte;leitura;OpenDyslexic;acessibilidade;
+Icon=preferences-desktop-accessibility
+TryExec=tabula-acessibilidade
+Exec=tabula-acessibilidade alternar dislexia
+Categories=Settings;Accessibility;
+OnlyShowIn=XFCE;

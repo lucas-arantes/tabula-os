@@ -1,0 +1,13 @@
+# Tabula: from Debian's non-free area, only the screen reader's Brazilian voice
+# and its engine (see /etc/apt/sources.list.d/tabula-voz.sources). Nothing else
+# from non-free can be installed or upgraded, including non-free packages an
+# administrator installed earlier from another source. Firmware lives in
+# non-free-firmware and is not affected. To allow another non-free package,
+# add a file here with its own "Package: NAME" stanza and Pin-Priority 500.
+Package: *
+Pin: release o=Debian, c=non-free
+Pin-Priority: -1
+
+Package: rhvoice-brazilian-portuguese speech-dispatcher-rhvoice librhvoice-core10 librhvoice-audio2
+Pin: release o=Debian, c=non-free
+Pin-Priority: 500

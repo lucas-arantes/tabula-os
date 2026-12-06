@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=On-screen keyboard
+Name[pt_BR]=Teclado virtual
+Comment=Type with the mouse or by touching the screen (Ctrl+Super+O)
+Comment[pt_BR]=Digite com o mouse ou tocando na tela (Ctrl+Super+O)
+Icon=onboard
+TryExec=tabula-acessibilidade
+Exec=tabula-acessibilidade alternar teclado
+Categories=Utility;Accessibility;
+OnlyShowIn=XFCE;

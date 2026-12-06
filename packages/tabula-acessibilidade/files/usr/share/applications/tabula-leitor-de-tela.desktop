@@ -1,0 +1,15 @@
+[Desktop Entry]
+Type=Application
+Name=Screen reader
+Name[pt_BR]=Leitor de tela
+Comment=Turns the Orca screen reader on or off until you log out (Super+Alt+S)
+Comment[pt_BR]=Liga ou desliga o Orca, que lê a tela em voz alta, até você sair da conta (Super+Alt+S)
+Keywords=orca;speech;blind;accessibility;
+Keywords[pt_BR]=orca;voz;cego;baixa visão;acessibilidade;leitor;
+Icon=preferences-desktop-accessibility
+TryExec=tabula-acessibilidade
+Exec=tabula-acessibilidade alternar leitor
+Terminal=false
+StartupNotify=false
+Categories=Settings;DesktopSettings;Accessibility;X-XFCE-SettingsDialog;X-XFCE-PersonalSettings;
+OnlyShowIn=XFCE;

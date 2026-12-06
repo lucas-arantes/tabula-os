@@ -1,0 +1,11 @@
+# Tabula: while the image is built, only the screen reader's Brazilian voice
+# and its engine may come from Debian's non-free area (the same pin as
+# tabula-repositorio's /etc/apt/preferences.d/tabula-voz.pref). live-build
+# removes this file afterwards.
+Package: *
+Pin: release o=Debian, c=non-free
+Pin-Priority: -1
+
+Package: rhvoice-brazilian-portuguese speech-dispatcher-rhvoice librhvoice-core10 librhvoice-audio2
+Pin: release o=Debian, c=non-free
+Pin-Priority: 500

@@ -1,0 +1,173 @@
+#!/bin/sh
+# Saves which accessibility features an account turns on by itself at login,
+# in /etc/tabula/acessibilidade/<USUARIO>. The file is outside the home
+# folder, so the lab reset keeps it. The Central da Escola and the kid
+# launcher's accessibility button call this through pkexec; tabula-acessibilidade
+# reads the files at login.
+#
+# Usage:
+#   tabula-acessibilidade-aplicar --conta USUARIO RECURSO ligar|desligar
+#   tabula-acessibilidade-aplicar --estado
+#   tabula-acessibilidade-aplicar --tela-de-entrada desligar
+#   tabula-acessibilidade-aplicar --autoteste USUARIO
+#   RECURSO: leitor, teclado, contraste, texto-grande, dislexia.
+#
+# --conta writes all five KEY=sim|nao lines, or deletes the file when all are
+# off. Exit 1 for a bad account name or when not run as root, 2 for a usage
+# error, 3 when refused (missing or system account; the sentence is on
+# stderr), 0 otherwise, with no output.
+# --estado (no root needed): one "USUARIO: leitor contraste" line per existing
+# account that has something on, sorted by name.
+# --tela-de-entrada desligar: turns off the screen reader, the on-screen
+# keyboard and high contrast at the login screen (slick-greeter keeps them in
+# the lightdm account's own settings, for every account on this computer).
+# --autoteste (VM tests only): with the words tabula.autoteste and
+# tabula.autoteste.acessibilidade=a,b on the kernel command line, saves those
+# features for USUARIO when it has nothing saved. Always exits 0.
+# Test hook: TABULA_ACESSIBILIDADE_RAIZ (a fake root): passwd is read from
+# there, the root check is skipped and the login step is taken from there.
+set -eu
+
+RAIZ=${TABULA_ACESSIBILIDADE_RAIZ:-}
+# Keep equal to tabula-acessibilidade and estado.RECURSOS (tests/acessibilidade checks it).
+RECURSOS="leitor teclado contraste texto-grande dislexia"
+DIR=$RAIZ/etc/tabula/acessibilidade
+CMDLINE=$RAIZ/proc/cmdline
+PASSO=$RAIZ/usr/libexec/tabula-base/preparar-sessao.d/70-acessibilidade
+NL='
+'
+
+# printf, not echo: dash's echo would read backslashes in a typed account name.
+die()     { printf 'tabula-acessibilidade-aplicar: %s\n' "$*" >&2; exit 1; }
+recusar() { printf '%s\n' "$*" >&2; exit 3; }
+uso()     { sed -n '/^# Usage:/,/^#$/p' "$0" | sed -e '/^#$/d' -e 's/^# \{0,1\}//' >&2; exit 2; }
+chave()   { printf '%s\n' "$1" | tr '[:lower:]' '[:upper:]' | tr '-' '_'; }
+
+nome_valido() { case "$1" in "" | -* | *[!a-z0-9-]*) return 1 ;; esac; }
+recurso_valido() { case " $RECURSOS " in *" $1 "*) return 0 ;; esac; return 1; }
+raiz_obrigatoria() { [ -n "$RAIZ" ] || [ "$(id -u)" -eq 0 ] || die "rode como administrador"; }
+
+uid_de() {
+    if [ -n "$RAIZ" ]; then awk -F: -v u="$1" '$1 == u { print $3; exit }' "$RAIZ/etc/passwd" 2>/dev/null
+    else getent passwd "$1" | cut -d: -f3; fi
+}
+
+# pessoa USUARIO: refuses (exit 3) unless USUARIO is an existing account of a
+# person: UID 1000 or more, and not nobody (65534).
+pessoa() {
+    uid=$(uid_de "$1")
+    case "$uid" in
+        "" | *[!0-9]*) recusar "A conta $1 não existe neste computador." ;;
+    esac
+    if [ "$uid" -lt 1000 ] || [ "$uid" -eq 65534 ]; then
+        recusar "A conta $1 é do sistema, não de uma pessoa."
+    fi
+}
+
+# Only an exact KEY=sim line counts: a CR, another value or an unknown key is off.
+ligado() { grep -qx "$(chave "$2")=sim" "$DIR/$1" 2>/dev/null; }
+
+conta() { # USUARIO RECURSO ligar|desligar   (after validation)
+    texto="# Acessibilidade desta conta, guardada pela Central da Escola ou pelo botão
+# de acessibilidade do modo Infantil. Vale a partir da próxima entrada.
+# Não edite à mão: use a Central da Escola ou tabula-acessibilidade-aplicar."
+    algum=nao
+    for r in $RECURSOS; do
+        valor=nao
+        if [ "$r" = "$2" ]; then
+            if [ "$3" = ligar ]; then valor=sim; fi
+        elif ligado "$1" "$r"; then
+            valor=sim
+        fi
+        if [ "$valor" = sim ]; then algum=sim; fi
+        texto="$texto$NL$(chave "$r")=$valor"
+    done
+    if [ "$algum" = nao ]; then rm -f "$DIR/$1"; return 0; fi
+    if [ -f "$DIR/$1" ] && printf '%s\n' "$texto" | cmp -s - "$DIR/$1"; then return 0; fi
+    umask 022
+    install -d -m 0755 "$DIR"
+    temp=$(mktemp "$DIR/.$1.XXXXXX")
+    printf '%s\n' "$texto" >"$temp"
+    chmod 0644 "$temp"
+    mv -f "$temp" "$DIR/$1"
+}
+
+estado() {
+    linhas=
+    for arquivo in "$DIR"/*; do
+        [ -f "$arquivo" ] || continue
+        u=${arquivo##*/}
+        nome_valido "$u" || continue
+        [ -n "$(uid_de "$u")" ] || continue
+        ligados=
+        for r in $RECURSOS; do
+            if ligado "$u" "$r"; then ligados="$ligados $r"; fi
+        done
+        if [ -n "$ligados" ]; then linhas="$linhas$u:$ligados$NL"; fi
+    done
+    if [ -n "$linhas" ]; then
+        printf '%s' "$linhas" | LC_ALL=C sort
+    else
+        echo "Nenhuma conta com acessibilidade ligada."
+    fi
+}
+
+conta_existe() {
+    if [ -n "$RAIZ" ]; then [ -n "$(uid_de "$1")" ]
+    else getent passwd "$1" >/dev/null; fi
+}
+
+tela_de_entrada_desligar() {
+    conta_existe lightdm || recusar "A tela de entrada não está configurada neste computador."
+    for k in screen-reader onscreen-keyboard high-contrast; do
+        runuser -u lightdm -- dbus-run-session -- dconf reset "/x/dm/slick-greeter/$k" >/dev/null 2>&1 || true
+    done
+    # The login step rewrites /run/tabula-acessibilidade/tela-de-entrada. No
+    # USER: its self-test hook is for logins only.
+    env -u USER "$PASSO" || true
+}
+
+# Self-test hook (VM tests only), like tabula-tempo-aplicar's: run in a
+# subshell by the caller, which ignores every error.
+autoteste() {
+    [ -f "$CMDLINE" ] || exit 0
+    palavras=$(tr ' ' '\n' <"$CMDLINE")
+    printf '%s\n' "$palavras" | grep -qxF tabula.autoteste || exit 0
+    pedidos=$(printf '%s\n' "$palavras" | sed -n 's/^tabula\.autoteste\.acessibilidade=//p' | tail -n 1)
+    [ -n "$pedidos" ] || exit 0
+    nome_valido "$1" || exit 0
+    (pessoa "$1") >/dev/null 2>&1 || exit 0
+    [ ! -e "$DIR/$1" ] || exit 0
+    for r in $(printf '%s\n' "$pedidos" | tr ',' ' '); do
+        if recurso_valido "$r"; then conta "$1" "$r" ligar; fi
+    done
+}
+
+case "${1:-}" in
+    --conta)
+        [ $# -eq 4 ] || uso
+        recurso_valido "$3" || uso
+        case "$4" in ligar | desligar) ;; *) uso ;; esac
+        raiz_obrigatoria
+        nome_valido "$2" || die "nome de conta inválido: \"$2\""
+        pessoa "$2"
+        conta "$2" "$3" "$4"
+        ;;
+    --estado)
+        [ $# -eq 1 ] || uso
+        estado
+        ;;
+    --tela-de-entrada)
+        if [ $# -ne 2 ] || [ "$2" != desligar ]; then uso; fi
+        raiz_obrigatoria
+        tela_de_entrada_desligar
+        ;;
+    --autoteste)
+        [ $# -eq 2 ] || uso
+        (autoteste "$2") >/dev/null 2>&1 || true
+        ;;
+    *)
+        uso
+        ;;
+esac
+exit 0

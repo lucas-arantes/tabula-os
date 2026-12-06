@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Tabula (tabula-acessibilidade): accessibility keys. Super+Alt+S is the
+     login screen's key; Ctrl+Super+Enter and Ctrl+Super+O are Windows'
+     Narrator and on-screen keyboard keys. Xfce's own Super+Alt+S only starts
+     Orca and cannot stop it, so it is replaced here. These are defaults:
+     xfconf takes them property by property, and Xfce copies the defaults into
+     a new account's shortcuts at its first login.
+     tabula-base ships no file at this path; if it ever needs one, move these
+     properties there and remove this file. -->
+<channel name="xfce4-keyboard-shortcuts" version="1.0">
+  <property name="commands" type="empty">
+    <property name="default" type="empty">
+      <property name="&lt;Alt&gt;&lt;Super&gt;s" type="string" value="tabula-acessibilidade alternar leitor"/>
+      <property name="&lt;Primary&gt;&lt;Super&gt;Return" type="string" value="tabula-acessibilidade alternar leitor"/>
+      <property name="&lt;Primary&gt;&lt;Super&gt;o" type="string" value="tabula-acessibilidade alternar teclado"/>
+      <property name="&lt;Alt&gt;&lt;Super&gt;c" type="string" value="tabula-acessibilidade alternar contraste"/>
+      <property name="&lt;Alt&gt;&lt;Super&gt;t" type="string" value="tabula-acessibilidade alternar texto-grande"/>
+    </property>
+  </property>
+</channel>

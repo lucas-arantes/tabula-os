@@ -20,7 +20,8 @@
 # - Sizes are plain integers in CSS pixels at 96 dpi. Font sizes in GTK and
 #   xfconf are points: pt = px * 0.75 (13 px = 10 pt, the Xfce default).
 # - `light` and `dark` must define exactly the same keys. The theme switches
-#   by swapping one group for the other.
+#   by swapping one group for the other. `contrast` is not swapped in: it must
+#   hold exactly its own keys (gen_tokens.py checks them).
 # - `checks` lists text/background pairs with the minimum WCAG 2.x contrast
 #   ratio each one must reach. `gen_tokens.py --check` fails the build when
 #   a pair drops below its minimum.
@@ -141,6 +142,22 @@ dark:
   info-suave: "#1D3149"
   scrim: "#0A0E1399"
 
+# High contrast. Tabula's own surfaces when "Alto contraste" is on: the kid
+# launcher and the xfwm4 theme Tabula-AltoContraste. GTK apps use GTK's
+# built-in HighContrast theme, which these colors match (black on white).
+# Not swapped with light/dark: it is its own set.
+contrast:
+  bg: "#FFFFFF"
+  surface: "#FFFFFF"            # launcher tiles; told apart by the border
+  text: "#000000"
+  text-inactive: "#4D4D4D"      # inactive window titles
+  border: "#000000"             # tiles, buttons, window outline: 3 px
+  hover: "#E6E6E6"
+  focus: "#0B4FA8"              # 6 px ring outside the black border
+  notice: "#000000"             # launcher message banner
+  on-notice: "#FFFFFF"
+  titlebar: "#FFFFFF"
+
 # Icon theme colors (the same in light and dark mode).
 icon:
   folder: "#6C8BAA"             # Papirus folders, in a slate blue that matches Lousa
@@ -191,6 +208,10 @@ type:
   kids-button-line: 20
   kids-button-weight: 700
   kids-button-tracking: 60
+  # Larger text (tabula-acessibilidade): x1.25, the same step as DPI 120/96.
+  kids-label-large-size: 30
+  kids-button-large-size: 19
+  kids-notice-large-size: 23
 
 # Spacing steps, 4 px grid.
 space:
@@ -323,3 +344,13 @@ checks:
   - ["{profile.medio-escuro}", "{dark.window}", 4.5]
   - ["{profile.professor-escuro}", "{dark.window}", 4.5]
   - ["{profile.familia-escuro}", "{dark.window}", 4.5]
+  # High contrast: AAA text, 4.5 for outlines and focus.
+  - ["{contrast.text}", "{contrast.bg}", 7]
+  - ["{contrast.text}", "{contrast.surface}", 7]
+  - ["{contrast.text}", "{contrast.hover}", 7]
+  - ["{contrast.text}", "{contrast.titlebar}", 7]
+  - ["{contrast.text-inactive}", "{contrast.titlebar}", 7]
+  - ["{contrast.on-notice}", "{contrast.notice}", 7]
+  - ["{contrast.border}", "{contrast.bg}", 4.5]
+  - ["{contrast.focus}", "{contrast.bg}", 4.5]
+  - ["{contrast.focus}", "{contrast.surface}", 4.5]

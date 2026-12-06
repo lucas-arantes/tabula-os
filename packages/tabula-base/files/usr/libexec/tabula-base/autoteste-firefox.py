@@ -3,10 +3,17 @@
 Runs only when the kernel command line has tabula.autoteste.firefox. For each
 shared account, and for a made-up adult, starts a headless Firefox as a
 throwaway systemd DynamicUser with that account's USER, asks it over
-Marionette which prefs are locked, and prints one line:
+Marionette which prefs are locked and how the VLibras add-on (tabula-vlibras,
+installed by the Firefox policy) came out, and prints one line:
 
   firefox conta=<c> inicio=<url|padrao> travadas=<list|nenhuma> about-config=<sim|nao>
           politicas=<ativas|status-N> privativa=<sim|nao>
+          vlibras=<version|desligado|ausente|erro> vlibras-barra=<sim|nao>
+
+vlibras is the add-on's version when it is installed and on, "desligado" when
+it is installed but off, "ausente" when it is not there 20 s after Firefox
+started, and "erro" when Marionette reported an error for its script.
+vlibras-barra says whether its button is in the toolbar.
 
 On an error: "firefox falha conta=<c> motivo=<ExceptionClass>". Then
 "firefox fim". Without Firefox: "firefox ausente". Always exits 0.
@@ -56,6 +63,24 @@ return {
   politicas: st == Ci.nsIEnterprisePolicies.ACTIVE ? "ativas" : "status-" + st,
   privativa: Services.policies.isAllowed("privatebrowsing") ? "sim" : "nao",
 };
+"""
+# The policy installs the add-on after startup, in the background, so this waits for it.
+SCRIPT_VLIBRAS = """
+return (async () => {
+  const { AddonManager } = ChromeUtils.importESModule("resource://gre/modules/AddonManager.sys.mjs");
+  const { CustomizableUI } = ChromeUtils.importESModule(
+    "moz-src:///browser/components/customizableui/CustomizableUI.sys.mjs"
+  );
+  for (let i = 0; i < 40; i++) {
+    const a = await AddonManager.getAddonByID("@vlibras-plugin");
+    if (a) {
+      const p = CustomizableUI.getPlacementOfWidget("_vlibras-plugin-browser-action");
+      return { vlibras: a.isActive ? a.version : "desligado", barra: p && p.area == "nav-bar" ? "sim" : "nao" };
+    }
+    await new Promise((r) => setTimeout(r, 500));
+  }
+  return { vlibras: "ausente", barra: "nao" };
+})();
 """
 # Runs as the throwaway user: a fresh profile in the state directory, and an
 # environment with nothing but the account name. Firefox refuses Marionette's
@@ -211,6 +236,12 @@ def verificar(i: int, conta: str) -> str:
             m.comando("Marionette:SetContext", {"value": "chrome"})
             r = m.comando("WebDriver:ExecuteScript", {"script": SCRIPT, "args": [TRAVAVEIS]})["value"]
             try:
+                v = m.comando("WebDriver:ExecuteScript", {"script": SCRIPT_VLIBRAS, "args": []})["value"]
+            except MarionetteErro:
+                # A failing VLibras script (a module path moved in a later ESR, say)
+                # costs only its own two fields, not the lock checks above.
+                v = {"vlibras": "erro", "barra": "nao"}
+            try:
                 m.comando("Marionette:Quit", {"flags": ["eForceQuit"]})
             except ConnectionError:
                 pass
@@ -223,7 +254,7 @@ def verificar(i: int, conta: str) -> str:
     travadas = ",".join(r["travadas"]) or "nenhuma"
     return (
         f"firefox conta={conta} inicio={r['inicio']} travadas={travadas} about-config={r['aboutConfig']} "
-        f"politicas={r['politicas']} privativa={r['privativa']}"
+        f"politicas={r['politicas']} privativa={r['privativa']} vlibras={v['vlibras']} vlibras-barra={v['barra']}"
     )
 
 

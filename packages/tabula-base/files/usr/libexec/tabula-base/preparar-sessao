@@ -1,0 +1,12 @@
+#!/bin/sh
+# LightDM runs this as root before every session (session-setup-script), with
+# USER set to the account logging in. It runs each Tabula package's step in
+# /usr/libexec/tabula-base/preparar-sessao.d in name order: 50-laboratorio
+# (lab reset) comes before 70-acessibilidade. A failing step is logged and the
+# next one still runs: nothing here may stop a login, so this always exits 0.
+DIR=/usr/libexec/tabula-base/preparar-sessao.d
+for passo in "$DIR"/*; do
+    if [ ! -f "$passo" ] || [ ! -x "$passo" ]; then continue; fi
+    "$passo" || logger -t tabula-base "preparar-sessao: $passo failed" 2>/dev/null || true
+done
+exit 0

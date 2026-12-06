@@ -17,4 +17,19 @@
     </defaults>
     <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/tabula-lancador/autorizar-saida</annotate>
   </action>
+  <action id="io.github.lucas_arantes.tabula.lancador.acessibilidade">
+    <description>Change accessibility in the Tabula kid mode</description>
+    <description xml:lang="pt_BR">Mudar a acessibilidade do modo Infantil</description>
+    <message>To change accessibility in the kid mode, an adult who looks after this computer needs to type their password.</message>
+    <message xml:lang="pt_BR">Para mudar a acessibilidade do modo Infantil, um adulto que cuida deste computador precisa digitar a senha.</message>
+    <icon_name>preferences-desktop-accessibility</icon_name>
+    <!-- Kept for a few minutes, so saving each choice asks only once; the
+         launcher revokes it when its accessibility dialog closes. -->
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/tabula-lancador/acessibilidade</annotate>
+  </action>
 </policyconfig>

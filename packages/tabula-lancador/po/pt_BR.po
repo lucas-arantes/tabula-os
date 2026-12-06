@@ -28,3 +28,72 @@ msgstr "Ainda não há aplicativos aqui. Peça a um adulto para escolher quais a
 
 msgid "Could not open {app}. Ask an adult for help."
 msgstr "Não deu para abrir {app}. Chame um adulto para ajudar."
+
+msgid "ACCESSIBILITY"
+msgstr "ACESSIBILIDADE"
+
+msgid "Accessibility (needs an adult's password)"
+msgstr "Acessibilidade (pede a senha de um adulto)"
+
+msgid "Apps"
+msgstr "Aplicativos"
+
+msgid "Open."
+msgstr "Aberto."
+
+msgid "Screen reader on. Press Super+Alt+S to turn it off."
+msgstr "Leitor de tela ligado. Para desligar, aperte Super+Alt+S."
+
+msgid "Screen reader off."
+msgstr "Leitor de tela desligado."
+
+# The accessibility dialog. Titles and details are the School Center's own
+# (tabula-central/po/pt_BR.po): keep both equal.
+
+msgid "Accessibility"
+msgstr "Acessibilidade"
+
+msgid "Close"
+msgstr "Fechar"
+
+msgid "Screen reader"
+msgstr "Leitor de tela"
+
+msgid "Reads the screen aloud with the Letícia voice. Needs speakers or headphones. Super+Alt+S turns it on and off at any time."
+msgstr "Lê a tela em voz alta com a voz Letícia. Precisa de caixas de som ou fones de ouvido. Super+Alt+S liga e desliga a qualquer momento."
+
+msgid "On-screen keyboard"
+msgstr "Teclado virtual"
+
+msgid "A keyboard on the screen, for typing with the mouse or by touch."
+msgstr "Um teclado na tela, para digitar com o mouse ou com toque."
+
+msgid "High contrast"
+msgstr "Alto contraste"
+
+msgid "Black text on a white background, with strong outlines."
+msgstr "Letras pretas sobre fundo branco, com bordas fortes."
+
+msgid "Larger text"
+msgstr "Texto maior"
+
+msgid "Larger letters, mouse pointer and window titles."
+msgstr "Letras, cursor do mouse e títulos das janelas maiores."
+
+msgid "Dyslexia font"
+msgstr "Letra para dislexia"
+
+msgid "Menus and windows use the OpenDyslexic font. Web pages and documents keep their own fonts."
+msgstr "Menus e janelas usam a letra OpenDyslexic. Páginas da internet e documentos continuam com a letra deles."
+
+msgid "Not installed on this computer."
+msgstr "Não está instalado neste computador."
+
+msgid "These choices are kept for the account {account} on this computer."
+msgstr "Estas escolhas ficam guardadas para a conta {account} neste computador."
+
+msgid "On the USB stick, these choices last until the computer is turned off."
+msgstr "No pendrive, estas escolhas valem até desligar o computador."
+
+msgid "Could not save this choice. It applies only until you leave."
+msgstr "Não deu para guardar esta escolha. Ela vale só até sair."

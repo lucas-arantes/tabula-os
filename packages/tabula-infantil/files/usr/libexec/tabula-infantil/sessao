@@ -3,11 +3,24 @@
 # with no panel, desktop, settings daemon or autostarted apps.
 set -u
 
-export XDG_CONFIG_DIRS="/etc/xdg/xdg-tabula-infantil:/etc/xdg/xdg-tabula:/etc/xdg"
+# Accessibility (tabula-acessibilidade, when installed): the login put the
+# folders of this account's visual options in TABULA_ACESSIBILIDADE_PASTAS
+# (Xfce settings only; here they reach xfwm4). This session sets its own
+# folders, so they go back in front.
+export XDG_CONFIG_DIRS="${TABULA_ACESSIBILIDADE_PASTAS:+$TABULA_ACESSIBILIDADE_PASTAS:}/etc/xdg/xdg-tabula-infantil:/etc/xdg/xdg-tabula:/etc/xdg"
 export XDG_CURRENT_DESKTOP=Tabula
+# No settings daemon here, so high contrast reaches GTK windows through
+# GTK_THEME. A value left in the user manager by an earlier session is cleared.
+# Known limit: GTK_THEME is fixed for the whole session. Turning high contrast
+# off in the launcher's accessibility dialog restyles the launcher itself, but
+# other GTK windows (such as the password dialog) keep it until the next login.
+case " ${TABULA_ACESSIBILIDADE:-} " in
+    *" contraste "*) export GTK_THEME=HighContrast ;;
+    *) systemctl --user unset-environment GTK_THEME >/dev/null 2>&1 || true ;;
+esac
 # Services started on demand (such as Xfce's settings daemon) get the same
 # folders as this session.
-dbus-update-activation-environment --systemd XDG_CONFIG_DIRS XDG_CURRENT_DESKTOP >/dev/null 2>&1 || true
+dbus-update-activation-environment --systemd XDG_CONFIG_DIRS XDG_CURRENT_DESKTOP ${GTK_THEME:+GTK_THEME} >/dev/null 2>&1 || true
 
 xdg-user-dirs-update >/dev/null 2>&1 || true
 mkdir -p "$HOME/Meus Trabalhos"
@@ -22,6 +35,26 @@ tempo=
 if [ -x /usr/libexec/tabula-tempo/cliente ]; then
     /usr/libexec/tabula-tempo/cliente &
     tempo=$!
+fi
+
+# Onboard in this session: docked at the bottom, above full-screen apps, with
+# no tray (there is no panel) and with no way for a child to quit it or open
+# its settings. The small floating icon brings it back after "hide". These go
+# to this account's own settings, which the lab reset puts back each login.
+if command -v onboard >/dev/null 2>&1; then
+    gsettings set org.onboard show-status-icon false 2>/dev/null || true
+    gsettings set org.onboard.icon-palette in-use true 2>/dev/null || true
+    gsettings set org.onboard.window docking-enabled true 2>/dev/null || true
+    gsettings set org.onboard.window docking-edge bottom 2>/dev/null || true
+    gsettings set org.onboard.window docking-shrink-workarea true 2>/dev/null || true
+    gsettings set org.onboard.window force-to-top true 2>/dev/null || true
+    gsettings set org.onboard.lockdown disable-quit true 2>/dev/null || true
+    gsettings set org.onboard.lockdown disable-preferences true 2>/dev/null || true
+fi
+# Screen reader and on-screen keyboard: this session runs no autostart
+# entries, so they start here, before the launcher, so the first tile is read.
+if command -v tabula-acessibilidade >/dev/null 2>&1; then
+    tabula-acessibilidade iniciar-sessao
 fi
 
 # The launcher exits with 0 only when an adult chose to leave. If it crashes,
@@ -43,6 +76,7 @@ while :; do
     sleep 1
 done
 
+if command -v tabula-acessibilidade >/dev/null 2>&1; then tabula-acessibilidade encerrar-sessao; fi
 kill "$agent" "$wm" ${tempo:+"$tempo"} 2>/dev/null
 wait
 # Do not leave this session's settings daemon for the next session.

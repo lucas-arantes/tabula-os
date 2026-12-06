@@ -1,0 +1,27 @@
+#!/bin/sh
+# Carries accessibility from the live session into the installed system's
+# login screen, and so into every account (tabula-acessibilidade reads the
+# login screen's choice): the screen reader if Orca ran while installing or
+# the boot entry asked for it; the on-screen keyboard and high contrast only
+# when the boot entry asked for them. Never replaces a choice already made.
+set -e
+. /usr/share/calamares/helpers/tabula-common
+pedidos=$(tr ' ' '\n' </proc/cmdline | sed -n 's/^tabula\.acessibilidade=//p' | tr ',' '\n')
+pede() { printf '%s\n' "$pedidos" | grep -qx "$1"; }
+chaves=
+if pede leitor || pgrep -x orca >/dev/null 2>&1; then chaves="${chaves}screen-reader=true\n"; fi
+if pede teclado; then chaves="${chaves}onscreen-keyboard=true\n"; fi
+if pede contraste; then chaves="${chaves}high-contrast=true\n"; fi
+[ -n "$chaves" ] || exit 0
+command -v dconf >/dev/null || exit 0
+# slick-greeter keeps these choices in the lightdm account's own dconf database.
+casa=$(chroot "$CHROOT" getent passwd lightdm | cut -d: -f6)
+if [ -z "$casa" ] || [ ! -d "$CHROOT$casa" ]; then exit 0; fi
+banco=$CHROOT$casa/.config/dconf/user
+[ -e "$banco" ] && exit 0
+temp=$(mktemp -d)
+trap 'rm -rf "$temp"' EXIT
+printf '[x/dm/slick-greeter]\n%b' "$chaves" >"$temp/00-tabula"
+install -d -m 700 "$CHROOT$casa/.config" "$CHROOT$casa/.config/dconf"
+dconf compile "$banco" "$temp"
+chroot "$CHROOT" chown -R lightdm:lightdm "$casa/.config"

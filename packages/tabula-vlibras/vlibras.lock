@@ -1,0 +1,7 @@
+# VLibras add-on for Firefox, from addons.mozilla.org, pinned by checksum.
+# Format: <gecko id> <version> <url> <sha256>   (exactly one line)
+# To update: read the new version on https://addons.mozilla.org/api/v5/addons/addon/vlibras-plugin/ ,
+# download current_version.file.url, compare its sha256 with file.hash, replace the line, run
+# ./obter-vlibras, and re-read the bundle by hand (what it sends, to whom) before committing.
+# Firefox refuses to downgrade an add-on installed from a file, so a bad version is fixed by a newer one.
+@vlibras-plugin 7.0.0 https://addons.mozilla.org/firefox/downloads/file/4927634/vlibras_plugin-7.0.0.xpi b07f9c6ec1c25c13ba88d38e97dee2ec9d8da9915526ba70f6470d1d998f006f

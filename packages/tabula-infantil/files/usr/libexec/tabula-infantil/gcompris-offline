@@ -11,17 +11,21 @@
 #   Internal/lastGCVersionRan is older than the running version.
 #
 # Runs at login (Xsession.d) and from the Infantil GCompris wrapper. A setting
-# the user already has is never changed.
+# the user already has is never changed, except GCompris's own on-screen
+# keyboard, which follows the account's accessibility choice (see the end).
 conf="${XDG_CONFIG_HOME:-$HOME/.config}/gcompris/gcompris-qt.conf"
 mkdir -p "$(dirname "$conf")" || exit 0
 
 # garantir GRUPO CHAVE VALOR: add CHAVE=VALOR to [GRUPO] unless the group
-# already has that key. Qt writes the group "General" as [%General].
-garantir() {
+# already has that key. definir GRUPO CHAVE VALOR: the same, but an existing
+# CHAVE in [GRUPO] is rewritten. Qt writes the group "General" as [%General].
+garantir() { escrever 0 "$@"; }
+definir() { escrever 1 "$@"; }
+escrever() {
     [ -f "$conf" ] || : > "$conf" || return 0
     # Blank lines are held back so a new key lands inside its group, before
     # the blank line that separates it from the next one.
-    awk -v grupo="[$1]" -v chave="$2" -v valor="$3" '
+    awk -v trocar="$1" -v grupo="[$2]" -v chave="$3" -v valor="$4" '
         function soltar() { for (; brancas > 0; brancas--) print "" }
         /^[[:space:]]*$/ { brancas++; next }
         /^\[/ {
@@ -29,7 +33,10 @@ garantir() {
             dentro = ($0 == grupo)
             if (dentro) visto = 1
         }
-        dentro && index($0, chave "=") == 1 { tem = 1 }
+        dentro && index($0, chave "=") == 1 {
+            tem = 1
+            if (trocar) $0 = chave "=" valor
+        }
         { soltar(); print; linhas++ }
         END {
             if (dentro && !tem) { print chave "=" valor; feito = 1 }
@@ -48,4 +55,18 @@ garantir %General enableAutomaticDownloads false
 garantir Internal exeCount 1
 # Version codes are MAJOR*10000 + MINOR*100 + PATCH (25.0.12 is 250012).
 garantir Internal lastGCVersionRan 999999
+
+# GCompris's own on-screen keyboard follows the account's accessibility choice.
+# It is written only when the keyboard is on, and switched back off only if
+# Tabula switched it on: a family's own choice in GCompris's settings is kept.
+marca="${XDG_STATE_HOME:-$HOME/.local/state}/tabula-acessibilidade/gcompris-teclado"
+if command -v tabula-acessibilidade >/dev/null 2>&1; then
+    if tabula-acessibilidade estado | grep -qx 'TECLADO=sim'; then
+        definir %General virtualKeyboard true
+        mkdir -p "${marca%/*}" && : >"$marca"
+    elif [ -e "$marca" ]; then
+        definir %General virtualKeyboard false
+        rm -f "$marca"
+    fi
+fi
 exit 0

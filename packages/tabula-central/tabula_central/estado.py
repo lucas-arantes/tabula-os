@@ -40,6 +40,12 @@ CARIMBO_ATUALIZACAO = "var/lib/apt/periodic/upgrade-stamp"
 REINICIO = "run/reboot-required"
 DPKG_STATUS = "var/lib/dpkg/status"
 CONTATO = "usr/share/tabula/central/contato"
+ACESSIBILIDADE = "etc/tabula/acessibilidade"
+ACESSIBILIDADE_APLICAR = "usr/sbin/tabula-acessibilidade-aplicar"
+TELA_DE_ENTRADA = "run/tabula-acessibilidade/tela-de-entrada"
+VLIBRAS = "usr/share/tabula-vlibras/vlibras.xpi"
+# Keep equal to RECURSOS in tabula-acessibilidade-aplicar; also the order the Central shows them.
+RECURSOS = ("leitor", "teclado", "contraste", "texto-grande", "dislexia")
 
 # The order the profiles appear in, youngest first.
 ORDEM_PERFIS = ("infantil", "fundamental", "medio")
@@ -365,6 +371,78 @@ def contato(raiz: Path = RAIZ) -> str | None:
     return valores[0] if valores else None
 
 
+def _chave(recurso: str) -> str:
+    """The state file's key for a feature: texto-grande -> TEXTO_GRANDE."""
+    return recurso.upper().replace("-", "_")
+
+
+def _ligados(caminho: Path, recursos: tuple[str, ...]) -> tuple[str, ...]:
+    """Features with an exact KEY=sim line (as the shell readers' grep -qx), in the order given.
+
+    Bytes split on "\n" only, so "LEITOR=sim\r" from a hand edit counts as off, as in the shell."""
+    try:
+        dados = caminho.read_bytes()[:4096]
+    except OSError:
+        return ()
+    linhas = {linha.decode("utf-8", errors="replace") for linha in dados.split(b"\n")}
+    return tuple(r for r in recursos if f"{_chave(r)}=sim" in linhas)
+
+
+def acessibilidade_instalada(raiz: Path = RAIZ) -> bool:
+    """tabula-acessibilidade (a Recommends) is installed."""
+    return (raiz / ACESSIBILIDADE_APLICAR).is_file()
+
+
+def vlibras_instalado(raiz: Path = RAIZ) -> bool:
+    """tabula-vlibras, the VLibras add-on that Firefox installs in every account, is installed."""
+    return (raiz / VLIBRAS).is_file()
+
+
+def _nome_de_conta(usuario: str) -> bool:
+    return re.fullmatch(r"[a-z0-9][a-z0-9-]*", usuario) is not None
+
+
+def recursos_acessibilidade(usuario: str, raiz: Path = RAIZ) -> tuple[str, ...]:
+    """What this account turns on at login, as saved by tabula-acessibilidade-aplicar."""
+    if not _nome_de_conta(usuario):
+        return ()
+    return _ligados(raiz / ACESSIBILIDADE / usuario, RECURSOS)
+
+
+def tela_de_entrada(raiz: Path = RAIZ) -> tuple[str, ...]:
+    """leitor and/or teclado, when they were on at the login screen before this session.
+
+    The login screen keeps them for every account (tabula-acessibilidade carries them in)."""
+    return _ligados(raiz / TELA_DE_ENTRADA, ("leitor", "teclado"))
+
+
+def perfis_acessibilidade(raiz: Path = RAIZ, usuario_existe: Callable[[str], bool] = usuario_existe) -> list[Perfil]:
+    """The shared accounts the accessibility page lists: listed in /etc/tabula/contas and created."""
+    ids = ids_contas(raiz)
+    return [p for p in perfis(raiz, usuario_existe) if p.id in ids and p.criada]
+
+
+def contas_acessibilidade(
+    raiz: Path = RAIZ, usuario_existe: Callable[[str], bool] = usuario_existe
+) -> list[tuple[str, tuple[str, ...]]]:
+    """Every account file with something on whose account exists, sorted by name.
+
+    The same accounts as tabula-acessibilidade-aplicar --estado: files of deleted accounts and
+    the writer's temporary files (their names start with a dot) are left out."""
+    pasta = raiz / ACESSIBILIDADE
+    if not pasta.is_dir():
+        return []
+    contas = []
+    for arquivo in sorted(pasta.iterdir()):
+        usuario = arquivo.name
+        if not _nome_de_conta(usuario) or not arquivo.is_file() or not usuario_existe(usuario):
+            continue
+        recursos = recursos_acessibilidade(usuario, raiz)
+        if recursos:
+            contas.append((usuario, recursos))
+    return contas
+
+
 def resumo(raiz: Path = RAIZ, usuario_existe: Callable[[str], bool] = usuario_existe) -> str:
     """One line for the boot self-test."""
     contas = ",".join(p.id for p in perfis(raiz, usuario_existe) if p.criada) or "nenhuma"
@@ -382,5 +460,7 @@ def resumo(raiz: Path = RAIZ, usuario_existe: Callable[[str], bool] = usuario_ex
                 or "nenhuma"
             ),
             "tempo=" + (",".join(f"{p.usuario}:{m}" for p, m in limites_tempo(raiz, usuario_existe)) or "nenhum"),
+            "acessibilidade="
+            + (",".join(f"{u}:{'+'.join(r)}" for u, r in contas_acessibilidade(raiz, usuario_existe)) or "nenhuma"),
         ]
     )

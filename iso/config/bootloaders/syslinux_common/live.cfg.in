@@ -5,6 +5,12 @@ label live-@FLAVOUR@
 	initrd @INITRD@
 	append @APPEND_LIVE@
 
+label live-@FLAVOUR@-acessibilidade
+	menu label Experimentar o Tabula com ^acessibilidade
+	linux @LINUX@
+	initrd @INITRD@
+	append @APPEND_LIVE@ tabula.acessibilidade=leitor,contraste,texto-grande
+
 label live-@FLAVOUR@-video
 	menu label Experimentar o Tabula (se a tela ^falhar)
 	linux @LINUX@

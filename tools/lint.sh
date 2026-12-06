@@ -1,8 +1,8 @@
 #!/bin/bash
 # Checks everything that can be checked without building: shell scripts,
 # Python, XML and SVG, desktop files, JSON and YAML, the Firefox autoconfig,
-# tabula-tempo, the version, the design tokens, the website and the
-# translations. Same checks as CI.
+# tabula-tempo, accessibility, the version, the design tokens, the website and
+# the translations. Same checks as CI.
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
 # Messages with accents must print the same in CI containers.
@@ -30,10 +30,12 @@ step "python (ruff, pytest)"
 python=(packages tests tools design packages/tabula-central/tabula-central packages/tabula-lancador/tabula-lancador)
 ruff check "${python[@]}" || fail ruff
 ruff format --check "${python[@]}" || fail "ruff format"
-for app in tabula-lancador tabula-central; do
+for app in tabula-lancador tabula-central tabula-tema tabula-vlibras; do
+    [ -d "packages/$app/tests" ] || continue
     (cd "packages/$app" && python3 -m pytest -q -p no:cacheprovider tests) || fail "pytest $app"
 done
 python3 -m pytest -q -p no:cacheprovider tests/vm || fail "pytest tests/vm"
+python3 -m pytest -q -p no:cacheprovider tests/acessibilidade || fail "pytest tests/acessibilidade"
 
 step "xml and svg"
 while IFS= read -r f; do
@@ -69,6 +71,15 @@ step "screen time (tabula-tempo)"
 sh packages/tabula-tempo/tests/traducao.sh || fail "tabula-tempo translation"
 sh packages/tabula-tempo/tests/aplicar.sh || fail "tabula-tempo-aplicar"
 sh packages/tabula-tempo/tests/cliente.sh || fail "tabula-tempo cliente"
+
+step "accessibility (tabula-acessibilidade, launcher, kid apps)"
+for t in packages/tabula-acessibilidade/tests/*.sh packages/tabula-lancador/tests/*.sh tests/infantil/*.sh; do
+    [ -f "$t" ] || continue
+    sh "$t" || fail "$t"
+done
+# The login screen's on-screen keyboard needs AltGr and the key next to the left Shift.
+grep -qx 'onscreen-keyboard-layout=/usr/share/onboard/layouts/Compact.onboard' \
+    packages/tabula-tema/greeter/slick-greeter.conf.in || fail "greeter keyboard layout"
 
 step "version"
 python3 tools/versao.py --check || fail version

@@ -17,18 +17,26 @@ Vcs-Git: https://github.com/lucas-arantes/tabula-os.git
 Package: tabula-lancador
 Architecture: all
 Depends: fonts-sil-andika,
+         gir1.2-atk-1.0,
          gir1.2-gtk-3.0,
          pkexec,
          python3-gi,
          ${misc:Depends},
          ${python3:Depends}
-Recommends: gir1.2-wnck-3.0,
+Recommends: gir1.2-keybinder-3.0,
+            gir1.2-wnck-3.0,
             papirus-icon-theme
+Suggests: tabula-acessibilidade
 Description: full-screen app launcher for young children
  The Tabula kid launcher fills the screen with a few big tiles, one per
  app, labelled in capital letters with the Andika typeface. Children open
  an app with one click and come back to the launcher when they close it.
  Leaving the launcher asks for an adult's password.
+ .
+ An adult can turn on the screen reader, the on-screen keyboard, high
+ contrast, larger text and a dyslexia-friendly typeface from the
+ accessibility button. Super+Alt+S turns the screen reader on and off
+ without a password.
  .
  The list of apps is read from /etc/tabula/infantil/aplicativos.conf, or
  from the default list in /usr/share/tabula/infantil/aplicativos.conf.

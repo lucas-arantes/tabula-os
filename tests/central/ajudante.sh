@@ -24,7 +24,7 @@ export LC_ALL=C.UTF-8
 AJUDANTE=$ROOT/packages/tabula-central/data/ajudante
 cd "$ROOT"
 FERRAMENTAS=(tabula-configurar tabula-filtro-aplicar tabula-filtro-listas tabula-tempo-aplicar
-    tabula-laboratorio-restaurar)
+    tabula-laboratorio-restaurar tabula-acessibilidade-aplicar)
 
 stub() {
     cat >"/usr/sbin/$1" <<'EOF'
@@ -182,6 +182,55 @@ rm /usr/sbin/tabula-tempo-aplicar
 rodar tempo remover criancas
 espera_erro "tempo não instalado" 1 "o tempo de tela não está instalado"
 stub tabula-tempo-aplicar
+
+echo "==> acessibilidade"
+rodar acessibilidade criancas leitor ligar
+espera "ligar o leitor" 0 "tabula-acessibilidade-aplicar [--conta] [criancas] [leitor] [ligar]"
+rodar acessibilidade alunos-medio texto-grande desligar
+espera "desligar o texto maior" 0 "tabula-acessibilidade-aplicar [--conta] [alunos-medio] [texto-grande] [desligar]"
+for recurso in teclado contraste dislexia; do
+    rodar acessibilidade criancas "$recurso" ligar
+    espera "ligar $recurso" 0 "tabula-acessibilidade-aplicar [--conta] [criancas] [$recurso] [ligar]"
+done
+rodar acessibilidade criancas leitor
+espera_erro "sem escolha" 1 "uso: acessibilidade"
+rodar acessibilidade criancas leitor ligar extra
+espera_erro "argumento a mais" 1 "uso: acessibilidade"
+rodar acessibilidade
+espera_erro "sem argumentos" 1 "uso: acessibilidade"
+for recurso in lupa Leitor 'leitor teclado' '' texto_grande; do
+    rodar acessibilidade criancas "$recurso" ligar
+    espera_erro "recurso desconhecido '$recurso'" 1 "recurso desconhecido"
+done
+rodar acessibilidade criancas leitor ligado
+espera_erro "escolha 'ligado'" 1 "uso: acessibilidade"
+for conta in Criancas ../x -x '' 'a b'; do
+    rodar acessibilidade "$conta" leitor ligar
+    espera_erro "conta inválida '$conta'" 1 "nome de conta inválido"
+done
+STUB_SAIDA=3 STUB_MENSAGEM="A conta root é do sistema, não de uma pessoa." rodar acessibilidade root leitor ligar
+espera "recusa do aplicar chega inteira" 3 "tabula-acessibilidade-aplicar [--conta] [root] [leitor] [ligar]" \
+    "A conta root é do sistema, não de uma pessoa."
+rodar acessibilidade-tela-de-entrada desligar
+espera "tela de entrada" 0 "tabula-acessibilidade-aplicar [--tela-de-entrada] [desligar]"
+for escolha in ligar Desligar ''; do
+    rodar acessibilidade-tela-de-entrada "$escolha"
+    espera_erro "tela de entrada '$escolha'" 1 "uso: acessibilidade-tela-de-entrada desligar"
+done
+rodar acessibilidade-tela-de-entrada
+espera_erro "tela de entrada sem escolha" 1 "uso: acessibilidade-tela-de-entrada desligar"
+rodar acessibilidade-tela-de-entrada desligar desligar
+espera_erro "tela de entrada com argumento a mais" 1 "uso: acessibilidade-tela-de-entrada desligar"
+STUB_SAIDA=3 STUB_MENSAGEM="A tela de entrada não está configurada neste computador." \
+    rodar acessibilidade-tela-de-entrada desligar
+espera "recusa da tela de entrada" 3 "tabula-acessibilidade-aplicar [--tela-de-entrada] [desligar]" \
+    "A tela de entrada não está configurada neste computador."
+rm /usr/sbin/tabula-acessibilidade-aplicar
+rodar acessibilidade criancas leitor ligar
+espera_erro "acessibilidade não instalada" 1 "a acessibilidade não está instalada; atualize o computador"
+rodar acessibilidade-tela-de-entrada desligar
+espera_erro "tela de entrada sem a acessibilidade" 1 "a acessibilidade não está instalada; atualize o computador"
+stub tabula-acessibilidade-aplicar
 
 echo "==> ações de antes"
 rodar modo casa

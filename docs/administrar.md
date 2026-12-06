@@ -22,6 +22,8 @@ Para mudar o modelo de uma conta (por exemplo, para deixar atalhos na área de t
 2. Saia da conta.
 3. Entre na sua conta, abra a Central, vá em **Laboratório** e clique em **Guardar a arrumação atual como modelo** ao lado da conta.
 
+Um modelo salvo antes desta versão não tem os atalhos de acessibilidade. Para incluí-los, entre na conta do aluno, abra **Configurações > Teclado**, vá na aba **Atalhos de aplicativos** e clique em **Restaurar padrão**. Isso também apaga os atalhos que você tenha criado nessa conta. Depois, salve o modelo de novo.
+
 ## Filtro de sites
 
 As contas das crianças e dos alunos usam o AdGuard DNS Família, que bloqueia sites adultos e deixa a busca segura sempre ligada em buscadores como Google, Bing e Yandex, no YouTube e em outros sites que têm busca segura. A conta do adulto não tem filtro.
@@ -50,11 +52,23 @@ No modo escola não há limite. Os limites salvos ficam guardados, aparecem na p
 
 Não mude os limites pelas ferramentas do próprio timekpr: a Central e o `tabula-tempo-aplicar` substituem o que elas gravarem.
 
+## Acessibilidade
+
+A Central da Escola liga recursos de acessibilidade em cada conta, inclusive na sua: leitor de tela (com a voz Letícia), teclado virtual, alto contraste, texto maior e letra para dislexia (OpenDyslexic). O recurso começa sozinho quando alguém entra na conta, sem senha. Isso vale também para a conta das crianças pequenas, que entra direto, sem passar pela tela de entrada.
+
+A escolha fica guardada no computador, fora da pasta da conta. Por isso ela continua valendo no modo laboratório, que apaga o que os estudantes mudam a cada entrada. Como as contas compartilhadas não têm senha, a escolha vale para quem abrir a conta naquele computador: no laboratório, ligue no computador onde o estudante senta. A mudança vale a partir da próxima entrada na conta.
+
+Na tela de entrada, o menu Acessibilidade liga o leitor de tela e o teclado virtual para todas as contas deste computador, até alguém desligar lá. A página Acessibilidade mostra quando isso acontece e tem um botão para desligar.
+
+Os atalhos de teclado e o que cada recurso faz estão no [guia de acessibilidade](acessibilidade.md). Depois de `sudo apt purge tabula-acessibilidade`, os atalhos continuam nas contas que alguém já usou neste computador, mas não fazem nada. Para tirá-los de uma conta, entre nela, abra **Configurações > Teclado**, vá na aba **Atalhos de aplicativos** e clique em **Restaurar padrão**.
+
 ## Firefox nas contas das crianças e dos alunos
 
 Nas contas do Fundamental e do Médio, o Firefox abre numa página do Tabula com alguns sites para estudar. A página fica no próprio computador e abre mesmo sem internet. Essas contas não conseguem trocar a página inicial. Elas e a conta das crianças pequenas também não conseguem abrir as configurações avançadas (about:config), e a nova aba delas não mostra atalhos de sites. A janela privativa continua disponível, e o filtro de sites, quando está ligado, vale nela também.
 
 A conta do adulto usa o Firefox sem essas travas. Em todas as contas, a nova aba não mostra notícias nem conteúdo patrocinado.
+
+Em todas as contas, o Firefox tem o botão do VLibras na barra de ferramentas. Quem não quiser pode desativar a extensão em Extensões e temas (about:addons); nas contas do modo laboratório ela volta na próxima entrada. Se você mudou o arquivo de políticas do Firefox (/etc/firefox-esr/policies/policies.json), a atualização automática mantém o seu arquivo e o VLibras não aparece: compare com a versão nova (policies.json.dpkg-dist).
 
 Essas travas evitam mudanças por engano, mas não seguram quem sabe contorná-las (pelo terminal, por endereços internos do Firefox ou com extensões). O filtro de sites vale para a conta inteira, em qualquer programa, mas extensões de proxy ou VPN também passam por fora dele.
 
@@ -97,10 +111,14 @@ sudo tabula-filtro-aplicar --conta alunos-medio desligar   # modo casa: conta se
 sudo tabula-tempo-aplicar --definir criancas 60        # modo casa: 60 minutos por dia
 sudo tabula-tempo-aplicar --remover criancas           # tirar o limite
 /usr/sbin/tabula-tempo-aplicar --estado                # limites em uso
+sudo tabula-acessibilidade-aplicar --conta criancas leitor ligar
+sudo tabula-acessibilidade-aplicar --conta criancas leitor desligar
+sudo tabula-acessibilidade-aplicar --tela-de-entrada desligar
+/usr/sbin/tabula-acessibilidade-aplicar --estado
 tabula-central --relatorio > relatorio.txt     # o relatório, sem abrir a janela
 ```
 
-Os nomes das contas são `criancas`, `alunos-fundamental` e `alunos-medio`.
+Os nomes das contas são `criancas`, `alunos-fundamental` e `alunos-medio`. Os recursos de acessibilidade são `leitor`, `teclado`, `contraste`, `texto-grande` e `dislexia`.
 
 ## Aplicativos do modo Infantil
 

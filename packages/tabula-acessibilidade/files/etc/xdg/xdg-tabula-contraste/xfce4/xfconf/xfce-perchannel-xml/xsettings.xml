@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Tabula: high contrast, turned on per account (tabula-acessibilidade).
+     GTK's built-in HighContrast theme, black on white. -->
+<channel name="xsettings" version="1.0">
+  <property name="Net" type="empty">
+    <property name="ThemeName" type="string" value="HighContrast"/>
+  </property>
+</channel>

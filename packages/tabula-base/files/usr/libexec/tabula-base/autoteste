@@ -46,11 +46,60 @@ free -m | awk '/^Mem:/  { print "memoria total=" $2 " usada=" $3 " disponivel=" 
     while read -r linha; do say "$linha"; done
 ps -eo rss=,comm= --sort=-rss | head -n 8 |
     while read -r rss comando; do say "processo rss-kb=$rss nome=$comando"; done
+# Accessibility (tabula-acessibilidade): what the session turned on, what is
+# saved for its account, the login screen's carry-over, how the session looks,
+# the screen reader and its voice, and the on-screen keyboard.
+# Speech processes of every user: speech-dispatcher and its sd_* modules.
+# pgrep -c prints 0 itself (and exits 1) when nothing matches.
+fala() { pgrep -c -f '(^|/)(speech-dispatcher|sd_[a-z-]+)( |$)' 2>/dev/null; }
+if command -v tabula-acessibilidade >/dev/null && [ -n "${pid:-}" ]; then
+    amb() { tr '\0' '\n' <"/proc/$pid/environ" 2>/dev/null | sed -n "s/^$1=//p"; }
+    dono=$(ps -o user= -p "$pid" | tr -d ' ')
+    ativos=$(amb TABULA_ACESSIBILIDADE | tr ' ' ',')
+    conta=$(sed -n 's/^\([A-Z_]*\)=sim$/\1/p' "/etc/tabula/acessibilidade/$dono" 2>/dev/null |
+        tr '[:upper:]' '[:lower:]' | tr '_' '-' | paste -sd, -)
+    entrada=ausente
+    if [ -f /run/tabula-acessibilidade/tela-de-entrada ]; then
+        entrada=$(sed -n 's/^\(LEITOR\|TECLADO\)=sim$/\1/p' /run/tabula-acessibilidade/tela-de-entrada |
+            tr '[:upper:]' '[:lower:]' | paste -sd, -)
+    fi
+    say "acessibilidade ativos=${ativos:-nenhum} conta=${conta:-nenhum} tela-de-entrada=${entrada:-nenhum}"
+    xq() { runuser -u "$dono" -- env DISPLAY="$(amb DISPLAY)" \
+            DBUS_SESSION_BUS_ADDRESS="$(amb DBUS_SESSION_BUS_ADDRESS)" \
+            timeout 10 xfconf-query -c "$1" -p "$2" 2>/dev/null || echo -; }
+    gtk=$(amb GTK_THEME)
+    say "acessibilidade-visual tema=$(xq xsettings /Net/ThemeName) gtk-theme=${gtk:--}" \
+        "dpi=$(xq xsettings /Xft/DPI) cursor=$(xq xsettings /Gtk/CursorThemeSize)" \
+        "xfwm4=$(xq xfwm4 /general/theme) fonte=\"$(xq xsettings /Gtk/FontName)\""
+    orca=nao; voz=ausente; padrao=nao; modulos=
+    [ -d /usr/share/RHVoice/voices/Leticia-F123 ] && [ -x /usr/lib/speech-dispatcher-modules/sd_rhvoice ] && voz=leticia
+    grep -qs '^LanguageDefaultModule "pt-BR" "rhvoice"' /etc/speech-dispatcher/clients/tabula-voz.conf && padrao=sim
+    # Counted before spd-say runs below, so the probe does not count itself.
+    processos=$(fala)
+    say "fala processos=${processos:-0}"
+    if pgrep -u "$dono" -x orca >/dev/null 2>&1; then
+        orca=sim
+        modulos=$(runuser -u "$dono" -- env XDG_RUNTIME_DIR="/run/user/$(id -u "$dono")" \
+            timeout 20 spd-say -O 2>/dev/null | sed 1d | paste -sd, -)
+    fi
+    say "leitor orca=$orca voz=$voz padrao=$padrao modulos=${modulos:-nenhum}"
+    onboard=nao; command -v onboard >/dev/null && onboard=sim
+    rodando=nao; pgrep -x onboard >/dev/null 2>&1 && rodando=sim
+    layout=$(sed -n 's/^onscreen-keyboard-layout=//p' /etc/lightdm/slick-greeter.conf 2>/dev/null)
+    say "teclado onboard=$onboard rodando=$rodando greeter=${layout:--}"
+fi
+fonte_voz=nao; [ -f /etc/apt/sources.list.d/tabula-voz.sources ] && fonte_voz=sim
+fixacao_voz=nao; [ -f /etc/apt/preferences.d/tabula-voz.pref ] && fixacao_voz=sim
+say "repositorio-voz fonte=$fonte_voz fixacao=$fixacao_voz"
 # Firefox settings per kind of account (tabula.autoteste.firefox only: it
 # starts Firefox several times, which takes a while).
 if grep -qw 'tabula\.autoteste\.firefox' /proc/cmdline && command -v python3 >/dev/null; then
     python3 /usr/libexec/tabula-base/autoteste-firefox.py |
         while read -r linha; do say "$linha"; done
+    # Web speech in Firefox may have started speech-dispatcher; its systemd
+    # drop-in (tabula-acessibilidade) stops it two minutes after Firefox leaves.
+    processos=$(fala)
+    say "fala-depois-firefox processos=${processos:-0}"
 fi
 # Screen lockers running in the session. The live session must have none:
 # nobody knows the live account's password.

@@ -1,0 +1,135 @@
+#!/bin/sh
+# Turns Tabula's accessibility features on and off in this session, and at
+# login starts the ones that should be on. A feature is on at login when any
+# of these says so:
+#   conta            /etc/tabula/acessibilidade/<USUARIO>: an adult saved it for
+#                    this account (Central da Escola or the kid launcher's
+#                    button). It is outside the home folder, so the lab reset
+#                    keeps it.
+#   tela-de-entrada  /run/tabula-acessibilidade/tela-de-entrada: the screen reader
+#                    or the on-screen keyboard was on at the login screen
+#   inicio           tabula.acessibilidade=leitor,contraste,... on the kernel
+#                    command line
+# Changes made in a session (shortcuts, menu entries, the kid launcher) last
+# until logout. Each feature's work is done by a module in
+# /usr/libexec/tabula-acessibilidade.
+#
+# Usage:
+#   tabula-acessibilidade estado              what is on in this session (KEY=sim|nao lines)
+#   tabula-acessibilidade ao-entrar           what turns on at login (one line)
+#   tabula-acessibilidade origem RECURSO      why RECURSO turns on at login
+#   tabula-acessibilidade ligar|desligar|alternar RECURSO
+#   tabula-acessibilidade iniciar-sessao      at login: applies and starts what is on
+#   tabula-acessibilidade encerrar-sessao     when the kid session ends
+# RECURSO: leitor, teclado, contraste, texto-grande, dislexia.
+#
+# Exit codes: 0 done; 2 usage error; 3 not possible here and 4 not installed
+# (both from the feature's module, with a sentence on stderr); any other code
+# is the module's own. iniciar-sessao and encerrar-sessao always exit 0.
+# Test hooks: TABULA_ACESSIBILIDADE_RAIZ (prefix for /etc, /run and /proc) and
+# TABULA_ACESSIBILIDADE_MODULOS (the modules' folder).
+set -u
+
+# Keep equal to tabula-acessibilidade-aplicar (tests/acessibilidade checks it).
+RECURSOS="leitor teclado contraste texto-grande dislexia"
+RAIZ=${TABULA_ACESSIBILIDADE_RAIZ:-}
+CONTAS=$RAIZ/etc/tabula/acessibilidade
+TELA_DE_ENTRADA=$RAIZ/run/tabula-acessibilidade/tela-de-entrada
+CMDLINE=$RAIZ/proc/cmdline
+MODULOS=${TABULA_ACESSIBILIDADE_MODULOS:-/usr/libexec/tabula-acessibilidade}
+usuario=$(id -un)
+# Session changes: KEY=sim|nao lines, the last one for a key wins. logind
+# removes this folder at the end of the user's last session.
+SESSAO=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/tabula-acessibilidade/sessao
+
+uso() { sed -n '/^# Usage:/,/^#$/p' "$0" | sed -e '/^#$/d' -e 's/^# \{0,1\}//' >&2; exit 2; }
+chave() { printf '%s\n' "$1" | tr '[:lower:]' '[:upper:]' | tr '-' '_'; }
+modulo() { case "$1" in leitor | teclado) echo "$MODULOS/$1" ;; *) echo "$MODULOS/visual" ;; esac; }
+recurso() { case " $RECURSOS " in *" $1 "*) ;; *) uso ;; esac; }
+# pedidos: the features asked for on the kernel command line, one per line.
+pedidos() { tr ' ' '\n' 2>/dev/null <"$CMDLINE" | sed -n 's/^tabula\.acessibilidade=//p' | tr ',' '\n'; }
+
+# origem RECURSO: which sources turn RECURSO on at login (one line, maybe
+# empty). Only an exact KEY=sim line counts: a CR, another value or an
+# unknown key is off.
+origem() {
+    o=
+    if grep -qx "$(chave "$1")=sim" "$CONTAS/$usuario" 2>/dev/null; then o="$o conta"; fi
+    case "$1" in
+        leitor | teclado)
+            if grep -qx "$(chave "$1")=sim" "$TELA_DE_ENTRADA" 2>/dev/null; then o="$o tela-de-entrada"; fi ;;
+    esac
+    if pedidos | grep -qx "$1"; then o="$o inicio"; fi
+    printf '%s\n' "${o# }"
+}
+
+# ao_entrar: the login set, in RECURSOS order, separated by spaces.
+ao_entrar() {
+    lista=
+    for r in $RECURSOS; do
+        if [ -n "$(origem "$r")" ]; then lista="${lista:+$lista }$r"; fi
+    done
+    printf '%s\n' "$lista"
+}
+
+# ativo RECURSO: whether RECURSO is on now: the session's last change, else
+# the login set ($TABULA_ACESSIBILIDADE; computed when it is unset).
+ativo() {
+    v=$(sed -n "s/^$(chave "$1")=//p" "$SESSAO" 2>/dev/null | tail -n 1)
+    if [ -n "$v" ]; then [ "$v" = sim ]; return; fi
+    case " ${TABULA_ACESSIBILIDADE-$(ao_entrar)} " in *" $1 "*) return 0 ;; esac
+    return 1
+}
+
+guardar() { # RECURSO sim|nao
+    (umask 077 && mkdir -p "${SESSAO%/*}") || return 0
+    { grep -v "^$(chave "$1")=" "$SESSAO" 2>/dev/null; printf '%s=%s\n' "$(chave "$1")" "$2"; } >"$SESSAO.novo" &&
+        mv -f "$SESSAO.novo" "$SESSAO"
+}
+
+mudar() { # ligar|desligar RECURSO
+    m=$(modulo "$2")
+    if [ ! -x "$m" ]; then
+        printf '%s\n' "Esse recurso não está instalado neste computador." >&2
+        exit 4
+    fi
+    "$m" "$1" "$2" || exit $?
+    if [ "$1" = ligar ]; then guardar "$2" sim; else guardar "$2" nao; fi
+}
+
+acao=${1:-}
+case "$acao" in
+    estado)
+        [ $# -eq 1 ] || uso
+        for r in $RECURSOS; do
+            if ativo "$r"; then echo "$(chave "$r")=sim"; else echo "$(chave "$r")=nao"; fi
+        done ;;
+    ao-entrar) [ $# -eq 1 ] || uso; ao_entrar ;;
+    origem) [ $# -eq 2 ] || uso; recurso "$2"; origem "$2" ;;
+    ligar | desligar) [ $# -eq 2 ] || uso; recurso "$2"; mudar "$acao" "$2" ;;
+    alternar)
+        [ $# -eq 2 ] || uso
+        recurso "$2"
+        e=$("$(modulo "$2")" estado "$2" 2>/dev/null)
+        case "$e" in
+            ligado | desligado) ;;
+            *) if ativo "$2"; then e=ligado; else e=desligado; fi ;;
+        esac
+        if [ "$e" = ligado ]; then mudar desligar "$2"; else mudar ligar "$2"; fi ;;
+    iniciar-sessao)
+        [ $# -eq 1 ] || uso
+        TABULA_ACESSIBILIDADE=${TABULA_ACESSIBILIDADE-$(ao_entrar)}
+        export TABULA_ACESSIBILIDADE
+        rm -f "$SESSAO"
+        for m in visual leitor teclado; do
+            [ -x "$MODULOS/$m" ] || continue
+            "$MODULOS/$m" iniciar || logger -t tabula-acessibilidade "$m: login step failed" 2>/dev/null || true
+        done
+        exit 0 ;;
+    encerrar-sessao)
+        for m in teclado leitor; do
+            if [ -x "$MODULOS/$m" ]; then "$MODULOS/$m" encerrar || true; fi
+        done
+        exit 0 ;;
+    *) uso ;;
+esac

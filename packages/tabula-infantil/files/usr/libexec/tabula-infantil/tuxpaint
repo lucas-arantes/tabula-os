@@ -3,4 +3,11 @@
 # "Meus Trabalhos" so they survive the lab reset planned for later versions.
 dir="$HOME/Meus Trabalhos/Desenhos"
 mkdir -p "$dir"
-exec /usr/bin/tuxpaint --fullscreen --native --savedir "$dir" "$@"
+# With the on-screen keyboard on, Tux Paint shows its own keyboard for the
+# text tool. It works inside the full-screen window.
+teclado=
+if command -v tabula-acessibilidade >/dev/null 2>&1 &&
+    tabula-acessibilidade estado | grep -qx 'TECLADO=sim'; then
+    teclado=--onscreen-keyboard
+fi
+exec /usr/bin/tuxpaint --fullscreen --native --savedir "$dir" ${teclado:+"$teclado"} "$@"

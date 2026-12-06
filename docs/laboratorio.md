@@ -37,6 +37,8 @@ O instalador não continua se o computador tiver mais de um disco interno, para 
 
 O pendrive guarda a lista dos computadores instalados no arquivo `instalados.txt`. Para acompanhá-los pelo Veyon, conecte o pendrive no computador do professor e veja [Acompanhar a turma com o Veyon](veyon.md).
 
+O pendrive de laboratório instala sem tela e sem voz. Depois da instalação, ligue o leitor de tela ou o teclado virtual na tela de entrada de cada computador, ou na Central da Escola para uma conta. Para guardar as preferências do Orca de uma conta, ajuste e salve o modelo dela. Veja o [guia de acessibilidade](acessibilidade.md).
+
 ## Se algo der errado
 
 A tela explica o problema e espera você apertar uma tecla. Cada tentativa deixa um registro na pasta `registros` do pendrive, que pode ser aberta em qualquer computador. Mande esse arquivo junto quando [relatar um problema](../CONTRIBUTING.md#relatar-um-problema).

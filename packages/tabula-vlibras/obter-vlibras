@@ -1,0 +1,19 @@
+#!/bin/sh
+# Downloads the VLibras add-on listed in vlibras.lock into build/vlibras.xpi, checks its
+# pinned sha256 and audits it with verificar-vlibras.py. Set TABULA_VLIBRAS_CACHE to a folder
+# that already holds the file to build without internet.
+set -eu
+OUT=build
+rm -rf "$OUT"; mkdir -p "$OUT"
+linhas=$(grep -v '^#' vlibras.lock | grep -c .)
+[ "$linhas" -eq 1 ] || { echo "vlibras.lock: expected one line, found $linhas" >&2; exit 1; }
+grep -v '^#' vlibras.lock | grep . | while read -r id versao url sha256; do
+    arquivo=$(basename "$url")
+    if [ -n "${TABULA_VLIBRAS_CACHE:-}" ] && [ -f "$TABULA_VLIBRAS_CACHE/$arquivo" ]; then
+        cp "$TABULA_VLIBRAS_CACHE/$arquivo" "$OUT/vlibras.xpi"
+    else
+        curl -fsSL --retry 3 -o "$OUT/vlibras.xpi" "$url"
+    fi
+    echo "$sha256  $OUT/vlibras.xpi" | sha256sum -c --quiet -
+    python3 -I verificar-vlibras.py --id "$id" --versao "$versao" "$OUT/vlibras.xpi"
+done

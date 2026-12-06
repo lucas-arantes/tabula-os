@@ -1,0 +1,11 @@
+#!/bin/sh
+# Stops the build when the image holds anything from Debian's non-free area
+# other than the screen reader's Brazilian voice and its engine, or when the
+# voice is missing. Firmware comes from non-free-firmware and is not counted.
+set -e
+esperados="librhvoice-audio2 librhvoice-core10 rhvoice-brazilian-portuguese speech-dispatcher-rhvoice"
+achados=$(dpkg-query -W -f '${Package} ${Section}\n' | awk '$2 ~ /^non-free\// { print $1 }' | sort | xargs)
+if [ "$achados" != "$esperados" ]; then
+    echo "Tabula: non-free packages in the image: '$achados'; expected exactly: '$esperados'" >&2
+    exit 1
+fi

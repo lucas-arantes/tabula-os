@@ -1,0 +1,7 @@
+/* Dyslexia font (tabula-acessibilidade): OpenDyslexic for the launcher's
+ * texts and its accessibility dialog. Labels stay in CAIXA ALTA. */
+.tabula-lancador .rotulo, .tabula-lancador .sair, .tabula-lancador .acessibilidade,
+.tabula-lancador .aviso, .tabula-acessibilidade {
+  font-family: "OpenDyslexic", "Andika", sans-serif;
+  letter-spacing: 0;
+}

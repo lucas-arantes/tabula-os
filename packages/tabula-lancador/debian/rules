@@ -21,7 +21,10 @@ override_dh_auto_install:
 	find $(SHARE) -name __pycache__ -prune -exec rm -rf {} +
 	install -m 755 tabula-lancador $(SHARE)/tabula-lancador
 	install -m 644 data/style.css data/cores-padrao.css $(SHARE)/
+	install -d $(SHARE)/acessibilidade
+	install -m 644 data/acessibilidade/*.css $(SHARE)/acessibilidade/
 	install -D -m 755 data/autorizar-saida $(PKG)/usr/libexec/tabula-lancador/autorizar-saida
+	install -D -m 755 data/acessibilidade-ajudante $(PKG)/usr/libexec/tabula-lancador/acessibilidade
 	install -D -m 644 data/polkit/io.github.lucas_arantes.tabula.lancador.policy \
 		$(PKG)/usr/share/polkit-1/actions/io.github.lucas_arantes.tabula.lancador.policy
 	install -D -m 644 build/mo/pt_BR.mo $(PKG)/usr/share/locale/pt_BR/LC_MESSAGES/tabula-lancador.mo

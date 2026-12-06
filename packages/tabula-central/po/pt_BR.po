@@ -36,6 +36,9 @@ msgstr "Filtro de sites"
 msgid "Screen time"
 msgstr "Tempo de tela"
 
+msgid "Accessibility"
+msgstr "Acessibilidade"
+
 msgid "Updates"
 msgstr "Atualizações"
 
@@ -340,6 +343,89 @@ msgstr "O tempo já usado hoje pode contar. Se a criança já usou mais que o no
 
 msgid "To give more time just for today, raise the limit and lower it again tomorrow."
 msgstr "Para dar mais tempo só hoje, aumente o limite e volte ao valor de antes amanhã."
+
+msgid "Screen reader"
+msgstr "Leitor de tela"
+
+msgid "Reads the screen aloud with the Letícia voice. Needs speakers or headphones. Super+Alt+S turns it on and off at any time."
+msgstr "Lê a tela em voz alta com a voz Letícia. Precisa de caixas de som ou fones de ouvido. Super+Alt+S liga e desliga a qualquer momento."
+
+msgid "On-screen keyboard"
+msgstr "Teclado virtual"
+
+msgid "A keyboard on the screen, for typing with the mouse or by touch."
+msgstr "Um teclado na tela, para digitar com o mouse ou com toque."
+
+msgid "High contrast"
+msgstr "Alto contraste"
+
+msgid "Black text on a white background, with strong outlines."
+msgstr "Letras pretas sobre fundo branco, com bordas fortes."
+
+msgid "Larger text"
+msgstr "Texto maior"
+
+msgid "Larger letters, mouse pointer and window titles."
+msgstr "Letras, cursor do mouse e títulos das janelas maiores."
+
+msgid "Dyslexia font"
+msgstr "Letra para dislexia"
+
+msgid "Menus and windows use the OpenDyslexic font. Web pages and documents keep their own fonts."
+msgstr "Menus e janelas usam a letra OpenDyslexic. Páginas da internet e documentos continuam com a letra deles."
+
+msgid "Libras: Firefox has the VLibras button in every account. It translates the text you choose into Libras with a 3D avatar. It needs the internet, and the chosen text goes to the federal government's VLibras service."
+msgstr "Libras: o Firefox tem o botão do VLibras em todas as contas. Ele traduz para a Libras o texto que você escolher, com um avatar 3D. Precisa de internet, e o texto escolhido vai para o serviço VLibras do governo federal."
+
+msgid "Accessibility settings are not installed on this computer."
+msgstr "Os recursos de acessibilidade não estão instalados neste computador."
+
+msgid "Choose what each account turns on by itself at login. The choice is kept on this computer and works from the next login."
+msgstr "Escolha o que cada conta liga sozinha ao entrar. A escolha fica guardada neste computador e vale a partir da próxima entrada."
+
+msgid "Shared accounts have no password, so the choice applies to whoever opens the account on this computer. In a school lab, turn it on in the computer where the student sits."
+msgstr "As contas compartilhadas não têm senha, então a escolha vale para quem abrir a conta neste computador. No laboratório, ligue no computador onde o estudante senta."
+
+msgid "In school mode, students' own changes disappear at every login. These choices do not."
+msgstr "No modo escola, o que os estudantes mudam na conta some a cada entrada. Estas escolhas não somem."
+
+msgid "the screen reader"
+msgstr "o leitor de tela"
+
+msgid "the on-screen keyboard"
+msgstr "o teclado virtual"
+
+msgid "and"
+msgstr "e"
+
+#, python-brace-format
+msgid "At the login screen, {lista} stays on for every account on this computer."
+msgstr "Na tela de entrada, {lista} fica ligado para todas as contas deste computador."
+
+#, python-brace-format
+msgid "At the login screen, {lista} stay on for every account on this computer."
+msgstr "Na tela de entrada, {lista} ficam ligados para todas as contas deste computador."
+
+msgid "Turn off at the login screen"
+msgstr "Desligar na tela de entrada"
+
+msgid "Done. The login screen no longer turns them on, from the next login."
+msgstr "Pronto. A tela de entrada não liga mais esses recursos, a partir da próxima entrada."
+
+#, python-brace-format
+msgid "This account ({conta})"
+msgstr "Esta conta ({conta})"
+
+msgid "There are no shared accounts on this computer. Create one in Accounts and mode."
+msgstr "Não há contas compartilhadas neste computador. Crie uma em Contas e modo."
+
+#, python-brace-format
+msgid "{recurso} for {conta}"
+msgstr "{recurso} para {conta}"
+
+#, python-brace-format
+msgid "Saved. It takes effect the next time someone opens {conta}."
+msgstr "Pronto. A mudança vale a partir da próxima vez que alguém entrar em {conta}."
 
 msgid "This computer installs security updates and Tabula fixes by itself every day. New Tabula versions only come when an adult chooses, during the January break."
 msgstr "Este computador instala sozinho, todo dia, as atualizações de segurança e as correções do Tabula. Uma versão nova do Tabula só chega quando um adulto decide, nas férias de janeiro."

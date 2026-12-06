@@ -1,0 +1,6 @@
+---
+type:       "job"
+name:       "tabula-acessibilidade"
+interface:  "process"
+command:    "/usr/share/calamares/helpers/tabula-acessibilidade"
+timeout:    60

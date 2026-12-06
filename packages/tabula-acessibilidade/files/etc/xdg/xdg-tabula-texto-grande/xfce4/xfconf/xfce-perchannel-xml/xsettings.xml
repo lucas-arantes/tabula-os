@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Tabula: larger text, turned on per account (tabula-acessibilidade).
+     120 dpi is 125% of the usual 96; the mouse cursor doubles in size. -->
+<channel name="xsettings" version="1.0">
+  <property name="Xft" type="empty">
+    <property name="DPI" type="int" value="120"/>
+  </property>
+  <property name="Gtk" type="empty">
+    <property name="CursorThemeSize" type="int" value="48"/>
+  </property>
+</channel>

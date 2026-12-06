@@ -13,11 +13,12 @@ O Tabula é um sistema gratuito para computadores de escolas e famílias brasile
 ## Pensado para a escola
 
 - Os vírus feitos para Windows não funcionam no Tabula, e as atualizações de segurança são instaladas sozinhas, sem atrapalhar a aula.
-- Não há nada para pagar nem piratear. O sistema e os aplicativos são livres e gratuitos, inclusive para uso na escola.
+- Não há nada para pagar nem piratear. O sistema e os aplicativos são gratuitos, inclusive para uso na escola, e quase tudo é software livre (veja as [exceções](docs/acessibilidade.md#o-que-no-tabula-não-é-software-livre)).
 - Computadores antigos voltam a ficar rápidos: o Tabula funciona a partir de 2 GB de memória.
 - Os aplicativos educativos funcionam sem internet.
 - O laboratório se arruma sozinho. A cada entrada, a conta do aluno volta ao estado original, e os trabalhos ficam guardados em "Meus Trabalhos".
 - As contas das crianças e dos alunos têm filtro de sites, e o professor acompanha a turma pelo Veyon.
+- Quem não enxerga ou enxerga pouco usa o computador desde a tela de entrada: leitor de tela com voz em português, teclado virtual, alto contraste e texto maior.
 - Menu, barra de tarefas e janelas funcionam do jeito que professores e alunos já conhecem.
 - O Tabula não coleta dados sobre você nem sobre o uso do computador.
 

@@ -15,7 +15,7 @@ import pytest
 gi = pytest.importorskip("gi")
 gi.require_version("Gtk", "3.0")
 gi.require_version("Gdk", "3.0")
-from gi.repository import Gdk, Gio, Gtk  # noqa: E402
+from gi.repository import Gdk, Gio, GLib, Gtk, Pango  # noqa: E402
 
 if not Gtk.init_check([])[0]:
     pytest.skip("no display", allow_module_level=True)
@@ -168,10 +168,11 @@ def _limpar_eventos():
 def test_unconfigured_computer_builds_every_page(app, registro, tmp_path: Path) -> None:
     j = janela(app, tmp_path, ())
     j.recarregar()
-    for nome in ("contas", "laboratorio", "filtro", "tempo", "atualizacoes", "veyon", "relatorio"):
+    for nome in ("contas", "laboratorio", "filtro", "tempo", "acessibilidade", "atualizacoes", "veyon", "relatorio"):
         assert nome in j._paginas
         assert Pagina(j, nome).textos
     assert Pagina(j, "tempo").tem_texto("Screen time is not installed on this computer.")
+    assert Pagina(j, "acessibilidade").textos[1:] == ["Accessibility settings are not installed on this computer."]
     if os.environ.get("TABULA_CENTRAL_CAPTURAS"):
         capturar(j, os.path.join(os.environ["TABULA_CENTRAL_CAPTURAS"], "vazio"))
     j.destroy()
@@ -483,7 +484,7 @@ def test_screen_time_page_follows_the_account_list(app, registro, tmp_path: Path
     j.destroy()
 
 
-TODAS = ["contas", "laboratorio", "filtro", "tempo", "atualizacoes", "veyon", "relatorio"]
+TODAS = ["contas", "laboratorio", "filtro", "tempo", "acessibilidade", "atualizacoes", "veyon", "relatorio"]
 SEM_VEYON = [nome for nome in TODAS if nome != "veyon"]
 
 
@@ -501,6 +502,7 @@ TITULOS = {
     "laboratorio": "Lab",
     "filtro": "Website filter",
     "tempo": "Screen time",
+    "acessibilidade": "Accessibility",
     "atualizacoes": "Updates",
     "veyon": "Classroom (Veyon)",
     "relatorio": "Report a problem",
@@ -678,4 +680,206 @@ def test_mode_dialog_to_home_does_not_name_veyon_off_again(app, registro, tmp_pa
     casa[0].set_active(True)
     _pergunta, detalhe, _botao = registro["confirmacoes"][-1]
     assert VEYON_ESCOLA not in detalhe
+    j.destroy()
+
+
+# Accessibility page
+
+TITULOS_RECURSOS = ("Screen reader", "On-screen keyboard", "High contrast", "Larger text", "Dyslexia font")
+PROPRIA = GLib.get_user_name()
+
+
+def montar_acessibilidade(raiz: Path, modo: str = "escola", *, instalada: bool = True) -> Path:
+    montar(raiz, modo)
+    if instalada:
+        escrever(raiz, estado.ACESSIBILIDADE_APLICAR, "#!/bin/sh\n")
+    return raiz
+
+
+def chaves_acessibilidade(j: CentralWindow) -> dict[str, Gtk.Switch]:
+    return Pagina(j, "acessibilidade").chaves()
+
+
+def test_accessibility_page_without_the_package(app, registro, tmp_path: Path) -> None:
+    j = janela(app, montar_acessibilidade(tmp_path, instalada=False))
+    pagina = Pagina(j, "acessibilidade")
+    assert pagina.textos == ["Accessibility", "Accessibility settings are not installed on this computer."]
+    assert pagina.chaves() == {}
+    j.destroy()
+    escrever(tmp_path, estado.VLIBRAS, "PK")
+    j = janela(app, tmp_path)
+    pagina = Pagina(j, "acessibilidade")
+    assert pagina.textos[1] == "Accessibility settings are not installed on this computer."
+    assert pagina.textos[2].startswith("Libras: Firefox has the VLibras button in every account.")
+    assert len(pagina.textos) == 3
+    j.destroy()
+
+
+def test_accessibility_switches_go_to_the_helper(app, registro, tmp_path: Path) -> None:
+    raiz = montar_acessibilidade(tmp_path)
+    escrever(raiz, f"{estado.ACESSIBILIDADE}/criancas", "LEITOR=sim\nDISLEXIA=sim\n")
+    j = janela(app, raiz)
+    pagina = Pagina(j, "acessibilidade")
+    secoes = [f"This account ({PROPRIA})", "Educação Infantil", "Alunos do Fundamental"]
+    assert [t for t in pagina.textos if t in secoes] == secoes
+    chaves = pagina.chaves()
+    contas = (PROPRIA, "Educação Infantil", "Alunos do Fundamental")
+    assert list(chaves) == [f"{titulo} for {conta}" for conta in contas for titulo in TITULOS_RECURSOS]
+    assert [nome for nome, chave in chaves.items() if chave.get_active()] == [
+        "Screen reader for Educação Infantil",
+        "Dyslexia font for Educação Infantil",
+    ]
+
+    chaves["Larger text for Alunos do Fundamental"].set_active(True)
+    assert registro["chamadas"][-1] == ["acessibilidade", "alunos-fundamental", "texto-grande", "ligar"]
+    chaves["Screen reader for Educação Infantil"].set_active(False)
+    assert registro["chamadas"][-1] == ["acessibilidade", "criancas", "leitor", "desligar"]
+    chaves[f"On-screen keyboard for {PROPRIA}"].set_active(True)
+    assert registro["chamadas"][-1] == ["acessibilidade", PROPRIA, "teclado", "ligar"]
+    assert registro["confirmacoes"] == [], "no confirmation: the change only counts from the next login"
+    assert len(registro["chamadas"]) == 3
+    j.destroy()
+
+
+def test_accessibility_switch_saves_with_the_account_name(app, tmp_path: Path, monkeypatch) -> None:
+    feito = []
+    monkeypatch.setattr(CentralWindow, "_executar", lambda self, args, sucesso, depois=None: feito.append(sucesso))
+    j = janela(app, montar_acessibilidade(tmp_path, "casa"))
+    chaves_acessibilidade(j)["High contrast for Crianças pequenas"].set_active(True)
+    assert feito == ["Saved. It takes effect the next time someone opens Crianças pequenas."]
+    j.destroy()
+
+
+def test_accessibility_cancelled_password_puts_the_switch_back(app, tmp_path: Path, monkeypatch) -> None:
+    pasta = tmp_path / "bin"
+    pasta.mkdir()
+    pkexec = pasta / "pkexec"
+    pkexec.write_text("#!/bin/sh\nexit 126\n", encoding="utf-8")
+    pkexec.chmod(0o755)
+    monkeypatch.setenv("PATH", f"{pasta}:{os.environ.get('PATH', '/usr/bin:/bin')}")
+    j = janela(app, montar_acessibilidade(tmp_path / "raiz"))
+    chaves_acessibilidade(j)["Screen reader for Educação Infantil"].set_active(True)
+    esperar(j)
+    assert j._aviso_texto.get_text() == "Nothing changed: the administrator password was not typed."
+    assert not chaves_acessibilidade(j)["Screen reader for Educação Infantil"].get_active()
+    j.destroy()
+
+
+@pytest.mark.parametrize("modo", ["escola", "casa", None])
+def test_accessibility_school_text_only_in_school_mode(app, registro, tmp_path: Path, modo) -> None:
+    raiz = montar_acessibilidade(tmp_path, "escola")
+    if modo is None:
+        (raiz / estado.MODO).unlink()
+    else:
+        escrever(raiz, estado.MODO, modo + "\n")
+    j = janela(app, raiz)
+    pagina = Pagina(j, "acessibilidade")
+    escola = "In school mode, students' own changes disappear at every login. These choices do not."
+    assert (escola in pagina.textos) is (modo != "casa")
+    assert pagina.textos[1].startswith("Choose what each account turns on by itself at login.")
+    nomes = ("Crianças pequenas", "Crianças") if modo == "casa" else ("Educação Infantil", "Alunos do Fundamental")
+    assert all(nome in pagina.textos for nome in nomes)
+    j.destroy()
+
+
+def test_accessibility_without_shared_accounts(app, registro, tmp_path: Path) -> None:
+    raiz = montar_acessibilidade(tmp_path)
+    j = janela(app, raiz, ())
+    pagina = Pagina(j, "acessibilidade")
+    assert "There are no shared accounts on this computer. Create one in Accounts and mode." in pagina.textos
+    assert len(pagina.chaves()) == 5, "this account still has its switches"
+    j.destroy()
+    # alunos-medio is created but its profile is not listed; criancas is listed but not created.
+    escrever(raiz, estado.CONTAS, "infantil\n")
+    j = janela(app, raiz, ("alunos-medio",))
+    pagina = Pagina(j, "acessibilidade")
+    assert list(pagina.chaves()) == [f"{titulo} for {PROPRIA}" for titulo in TITULOS_RECURSOS]
+    assert not pagina.tem_texto("Educação Infantil")
+    j.destroy()
+
+
+@pytest.mark.parametrize(
+    ("conteudo", "aviso"),
+    [
+        ("LEITOR=nao\nTECLADO=nao\n", None),
+        ("LEITOR=sim\r\nTECLADO=nao\n", None),
+        (
+            "LEITOR=sim\nTECLADO=nao\n",
+            "At the login screen, the screen reader stays on for every account on this computer.",
+        ),
+        (
+            "LEITOR=nao\nTECLADO=sim\n",
+            "At the login screen, the on-screen keyboard stays on for every account on this computer.",
+        ),
+        (
+            "LEITOR=sim\nTECLADO=sim\n",
+            "At the login screen, the screen reader and the on-screen keyboard stay on for every account on this "
+            "computer.",
+        ),
+    ],
+)
+def test_accessibility_login_screen_row(app, registro, tmp_path: Path, conteudo: str, aviso: str | None) -> None:
+    raiz = montar_acessibilidade(tmp_path)
+    escrever(raiz, estado.TELA_DE_ENTRADA, conteudo)
+    j = janela(app, raiz)
+    pagina = Pagina(j, "acessibilidade")
+    botoes = pagina.botoes("Turn off at the login screen")
+    if aviso is None:
+        assert botoes == []
+        assert not pagina.tem_texto("At the login screen")
+    else:
+        assert aviso in pagina.textos
+        assert len(botoes) == 1
+        botoes[0].clicked()
+        assert registro["chamadas"] == [["acessibilidade-tela-de-entrada", "desligar"]]
+    j.destroy()
+
+
+def test_accessibility_vlibras_note_only_with_the_addon(app, registro, tmp_path: Path) -> None:
+    raiz = montar_acessibilidade(tmp_path)
+    j = janela(app, raiz)
+    assert not Pagina(j, "acessibilidade").tem_texto("VLibras")
+    j.destroy()
+    escrever(raiz, estado.VLIBRAS, "PK")
+    j = janela(app, raiz)
+    textos = Pagina(j, "acessibilidade").textos
+    assert textos[-1].startswith("Libras: Firefox has the VLibras button in every account.")
+    j.destroy()
+
+
+def test_accessibility_controls_have_names(app, registro, tmp_path: Path) -> None:
+    raiz = montar_acessibilidade(tmp_path)
+    escrever(raiz, estado.TELA_DE_ENTRADA, "LEITOR=sim\nTECLADO=sim\n")
+    escrever(raiz, estado.VLIBRAS, "PK")
+    j = janela(app, raiz)
+    controles = [w for w in Pagina(j, "acessibilidade").todos if isinstance(w, (Gtk.Button, Gtk.Switch))]
+    assert len(controles) == 16
+    assert all(nome_acessivel(w).strip() for w in controles)
+    if os.environ.get("TABULA_CENTRAL_CAPTURAS"):
+        capturar(j, os.path.join(os.environ["TABULA_CENTRAL_CAPTURAS"], "acessibilidade"))
+    j.destroy()
+
+
+def test_accessibility_title_fits_the_sidebar(app, registro, tmp_path: Path) -> None:
+    """The pt_BR title, in the heavier weight of the selected row, fits LARGURA_LATERAL."""
+    j = janela(app, montar_acessibilidade(tmp_path))
+    j._pilha.set_transition_type(Gtk.StackTransitionType.NONE)
+    j.show_all()
+    j.mostrar_pagina("acessibilidade")
+    desenhar(j)
+    (rotulo,) = [
+        w
+        for w in widgets(j)
+        if type(w) is Gtk.Label and isinstance(w.get_parent(), Gtk.ListBoxRow) and w.get_text() == "Accessibility"
+    ]
+    linha = rotulo.get_parent()
+    margem = rotulo.translate_coordinates(linha, 0, 0)[0]
+    disponivel = linha.get_allocated_width() - 2 * margem
+    assert linha.get_allocated_width() <= LARGURA_LATERAL + 1
+    layout = rotulo.create_pango_layout("Acessibilidade")
+    atributos = Pango.AttrList()
+    atributos.insert(Pango.attr_weight_new(Pango.Weight.BOLD))
+    layout.set_attributes(atributos)
+    largura = layout.get_pixel_size()[0]
+    assert largura <= disponivel, (largura, disponivel)
     j.destroy()

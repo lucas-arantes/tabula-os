@@ -1,0 +1,13 @@
+/* High contrast (tabula-acessibilidade): black on white, solid outlines, a
+ * thick blue focus ring. Colors: the design tokens' contrast group. */
+.tabula-lancador { background-color: @contrast_bg; }
+.tabula-lancador .bloco { background-color: @contrast_surface; border: 3px solid @contrast_border; box-shadow: none; }
+.tabula-lancador .bloco:hover, .tabula-lancador .bloco:active { background-color: @contrast_hover; }
+.tabula-lancador .bloco:focus { border-color: @contrast_border; box-shadow: 0 0 0 6px @contrast_focus; }
+.tabula-lancador .rotulo, .tabula-lancador .indicador { color: @contrast_text; }
+.tabula-lancador .sair, .tabula-lancador .acessibilidade {
+  color: @contrast_text; background-color: @contrast_surface; border: 3px solid @contrast_border;
+}
+.tabula-lancador .sair:hover, .tabula-lancador .acessibilidade:hover { background-color: @contrast_hover; }
+.tabula-lancador .sair:focus, .tabula-lancador .acessibilidade:focus { box-shadow: 0 0 0 4px @contrast_focus; }
+.tabula-lancador .aviso { color: @contrast_on_notice; background-color: @contrast_notice; }

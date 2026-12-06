@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Tabula: dyslexia font, turned on per account (tabula-acessibilidade).
+     OpenDyslexic in window titles. -->
+<channel name="xfwm4" version="1.0">
+  <property name="general" type="empty">
+    <property name="title_font" type="string" value="OpenDyslexic Bold 10"/>
+  </property>
+</channel>

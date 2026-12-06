@@ -18,7 +18,6 @@
   color: @core_lousa;
   background-image: none;
   background-color: transparent;
-  border: 2px solid @light_border;
   border-radius: 10px;
   padding: 6px 14px;
   min-height: 32px;
@@ -26,6 +25,35 @@
 
 .tabula-lancador .sair:hover {
   background-color: @light_hover;
+}
+
+/* The ACESSIBILIDADE button, for adults: the same look as SAIR. */
+.tabula-lancador .acessibilidade {
+  font-family: "Andika", sans-serif;
+  font-size: 15px;
+  font-weight: bold;
+  letter-spacing: 1px;
+  color: @core_lousa;
+  background-image: none;
+  background-color: transparent;
+  border-radius: 10px;
+  padding: 6px 14px;
+  min-height: 32px;
+}
+
+.tabula-lancador .acessibilidade:hover {
+  background-color: @light_hover;
+}
+
+/* Both top buttons: an outline that reads as a control (3:1 on Papel), and
+ * a visible keyboard focus ring. */
+.tabula-lancador .sair, .tabula-lancador .acessibilidade {
+  border: 2px solid @light_border_control;
+}
+
+.tabula-lancador .sair:focus, .tabula-lancador .acessibilidade:focus {
+  border-color: @core_lousa;
+  box-shadow: 0 0 0 3px alpha(@core_lousa, 0.3);
 }
 
 .tabula-lancador .grade {
@@ -74,10 +102,30 @@
   color: @core_grafite;
 }
 
+/* The dot under the label of an open app. */
+.tabula-lancador .indicador {
+  font-size: 16px;
+  color: @core_lousa;
+}
+
 .tabula-lancador .aviso {
   font-family: "Andika", sans-serif;
   font-size: 18px;
   color: @core_papel;
   background-color: @core_lousa;
   padding: 16px 24px;
+}
+
+/* The accessibility dialog (adults): Andika 18 px, 64 px rows. */
+.tabula-acessibilidade {
+  font-family: "Andika", sans-serif;
+  font-size: 18px;
+}
+
+.tabula-acessibilidade .linha {
+  min-height: 64px;
+}
+
+.tabula-acessibilidade .titulo {
+  font-weight: bold;
 }

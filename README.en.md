@@ -19,7 +19,7 @@ We select, configure and document existing software wherever we can. Original co
 
 One ISO serves schools and homes: the installer asks where the computer will be used and which age groups use it. Each age group gets a shared account with its own session (Infantil, Fundamental, Médio), next to the adult's account. In school mode, student accounts reset to a clean state at every login (keeping "Meus Trabalhos"), children's and students' accounts go through a DNS filter (AdGuard DNS Family), and teachers can follow the lab with Veyon. A "lab USB stick" installs a whole room without questions. The installer is a hybrid live ISO built with live-build, using Calamares. Versions follow Semantic Versioning 2.0.0.
 
-Tabula works offline, sends no telemetry, and ships with accessibility enabled by default.
+Tabula works offline and sends no telemetry. Accessibility features (a screen reader with a Brazilian Portuguese voice, an on-screen keyboard, high contrast, larger text and a dyslexia font) can be turned on from the login screen and in every session.
 
 ## Contributing
 

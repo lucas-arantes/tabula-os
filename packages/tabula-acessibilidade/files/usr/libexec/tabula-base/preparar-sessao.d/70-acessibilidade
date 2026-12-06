@@ -1,0 +1,29 @@
+#!/bin/sh
+# Runs as root before every session (tabula-base's preparar-sessao). Notes
+# whether the screen reader and the on-screen keyboard were on at the login
+# screen, so tabula-acessibilidade keeps them on in the session: slick-greeter
+# keeps those choices in the lightdm account's own settings. High contrast at
+# the login screen stays there. The greeter's file is read as the lightdm
+# account, not as root. Never stops a login.
+# Writes /run/tabula-acessibilidade/tela-de-entrada: exactly two lines,
+# LEITOR=sim|nao and TECLADO=sim|nao.
+# Test hooks: TABULA_ACESSIBILIDADE_RAIZ (prefix for /run) and
+# TABULA_ACESSIBILIDADE_APLICAR (the writer).
+RAIZ=${TABULA_ACESSIBILIDADE_RAIZ:-}
+DIR=$RAIZ/run/tabula-acessibilidade
+PERFIL=/usr/share/tabula-acessibilidade/dconf-tela-de-entrada
+APLICAR=${TABULA_ACESSIBILIDADE_APLICAR:-/usr/sbin/tabula-acessibilidade-aplicar}
+ler() {
+    v=$(runuser -u lightdm -- env DCONF_PROFILE="$PERFIL" timeout 5 dconf read "/x/dm/slick-greeter/$1" 2>/dev/null)
+    if [ "$v" = true ]; then echo sim; else echo nao; fi
+}
+if install -d -m 755 "$DIR" 2>/dev/null && temp=$(mktemp "$DIR/.tela-de-entrada.XXXXXX"); then
+    if printf 'LEITOR=%s\nTECLADO=%s\n' "$(ler screen-reader)" "$(ler onscreen-keyboard)" >"$temp" &&
+        chmod 644 "$temp"; then
+        mv -f "$temp" "$DIR/tela-de-entrada"
+    fi
+    rm -f "$temp"
+fi
+# Self-test hook (VM tests only): see tabula-acessibilidade-aplicar --autoteste.
+if [ -n "${USER:-}" ]; then "$APLICAR" --autoteste "$USER" >/dev/null 2>&1 || true; fi
+exit 0

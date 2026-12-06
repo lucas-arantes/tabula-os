@@ -12,6 +12,7 @@ tabula-professor
 tabula-laboratorio
 tabula-filtro
 tabula-tempo
+tabula-acessibilidade
 tabula-instalador
 
 # Live system
@@ -32,3 +33,8 @@ locales
 keyboard-configuration
 console-setup
 hunspell-pt-br
+
+# Screen reader voice in Brazilian Portuguese (Debian non-free, voice only:
+# see config/archives/tabula-voz-construcao.*)
+rhvoice-brazilian-portuguese
+speech-dispatcher-rhvoice

@@ -8,3 +8,15 @@
 @define-color light_view #FFFFFF;
 @define-color light_hover #ECE9E2;
 @define-color light_border #D6D1C7;
+@define-color light_border_control #848C96;
+/* High contrast (the accessibility option). */
+@define-color contrast_bg #FFFFFF;
+@define-color contrast_surface #FFFFFF;
+@define-color contrast_text #000000;
+@define-color contrast_text_inactive #4D4D4D;
+@define-color contrast_border #000000;
+@define-color contrast_hover #E6E6E6;
+@define-color contrast_focus #0B4FA8;
+@define-color contrast_notice #000000;
+@define-color contrast_on_notice #FFFFFF;
+@define-color contrast_titlebar #FFFFFF;

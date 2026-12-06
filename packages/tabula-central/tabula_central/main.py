@@ -14,7 +14,7 @@ DATA_DIRS = (
     Path(__file__).resolve().parent.parent / "data",
 )
 THEME_COLORS = Path(os.environ.get("TABULA_TEMA_CORES", "/usr/share/tabula/tema/cores.css"))
-PAGINAS = ("contas", "laboratorio", "filtro", "tempo", "atualizacoes", "veyon", "relatorio")
+PAGINAS = ("contas", "laboratorio", "filtro", "tempo", "acessibilidade", "atualizacoes", "veyon", "relatorio")
 
 
 def _carregar_css(Gtk) -> None:  # noqa: N803 (the Gtk module, imported late)

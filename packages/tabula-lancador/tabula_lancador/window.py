@@ -3,15 +3,40 @@
 from __future__ import annotations
 
 import math
+import os
+import pwd
 
-from gi.repository import Gdk, GLib, Gtk
+from gi.repository import Atk, Gdk, GLib, Gtk
 
-from . import session
+from . import acessibilidade, session
 from .apps import App
 from .i18n import _
 from .runner import AppRunner, raise_window_of
 
 MESSAGE_SECONDS = 8
+TILE_SPACING = 48  # grid margin, left and right
+TILE_MARGIN = 24  # the grid's margin on each side (style.css .grade)
+
+
+def columns_for(count: int, tile_width: int, available: int) -> int:
+    """At most the old rule (one row up to 4, else ceil(sqrt) up to 5), and never wider than the screen."""
+    if count <= 0:
+        return 1
+    cap = count if count <= 4 else min(5, math.ceil(math.sqrt(count)))
+    return min(cap, max(1, available // max(1, tile_width)))
+
+
+def _primary_monitor() -> Gdk.Monitor | None:
+    display = Gdk.Display.get_default()
+    if display is None:
+        return None
+    return display.get_primary_monitor() or display.get_monitor(0)
+
+
+def monitor_width() -> int:
+    """The primary monitor's width in pixels (1024 when unknown)."""
+    monitor = _primary_monitor()
+    return monitor.get_geometry().width if monitor is not None else 1024
 
 
 class LauncherWindow(Gtk.ApplicationWindow):
@@ -20,6 +45,8 @@ class LauncherWindow(Gtk.ApplicationWindow):
         self.get_style_context().add_class("tabula-lancador")
         self._apps = apps
         self._tiles: dict[str, Gtk.Button] = {}
+        self._open: set[str] = set()
+        self._grid: Gtk.Grid | None = None
         self._runner = AppRunner(on_exit=self._app_exited)
         self._message_timeout = 0
         self.exit_allowed = False
@@ -33,41 +60,89 @@ class LauncherWindow(Gtk.ApplicationWindow):
 
         root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         root.pack_start(self._build_top_bar(), False, False, 0)
-        root.pack_start(self._build_grid(), True, True, 0)
+        self._holder = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        # Many apps, or large text with the dyslexia font, can make the tiles
+        # taller than a 768-pixel screen: then they scroll, and tabbing to a
+        # tile below the fold brings it into view (_show_focused_tile).
+        self._scroller = Gtk.ScrolledWindow(can_focus=False)
+        self._scroller.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        self._scroller.add(self._holder)
+        self._scroller.get_child().set_shadow_type(Gtk.ShadowType.NONE)
+        root.pack_start(self._scroller, True, True, 0)
         root.pack_end(self._build_message_area(), False, False, 0)
         self.add(root)
+        self.rebuild_grid()
 
     # Layout
 
-    def _build_top_bar(self) -> Gtk.Widget:
-        bar = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL)
-        bar.get_style_context().add_class("barra")
-        exit_button = Gtk.Button()
-        exit_button.get_style_context().add_class("sair")
+    def _small_button(self, icon_name: str, text: str, accessible_name: str) -> Gtk.Button:
+        """A small top-bar button: an icon and a capital-letter label."""
+        button = Gtk.Button()
         content = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
-        content.pack_start(Gtk.Image.new_from_icon_name("system-log-out", Gtk.IconSize.LARGE_TOOLBAR), False, False, 0)
-        content.pack_start(Gtk.Label(label=_("EXIT")), False, False, 0)
-        exit_button.add(content)
-        exit_button.get_accessible().set_name(_("Exit (needs an adult's password)"))
-        exit_button.connect("clicked", self._on_exit_clicked)
-        bar.pack_end(exit_button, False, False, 0)
+        content.pack_start(Gtk.Image.new_from_icon_name(icon_name, Gtk.IconSize.LARGE_TOOLBAR), False, False, 0)
+        content.pack_start(Gtk.Label(label=text), False, False, 0)
+        button.add(content)
+        button.get_accessible().set_name(accessible_name)
+        return button
+
+    def _build_top_bar(self) -> Gtk.Widget:
+        bar = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=16)
+        bar.get_style_context().add_class("barra")
+        # The accessibility button is the rightmost control, so a child who
+        # tabs past the tiles reaches SAIR first, as before it existed.
+        self.a11y_button = None
+        if acessibilidade.available():
+            self.a11y_button = self._small_button(
+                "preferences-desktop-accessibility", _("ACCESSIBILITY"), _("Accessibility (needs an adult's password)")
+            )
+            self.a11y_button.get_style_context().add_class("acessibilidade")
+            self.a11y_button.connect("clicked", self._on_a11y_clicked)
+            bar.pack_end(self.a11y_button, False, False, 0)
+        self.exit_button = self._small_button("system-log-out", _("EXIT"), _("Exit (needs an adult's password)"))
+        self.exit_button.get_style_context().add_class("sair")
+        self.exit_button.connect("clicked", self._on_exit_clicked)
+        bar.pack_end(self.exit_button, False, False, 0)
         return bar
 
-    def _build_grid(self) -> Gtk.Widget:
+    def rebuild_grid(self) -> None:
+        """(Re)builds the tiles, for example after the text size changed."""
+        focused = next((i for i, tile in self._tiles.items() if tile.has_focus()), None)
+        if self._grid is not None:
+            self._grid.destroy()
+        self._tiles = {}
         grid = Gtk.Grid(column_homogeneous=True, row_homogeneous=True)
         grid.get_style_context().add_class("grade")
         grid.set_halign(Gtk.Align.CENTER)
         grid.set_valign(Gtk.Align.CENTER)
-        count = len(self._apps)
-        columns = max(1, count) if count <= 4 else min(5, math.ceil(math.sqrt(count)))
-        for index, app in enumerate(self._apps):
-            tile = self._build_tile(app)
-            grid.attach(tile, index % columns, index // columns, 1, 1)
+        grid.get_accessible().set_name(_("Apps"))
+        grid.connect("set-focus-child", self._show_focused_tile)
+        self._holder.pack_start(grid, True, True, 0)
+        self._grid = grid
         if not self._apps:
             empty = Gtk.Label(label=_("No apps yet. Ask an adult to choose them in the school settings."))
             empty.set_line_wrap(True)
             grid.attach(empty, 0, 0, 1, 1)
-        return grid
+            grid.show_all()
+            return
+        tiles = [self._build_tile(app) for app in self._apps]
+        # GtkGrid lists its children newest first, and the screen reader reads
+        # them in that order; attaching the last tile first keeps it the same
+        # as the screen.
+        for index in reversed(range(len(tiles))):
+            grid.attach(tiles[index], index, 0, 1, 1)
+        # Measured inside the window, so the launcher's CSS (margins included)
+        # applies, and shown, since hidden children have no size; then placed
+        # in rows.
+        grid.show_all()
+        width = max(tile.get_preferred_width()[1] for tile in tiles)
+        columns = columns_for(len(tiles), width, monitor_width() - TILE_SPACING)
+        for index, tile in enumerate(tiles):
+            grid.child_set_property(tile, "left-attach", index % columns)
+            grid.child_set_property(tile, "top-attach", index // columns)
+        for app in self._apps:
+            self._set_open(app.desktop_id, app.desktop_id in self._open)
+        if focused in self._tiles:
+            self._tiles[focused].grab_focus()
 
     def _build_tile(self, app: App) -> Gtk.Button:
         button = Gtk.Button()
@@ -83,10 +158,18 @@ class LauncherWindow(Gtk.ApplicationWindow):
         label.get_style_context().add_class("rotulo")
         label.set_justify(Gtk.Justification.CENTER)
         label.set_line_wrap(True)
+        # A dot under the label while the app is open (not color alone).
+        indicator = Gtk.Label(label="●")
+        indicator.get_style_context().add_class("indicador")
+        indicator.set_no_show_all(True)
         box.pack_start(image, True, True, 0)
         box.pack_start(label, False, False, 0)
+        box.pack_start(indicator, False, False, 0)
         button.add(box)
-        button.get_accessible().set_name(app.label)
+        accessible = button.get_accessible()
+        accessible.set_name(app.accessible_name or app.label)
+        accessible.set_description(app.description)
+        button.indicator = indicator
         button.connect("clicked", self._on_tile_clicked, app)
         self._tiles[app.desktop_id] = button
         return button
@@ -96,18 +179,29 @@ class LauncherWindow(Gtk.ApplicationWindow):
         self._message = Gtk.Label()
         self._message.get_style_context().add_class("aviso")
         self._message.set_line_wrap(True)
+        # Screen readers announce a notification when it appears.
+        self._message.get_accessible().set_role(Atk.Role.NOTIFICATION)
         self._revealer.add(self._message)
         return self._revealer
 
     def _icon_size(self) -> int:
-        height = 768
-        display = Gdk.Display.get_default()
-        if display is not None:
-            monitor = display.get_primary_monitor() or display.get_monitor(0)
-            if monitor is not None:
-                height = monitor.get_geometry().height
+        monitor = _primary_monitor()
+        height = monitor.get_geometry().height if monitor is not None else 768
         # kids-tile-icon: 112 px; a little smaller on 1024x768 and older screens.
         return 112 if height >= 720 else 96
+
+    def _show_focused_tile(self, _grid: Gtk.Grid, tile: Gtk.Widget | None) -> None:
+        if tile is None:
+            return
+        # The grid has no window of its own: the tile's place is already in
+        # the scrolled area's coordinates. The margin keeps the focus ring in view.
+        place = tile.get_allocation()
+        self._scroller.get_vadjustment().clamp_page(place.y - TILE_MARGIN, place.y + place.height + TILE_MARGIN)
+
+    def focus_first_tile(self) -> None:
+        """Starts on the first tile, so a screen reader reads it first."""
+        if self._apps and self._apps[0].desktop_id in self._tiles:
+            self._tiles[self._apps[0].desktop_id].grab_focus()
 
     # Behaviour
 
@@ -115,20 +209,39 @@ class LauncherWindow(Gtk.ApplicationWindow):
         # Alt+F4 must not close the launcher; only the exit button does.
         return not self.exit_allowed
 
+    def _set_open(self, desktop_id: str, is_open: bool) -> None:
+        """Marks a tile as open (border, dot and "Open." for screen readers) or not."""
+        if is_open:
+            self._open.add(desktop_id)
+        else:
+            self._open.discard(desktop_id)
+        tile = self._tiles.get(desktop_id)
+        if tile is None:
+            return
+        app = next(a for a in self._apps if a.desktop_id == desktop_id)
+        style = tile.get_style_context()
+        if is_open:
+            style.add_class("aberto")
+            tile.indicator.show()
+            description = f"{_('Open.')} {app.description}".strip()
+        else:
+            style.remove_class("aberto")
+            tile.indicator.hide()
+            description = app.description
+        tile.get_accessible().set_description(description)
+
     def _on_tile_clicked(self, _button: Gtk.Button, app: App) -> None:
         pid = self._runner.running_pid(app)
         if pid is not None:
             raise_window_of(pid, Gtk.get_current_event_time())
             return
         if self._runner.launch(app):
-            self._tiles[app.desktop_id].get_style_context().add_class("aberto")
+            self._set_open(app.desktop_id, True)
         else:
             self.show_message(_("Could not open {app}. Ask an adult for help.").format(app=app.label))
 
     def _app_exited(self, desktop_id: str) -> None:
-        tile = self._tiles.get(desktop_id)
-        if tile is not None:
-            tile.get_style_context().remove_class("aberto")
+        self._set_open(desktop_id, False)
         self.present()
 
     def _on_exit_clicked(self, _button: Gtk.Button) -> None:
@@ -142,8 +255,40 @@ class LauncherWindow(Gtk.ApplicationWindow):
         self._runner.stop_all()
         self.get_application().quit()
 
+    def _on_a11y_clicked(self, _button: Gtk.Button) -> None:
+        acessibilidade.request_access(self._a11y_answer)
+
+    def _a11y_answer(self, allowed: bool) -> None:
+        if not allowed:
+            self.present()
+            return
+        from .dialog import AccessibilityDialog
+
+        dialog = AccessibilityDialog(
+            self,
+            acessibilidade.read_state(),
+            account=pwd.getpwuid(os.getuid()).pw_name,
+            live=session.is_live(),
+            on_style=self.apply_state,
+        )
+        dialog.connect("response", self._a11y_closed)
+        dialog.show_all()
+
+    def _a11y_closed(self, dialog: Gtk.Dialog, _response: int) -> None:
+        dialog.destroy()
+        acessibilidade.revoke()
+        self.present()
+
+    def apply_state(self, state: acessibilidade.State) -> None:
+        """Restyles the launcher for the accessibility state (contrast, text size, font)."""
+        from . import main
+
+        main.apply_variants(state)
+        self.rebuild_grid()
+
     def show_message(self, text: str) -> None:
         self._message.set_text(text)
+        self._message.get_accessible().set_name(text)
         self._revealer.set_reveal_child(True)
         if self._message_timeout:
             GLib.source_remove(self._message_timeout)

@@ -12,6 +12,10 @@ O Tabula segue o [Versionamento Semântico 2.0.0](https://semver.org/lang/pt-BR/
 - No modo casa, o filtro de sites pode ser desligado só para uma conta. No modo escola, todas as contas compartilhadas têm filtro, e a escolha feita no modo casa fica guardada.
 - Tempo de tela no modo casa: limite diário para as contas das crianças, definido na Central da Escola (timekpr-next). Os avisos dizem em português quanto tempo falta, como "Tempo restante: 0 horas, 4 minutos e 59 segundos", ficam 10 segundos na tela e não se acumulam. O relógio do computador passa a ser acertado pela internet.
 - Nas contas do Fundamental e do Médio, o Firefox abre numa página inicial do Tabula, que funciona sem internet. Essas contas não podem trocar a página inicial, e nem elas nem a conta das crianças pequenas abrem as configurações avançadas (about:config). A conta do adulto continua sem travas.
+- Leitor de tela Orca com a voz brasileira Letícia, que funciona sem internet. Super+Alt+S liga e desliga na tela de entrada e em todas as contas, e o menu do pendrive tem a opção "Experimentar o Tabula com acessibilidade".
+- Teclado virtual, alto contraste, texto maior e letra para dislexia, com atalhos parecidos com os do Windows.
+- Página Acessibilidade na Central da Escola: o adulto escolhe o que cada conta liga sozinha ao entrar, e a escolha continua valendo no modo laboratório. No modo Infantil, o botão ACESSIBILIDADE faz o mesmo com a senha de um adulto.
+- O Firefox vem com a extensão VLibras, que traduz textos para a Libras. Ela precisa de internet e manda só o texto escolhido para o serviço VLibras do governo.
 
 ### Mudanças
 
@@ -25,6 +29,7 @@ O Tabula segue o [Versionamento Semântico 2.0.0](https://semver.org/lang/pt-BR/
 - Se o repositório do Tabula sair do ar, os computadores continuam recebendo as atualizações de segurança do Debian. Antes, uma correção do Tabula pendente podia travar todas as atualizações automáticas.
 - Na nova aba do Firefox, as contas das crianças e dos alunos não mostram atalhos de sites (os atalhos padrão incluem o Reddit), e nenhuma conta mostra notícias ou conteúdo patrocinado.
 - O menu e a janela de Configurações das contas do Fundamental e do Médio não mostram mais as ferramentas de controle remoto (Veyon e X11VNC) nem as configurações que valem para o computador todo, como rede, impressoras, perfis de cor e tela de entrada. Elas continuam na conta do adulto.
+- O lançador do modo Infantil começa com o foco no primeiro aplicativo, mostra quais aplicativos estão abertos sem depender de cor e cabe em telas de 1024x768 com quatro aplicativos.
 - No modo casa, o Veyon fica desligado, e ninguém vê a tela do computador da família por ele. Um computador de aluno que passa para o modo casa desliga o Veyon e apaga a chave do professor. Para ligar de novo no modo escola, é preciso importar a chave outra vez. No modo casa, o Veyon também some do menu e da Central da Escola, inclusive na conta do adulto.
 
 ### Correções
@@ -42,6 +47,7 @@ O Tabula segue o [Versionamento Semântico 2.0.0](https://semver.org/lang/pt-BR/
 - Numa rede só com IPv6, as contas com filtro ficam sem acesso aos sites.
 - Extensões de proxy ou VPN do Firefox passam por fora do filtro de sites.
 - As travas do Firefox nas contas compartilhadas evitam mudanças por engano, mas quem conhece endereços internos do Firefox ou usa o terminal consegue contorná-las.
+- O instalador gráfico ainda não é lido pelo leitor de tela.
 
 ## [0.2.0-alpha.1] - 2026-12-04
 

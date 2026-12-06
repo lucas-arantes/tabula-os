@@ -11,5 +11,8 @@ logo=/usr/share/tabula/logo/tabula-lockup-on-dark-96.png
 show-hostname=true
 show-a11y=true
 show-keyboard=true
+# The accessibility menu's on-screen keyboard. Compact has AltGr and the key
+# next to the left Shift that Brazilian keyboards have; the default has neither.
+onscreen-keyboard-layout=/usr/share/onboard/layouts/Compact.onboard
 show-clock=true
 clock-format=%H:%M

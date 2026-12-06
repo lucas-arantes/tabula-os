@@ -27,6 +27,13 @@ HEX = re.compile(r"^#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?$")
 KEY = re.compile(r"^[a-z0-9-]+$")
 
 
+# The high-contrast set (kid launcher, xfwm4 Tabula-AltoContraste). Programs
+# read these names from cores.css (@contrast_bg ...), so the set is fixed.
+CONTRAST_KEYS = frozenset(
+    {"bg", "surface", "text", "text-inactive", "border", "hover", "focus", "notice", "on-notice", "titlebar"}
+)
+
+
 class TokenError(Exception):
     pass
 
@@ -83,6 +90,10 @@ def check(tokens: dict) -> list[str]:
     if set(tokens.get("light", {})) != set(tokens.get("dark", {})):
         diff = set(tokens.get("light", {})) ^ set(tokens.get("dark", {}))
         errors.append(f"light and dark define different keys: {sorted(diff)}")
+    if "contrast" in tokens and isinstance(tokens["contrast"], dict) and set(tokens["contrast"]) != CONTRAST_KEYS:
+        missing = sorted(CONTRAST_KEYS - set(tokens["contrast"]))
+        extra = sorted(set(tokens["contrast"]) - CONTRAST_KEYS)
+        errors.append(f"contrast must define exactly {sorted(CONTRAST_KEYS)}: missing {missing}, extra {extra}")
     for group, values in tokens.items():
         if group == "checks":
             continue

@@ -2,8 +2,10 @@
 
 It holds the Tabula version and settings, the hardware, the last update and
 the services that failed. It never reads anyone's files, browsing or
-passwords, lists no website of the filter lists (only how many there are) and
-records no time spent, and the adult sees the whole text before saving it.
+passwords, lists no website of the filter lists (only how many there are),
+records no time spent and names no account that has accessibility features
+on (only how many there are), and the adult sees the whole text before
+saving it.
 """
 
 from __future__ import annotations
@@ -60,6 +62,30 @@ def _quantos(n: int, singular: str, plural: str) -> str:
     return f"{n} {singular if n == 1 else plural}"
 
 
+def _acessibilidade(raiz: Path, existe: Callable[[str], bool]) -> list[str]:
+    """The accessibility lines: counts and the login screen, never which account has what."""
+    if estado.acessibilidade_instalada(raiz):
+        quantas = len(estado.contas_acessibilidade(raiz, existe))
+        contas = (
+            _quantos(quantas, "conta com recursos ligados", "contas com recursos ligados")
+            if quantas
+            else "nenhuma conta"
+        )
+    else:
+        contas = "não instalada"
+    nomes = {"leitor": "leitor de tela", "teclado": "teclado virtual"}
+    na_entrada = [nomes[r] for r in estado.tela_de_entrada(raiz)]
+    if not na_entrada:
+        entrada = "nada ligado"
+    else:
+        entrada = " e ".join(na_entrada) + (" ligado" if len(na_entrada) == 1 else " ligados")
+    return [
+        f"Acessibilidade: {contas}",
+        f"Tela de entrada: {entrada}",
+        f"VLibras no Firefox: {'instalado' if estado.vlibras_instalado(raiz) else 'não instalado'}",
+    ]
+
+
 def gerar(
     raiz: Path = estado.RAIZ,
     agora: dt.datetime | None = None,
@@ -110,6 +136,7 @@ def gerar(
         + _quantos(len(estado.sites_liberados(raiz)), "liberado", "liberados"),
         f"Tempo de tela: {tempo}",
         f"Veyon: {estado.veyon(raiz) or 'desligado'}",
+        *_acessibilidade(raiz, existe),
         "",
         "## Computador",
         f"Processador: {_primeira(raiz / 'proc/cpuinfo', 'model name') or platform.machine()}",

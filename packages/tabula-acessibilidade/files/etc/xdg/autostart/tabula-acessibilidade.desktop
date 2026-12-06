@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Tabula accessibility at login
+Name[pt_BR]=Acessibilidade do Tabula ao entrar
+Comment=Turns on the accessibility features this account uses
+Comment[pt_BR]=Liga os recursos de acessibilidade que esta conta usa
+TryExec=tabula-acessibilidade
+Exec=tabula-acessibilidade iniciar-sessao
+OnlyShowIn=XFCE;
+NoDisplay=true
+X-GNOME-Autostart-enabled=true

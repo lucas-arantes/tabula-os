@@ -36,6 +36,9 @@ Depends: fonts-crosextra-caladea,
 # One screen locker only: xfce4-session recommends light-locker first, which
 # would run next to xfce4-screensaver and lock with a second, different screen.
 Conflicts: light-locker
+# An older tabula-laboratorio ships a lightdm.conf.d file that sorts after
+# 60-tabula.conf and replaces session-setup-script, skipping preparar-sessao.d.
+Breaks: tabula-laboratorio (<< ${binary:Version})
 Recommends: atril,
             blueman,
             cups,
@@ -53,6 +56,7 @@ Recommends: atril,
             printer-driver-gutenprint,
             ristretto,
             system-config-printer,
+            tabula-acessibilidade,
             thunar-archive-plugin,
             unattended-upgrades,
             vlc,
@@ -69,3 +73,6 @@ Description: Tabula base system for all profiles
  telemetry and sponsored content turned off (and a few settings locked in
  the children's and students' shared accounts), and a disk scheduler that
  keeps the desktop responsive on hard drives.
+ .
+ Accessibility (tabula-acessibilidade) is recommended, so every install has
+ the screen reader, on-screen keyboard and high contrast ready.

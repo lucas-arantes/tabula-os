@@ -15,6 +15,12 @@
     <Filename>org.xfce.ristretto.desktop</Filename>
     <Filename>vlc.desktop</Filename>
     <Filename>galculator.desktop</Filename>
+    <!-- Accessibility (tabula-acessibilidade), shown when installed. -->
+    <Filename>tabula-leitor-de-tela.desktop</Filename>
+    <Filename>tabula-teclado-virtual.desktop</Filename>
+    <Filename>tabula-acessibilidade-contraste.desktop</Filename>
+    <Filename>tabula-acessibilidade-texto-grande.desktop</Filename>
+    <Filename>tabula-acessibilidade-dislexia.desktop</Filename>
   </Include>
   <Layout>
     <Merge type="files"/>

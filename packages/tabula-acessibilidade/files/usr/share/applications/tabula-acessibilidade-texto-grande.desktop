@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Larger text
+Name[pt_BR]=Texto maior
+Comment=Makes text, the mouse pointer and window titles larger until you log out (Super+Alt+T)
+Comment[pt_BR]=Deixa letras, cursor do mouse e títulos das janelas maiores até você sair da conta (Super+Alt+T)
+Keywords=text;font;size;larger;cursor;vision;accessibility;
+Keywords[pt_BR]=texto;letra;tamanho;aumentar;cursor;enxergar;visão;acessibilidade;
+Icon=preferences-desktop-accessibility
+TryExec=tabula-acessibilidade
+Exec=tabula-acessibilidade alternar texto-grande
+Categories=Settings;Accessibility;
+OnlyShowIn=XFCE;

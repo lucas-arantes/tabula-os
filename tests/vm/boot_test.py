@@ -10,10 +10,14 @@ Two kinds of test:
   kernel  Boots the live kernel directly with a serial console and the
           tabula.autoteste option, so tabula-base prints a health report:
           which session started, memory use, failed services, the language,
-          the web filter probe and screen time. Passes when the session
-          started in pt-BR, enough memory is still available and the filter
-          and screen-time services work. With --firefox it also checks
-          Firefox's settings for each kind of account.
+          the web filter probe, screen time and accessibility. Passes when
+          the session started in pt-BR, enough memory is still available, the
+          filter and screen-time services work and the accessibility features
+          are on exactly as asked. With --firefox it also checks Firefox's
+          settings for each kind of account, VLibras included. With
+          --acessibilidade it boots with those features on, the way the boot
+          menu's accessibility entry does (and a sound card for the screen
+          reader).
 
 Uses only the Python standard library and qemu-system-x86_64. The kernel
 test also needs xorriso to copy the kernel out of the ISO.
@@ -22,6 +26,8 @@ Examples:
   tests/vm/boot_test.py iso out/tabula-0.1-amd64.hybrid.iso --firmware uefi
   tests/vm/boot_test.py kernel out/tabula-0.1-amd64.hybrid.iso --session infantil
   tests/vm/boot_test.py kernel out/tabula-0.1-amd64.hybrid.iso --firefox --timeout 900
+  tests/vm/boot_test.py kernel out/tabula-0.1-amd64.hybrid.iso --session infantil \
+      --acessibilidade leitor,teclado,contraste,texto-grande,dislexia
 """
 
 from __future__ import annotations
@@ -30,6 +36,7 @@ import argparse
 import json
 import os
 import re
+import shlex
 import shutil
 import socket
 import struct
@@ -92,6 +99,15 @@ FIREFOX_EXPECTED = {
 # Every account: politicas=ativas, privativa=sim. Shared accounts: SHARED_LOCKS within travadas;
 # accounts with a start page also have browser.startup.homepage in travadas.
 
+ROOT = Path(__file__).resolve().parents[2]
+# The VLibras add-on tabula-vlibras ships: "<gecko id> <version> <url> <sha256>".
+VLIBRAS_LOCK = ROOT / "packages/tabula-vlibras/vlibras.lock"
+
+# Accessibility features (tabula-acessibilidade), in their fixed order.
+RECURSOS = ("leitor", "teclado", "contraste", "texto-grande", "dislexia")
+# The on-screen keyboard layout of the login screen (slick-greeter.conf).
+TECLADO_GREETER = "/usr/share/onboard/layouts/Compact.onboard"
+
 
 def log(message: str) -> None:
     print(f"[boot-test] {message}", flush=True)
@@ -138,10 +154,20 @@ def check_locale(report: list[str]) -> list[str]:
     return erros
 
 
+def vlibras_version() -> str:
+    """The add-on version pinned in tabula-vlibras's vlibras.lock."""
+    for line in VLIBRAS_LOCK.read_text(encoding="utf-8").splitlines():
+        if line.strip() and not line.startswith("#"):
+            return line.split()[1]
+    raise SystemExit(f"error: no version in {VLIBRAS_LOCK}")
+
+
 def check_firefox(report: list[str]) -> list[str]:
     """Firefox settings per account, from the lines of autoteste-firefox.py."""
     if "firefox ausente" in report:
         return ["Firefox is not installed (firefox ausente)"]
+    # Every account gets VLibras from the policy, with its button in the toolbar.
+    vlibras = f" vlibras={vlibras_version()} vlibras-barra=sim"
     erros = [f"the probe failed: {r}" for r in report if r.startswith("firefox falha")]
     if "firefox fim" not in report:
         erros.append("the probe did not finish (no 'firefox fim')")
@@ -149,7 +175,7 @@ def check_firefox(report: list[str]) -> list[str]:
     for line in report:
         if line.startswith("firefox conta="):
             fields = dict(kv.split("=", 1) for kv in line.split()[1:] if "=" in kv)
-            contas[fields["conta"]] = fields
+            contas[fields["conta"]] = fields | {"linha": line}
     for conta, expected in FIREFOX_EXPECTED.items():
         fields = contas.get(conta)
         if fields is None:
@@ -158,6 +184,8 @@ def check_firefox(report: list[str]) -> list[str]:
         for key, value in ({"politicas": "ativas", "privativa": "sim"} | expected).items():
             if fields.get(key) != value:
                 erros.append(f"{conta}: {key}={fields.get(key)}, expected {value}")
+        if not fields["linha"].endswith(vlibras):
+            erros.append(f"{conta}: the line does not end with '{vlibras.strip()}'")
         if conta == FIREFOX_ADULT:
             continue
         needed = set(SHARED_LOCKS)
@@ -166,6 +194,88 @@ def check_firefox(report: list[str]) -> list[str]:
         missing = sorted(needed - set(fields.get("travadas", "").split(",")))
         if missing:
             erros.append(f"{conta}: not locked: {', '.join(missing)}")
+    return erros
+
+
+def report_fields(report: list[str], prefix: str) -> dict[str, str] | None:
+    """key=value fields of the last line that starts with `prefix` and a space; values may be quoted."""
+    lines = [r for r in report if r.startswith(prefix + " ")]
+    if not lines:
+        return None
+    try:
+        words = shlex.split(lines[-1])[1:]
+    except ValueError:
+        words = lines[-1].split()[1:]
+    return dict(w.split("=", 1) for w in words if "=" in w)
+
+
+def visual_expected(session: str, on: set[str]) -> dict[str, str]:
+    """The acessibilidade-visual fields a session must show with the features `on`."""
+    contrast = "contraste" in on
+    xfwm4 = "Tabula-AltoContraste" if contrast else "Tabula"
+    if session == "infantil":
+        # No settings daemon: high contrast reaches GTK through GTK_THEME, set by the session.
+        return {"gtk-theme": "HighContrast" if contrast else "-", "xfwm4": xfwm4}
+    large = "texto-grande" in on
+    return {
+        "tema": "HighContrast" if contrast else "Tabula",
+        "gtk-theme": "-",
+        "dpi": "120" if large else "96",
+        "cursor": "48" if large else "0",
+        "xfwm4": xfwm4,
+        "fonte": "OpenDyslexic 10" if "dislexia" in on else "Inter 10",
+    }
+
+
+def check_acessibilidade(
+    report: list[str], session: str, esperado: tuple[str, ...] | list[str], conta: tuple[str, ...] = ()
+) -> list[str]:
+    """Accessibility (tabula-acessibilidade) from autoteste's lines: exactly the features `esperado` are on in
+    the session, `conta` are saved for its account, nothing came from the login screen, and the voice, the
+    on-screen keyboard and the voice's APT source and pin are in place."""
+    on = set(esperado)
+    erros = [f"unknown feature {r}" for r in sorted(on | set(conta)) if r not in RECURSOS]
+
+    def csv(names, none: str) -> str:
+        return ",".join(r for r in RECURSOS if r in names) or none
+
+    line = f"acessibilidade ativos={csv(on, 'nenhum')} conta={csv(conta, 'nenhum')} tela-de-entrada=nenhum"
+    if line not in report:
+        found = [r for r in report if r.startswith("acessibilidade ")]
+        erros.append(f"expected '{line}', got {found or 'no acessibilidade line'}")
+    visual = report_fields(report, "acessibilidade-visual")
+    if visual is None:
+        erros.append("no acessibilidade-visual line")
+    else:
+        for key, value in visual_expected(session, on).items():
+            if visual.get(key) != value:
+                erros.append(f"visual {key}={visual.get(key)}, expected {value}")
+    leitor = report_fields(report, "leitor")
+    if leitor is None:
+        erros.append("no leitor line")
+    else:
+        # The voice and the Portuguese default are installed whether or not the reader is on.
+        for key, value in {"voz": "leticia", "padrao": "sim", "orca": "sim" if "leitor" in on else "nao"}.items():
+            if leitor.get(key) != value:
+                erros.append(f"leitor {key}={leitor.get(key)}, expected {value}")
+        modulos = leitor.get("modulos", "").split(",")
+        if "leitor" in on:
+            erros += [f"speech module {m} missing ({modulos})" for m in ("rhvoice", "espeak-ng") if m not in modulos]
+    fala = report_fields(report, "fala")
+    if fala is None:
+        erros.append("no fala line")
+    elif "leitor" not in on and fala.get("processos") != "0":
+        erros.append(f"speech runs with the screen reader off (fala processos={fala.get('processos')})")
+    teclado = report_fields(report, "teclado")
+    if teclado is None:
+        erros.append("no teclado line")
+    else:
+        expected = {"onboard": "sim", "rodando": "sim" if "teclado" in on else "nao", "greeter": TECLADO_GREETER}
+        for key, value in expected.items():
+            if teclado.get(key) != value:
+                erros.append(f"teclado {key}={teclado.get(key)}, expected {value}")
+    if "repositorio-voz fonte=sim fixacao=sim" not in report:
+        erros.append("the voice's APT source or pin is missing (repositorio-voz)")
     return erros
 
 
@@ -358,7 +468,16 @@ def run_kernel(args: argparse.Namespace, workdir: Path) -> bool:
     )
     if args.firefox:
         append += " tabula.autoteste.firefox"
-    extra = ["-kernel", str(kernel), "-initrd", str(initrd), "-append", append, "-cdrom", str(args.iso)]
+    name = f"kernel-{args.session}"
+    sound = []
+    if args.acessibilidade:
+        # What the boot menu's accessibility entry does, with the features asked for.
+        append += f" tabula.acessibilidade={','.join(args.acessibilidade)}"
+        name += "-acessibilidade"
+        if "leitor" in args.acessibilidade:
+            # A sound card with no host output, so the screen reader has somewhere to speak.
+            sound = ["-audiodev", "none,id=snd0", "-device", "ich9-intel-hda", "-device", "hda-output,audiodev=snd0"]
+    extra = sound + ["-kernel", str(kernel), "-initrd", str(initrd), "-append", append, "-cdrom", str(args.iso)]
     cmd = qemu_command(args, workdir, extra)
     log(" ".join(cmd[:-6]) + " ...")
     proc = subprocess.Popen(cmd)
@@ -373,13 +492,13 @@ def run_kernel(args: argparse.Namespace, workdir: Path) -> bool:
             if any(line.startswith(("fim", "falha")) for line in report):
                 break
             time.sleep(5)
-        screenshot(qmp, workdir, Path(args.screenshots) / f"kernel-{args.session}.png")
+        screenshot(qmp, workdir, Path(args.screenshots) / f"{name}.png")
         qmp.close()
     finally:
         proc.kill()
         proc.wait()
         if serial.exists():
-            shutil.copyfile(serial, Path(args.screenshots) / f"kernel-{args.session}-serial.log")
+            shutil.copyfile(serial, Path(args.screenshots) / f"{name}-serial.log")
 
     for line in report:
         log(f"report: {line}")
@@ -402,6 +521,7 @@ def run_kernel(args: argparse.Namespace, workdir: Path) -> bool:
         log("FAIL: the School Center did not report the settings (tabula-central --resumo)")
         return False
     erros = check_locale(report) + check_filter_and_time_live(report)
+    erros += check_acessibilidade(report, args.session, args.acessibilidade)
     for message in erros:
         log(f"FAIL: {message}")
     if erros:
@@ -417,6 +537,15 @@ def run_kernel(args: argparse.Namespace, workdir: Path) -> bool:
         log(f"warning: {len(failed)} failed service(s)")
     log(f"PASS: session {args.session} started, {available} MB available")
     return True
+
+
+def features(value: str) -> tuple[str, ...]:
+    """--acessibilidade: known feature names, comma-separated, no repeats; kept in RECURSOS order."""
+    names = [n for n in value.split(",") if n]
+    unknown = [n for n in names if n not in RECURSOS]
+    if unknown or len(set(names)) != len(names):
+        raise argparse.ArgumentTypeError(f"expected names from {','.join(RECURSOS)}, without repeats: {value}")
+    return tuple(r for r in RECURSOS if r in names)
 
 
 def main() -> int:
@@ -437,6 +566,13 @@ def main() -> int:
     sub.choices["kernel"].add_argument("--min-available", type=int, default=400, help="MB that must stay free")
     sub.choices["kernel"].add_argument(
         "--firefox", action="store_true", help="also check Firefox settings per account (slower)"
+    )
+    sub.choices["kernel"].add_argument(
+        "--acessibilidade",
+        type=features,
+        default=(),
+        metavar="LISTA",
+        help=f"boot with these accessibility features on, comma-separated ({','.join(RECURSOS)})",
     )
     args = parser.parse_args()
 

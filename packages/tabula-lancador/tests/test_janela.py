@@ -1,0 +1,486 @@
+"""Builds the launcher window and checks what a keyboard or screen-reader user meets.
+
+Needs GTK and a display (xvfb-run in CI); skipped without them. Strings are the
+English msgids: the translations folder is pointed at an empty one before the
+launcher is imported. The screen is taken as 1024 pixels wide (monitor_width),
+whatever the display's real size.
+"""
+
+import os
+import pwd
+import shutil
+import subprocess
+import tempfile
+import time
+from pathlib import Path
+
+import pytest
+
+gi = pytest.importorskip("gi")
+try:
+    gi.require_version("Gtk", "3.0")
+    gi.require_version("Gdk", "3.0")
+    gi.require_version("Atk", "1.0")
+except ValueError:
+    pytest.skip("GTK 3 is not installed", allow_module_level=True)
+from gi.repository import Atk, Gdk, Gio, Gtk  # noqa: E402
+
+if not Gtk.init_check([])[0]:
+    pytest.skip("no display", allow_module_level=True)
+
+DATA = Path(__file__).resolve().parent.parent / "data"
+os.environ["TABULA_LANCADOR_LOCALEDIR"] = tempfile.mkdtemp(prefix="tabula-lancador-sem-traducao-")
+os.environ["TABULA_LANCADOR_DATADIR"] = str(DATA)
+os.environ["TABULA_TEMA_CORES"] = "/nonexistent/cores.css"
+
+from tabula_lancador import acessibilidade, dialog, main, shortcuts, window  # noqa: E402
+from tabula_lancador.acessibilidade import FEATURES, State  # noqa: E402
+from tabula_lancador.apps import App, to_accessible_name  # noqa: E402
+from tabula_lancador.dialog import AccessibilityDialog  # noqa: E402
+
+LABELS = ("GCOMPRIS", "TUX PAINT", "PROGRAMAR", "CALCULADORA", "MÚSICA")
+HAS_DYSLEXIA_FONT = bool(
+    shutil.which("fc-list") and subprocess.run(["fc-list", "OpenDyslexic"], capture_output=True, text=True).stdout
+)
+
+
+def make_apps(count: int) -> list[App]:
+    return [
+        App(f"app{i}.desktop", label, None, ["true"], to_accessible_name(label, None, ""), f"Description {i}")
+        for i, label in enumerate(LABELS[:count])
+    ]
+
+
+def settle(seconds: float = 0.0) -> None:
+    end = time.monotonic() + seconds
+    while True:
+        while Gtk.events_pending():
+            Gtk.main_iteration_do(False)
+        if time.monotonic() >= end:
+            return
+        time.sleep(0.01)
+
+
+def walk(widget: Gtk.Widget):
+    yield widget
+    if isinstance(widget, Gtk.Container):
+        for child in widget.get_children():
+            yield from walk(child)
+
+
+def classes(widget: Gtk.Widget) -> list[str]:
+    return widget.get_style_context().list_classes()
+
+
+def color(widget: Gtk.Widget, prop: str) -> str:
+    """'#RRGGBB', '#RRGGBB' plus alpha in hundredths when translucent, or 'transparent'."""
+    rgba = widget.get_style_context().get_property(prop, widget.get_state_flags())
+    if rgba.alpha == 0:
+        return "transparent"
+    text = "#{:02X}{:02X}{:02X}".format(*(round(c * 255) for c in (rgba.red, rgba.green, rgba.blue)))
+    return text if rgba.alpha == 1 else f"{text}/{round(rgba.alpha * 100)}"
+
+
+def quiet_tile(win) -> Gtk.Button:
+    """A tile with neither the focus nor the (Xvfb) pointer on it."""
+    busy = Gtk.StateFlags.FOCUSED | Gtk.StateFlags.PRELIGHT
+    return next(t for t in reversed(tiles_in_order(win)) if not t.get_state_flags() & busy)
+
+
+@pytest.fixture(scope="module")
+def application() -> Gtk.Application:
+    app = Gtk.Application(
+        application_id="io.github.lucas_arantes.tabula.LancadorTeste", flags=Gio.ApplicationFlags.NON_UNIQUE
+    )
+    app.register(None)
+    main._load_css()
+    return app
+
+
+@pytest.fixture
+def fake_a11y(monkeypatch):
+    """tabula-acessibilidade installed, with every feature; nothing runs for real."""
+    record = {"spawned": [], "saved": [], "revoked": 0, "save_answer": True, "state": State()}
+    monkeypatch.setattr(window, "monitor_width", lambda: 1024)
+    monkeypatch.setattr(acessibilidade, "available", lambda: True)
+    monkeypatch.setattr(acessibilidade, "installed", lambda feature: True)
+    monkeypatch.setattr(acessibilidade, "read_state", lambda *a: record["state"])
+    monkeypatch.setattr(acessibilidade, "request_access", lambda on_result: on_result(True))
+    monkeypatch.setattr(acessibilidade, "_spawn", lambda argv, on_exit=None: record["spawned"].append(argv) or True)
+
+    def save(feature, on, on_result):
+        record["saved"].append((feature, on))
+        on_result(record["save_answer"])
+
+    def revoke():
+        record["revoked"] += 1
+
+    monkeypatch.setattr(acessibilidade, "save", save)
+    monkeypatch.setattr(acessibilidade, "revoke", revoke)
+    monkeypatch.setattr(window.session, "is_live", lambda: False)
+    yield record
+    main.apply_variants(State())
+
+
+@pytest.fixture
+def make_window(application, fake_a11y):
+    made = []
+
+    def build(count: int = 3) -> window.LauncherWindow:
+        win = window.LauncherWindow(application, make_apps(count), windowed=True)
+        win.show_all()
+        win.focus_first_tile()
+        made.append(win)
+        settle(0.05)
+        return win
+
+    yield build
+    for win in made:
+        win.exit_allowed = True
+        win.destroy()
+    for top in Gtk.Window.list_toplevels():
+        if isinstance(top, AccessibilityDialog):
+            top.destroy()
+    settle()
+
+
+def tiles_in_order(win) -> list[Gtk.Button]:
+    return [win._tiles[app.desktop_id] for app in win._apps]
+
+
+def accessible_children(widget: Gtk.Widget) -> list[Atk.Object]:
+    acc = widget.get_accessible()
+    return [acc.ref_accessible_child(i) for i in range(acc.get_n_accessible_children())]
+
+
+def find_dialog() -> AccessibilityDialog:
+    dialogs = [t for t in Gtk.Window.list_toplevels() if isinstance(t, AccessibilityDialog) and t.get_visible()]
+    assert len(dialogs) == 1
+    return dialogs[0]
+
+
+# T-W1
+def test_starts_on_the_first_tile(make_window):
+    win = make_window(3)
+    assert win.get_focus() is tiles_in_order(win)[0]
+
+
+# T-W2
+def test_every_focusable_widget_has_a_name(make_window):
+    win = make_window(5)
+    focusable = [w for w in walk(win) if w.get_can_focus() and w.get_mapped()]
+    assert len(focusable) == 5 + 2  # tiles, SAIR, ACESSIBILIDADE
+    for widget in focusable:
+        assert widget.get_accessible().get_name(), widget
+
+
+# T-W3
+def test_screen_reader_order_is_the_config_order(make_window):
+    win = make_window(5)
+    assert win._grid.get_accessible().get_name() == "Apps"
+    names = [child.get_name() for child in accessible_children(win._grid)]
+    assert names == ["Gcompris", "Tux paint", "Programar", "Calculadora", "Música"]
+    descriptions = [child.get_description() for child in accessible_children(win._grid)]
+    assert descriptions == [f"Description {i}" for i in range(5)]
+
+
+def key_press(win: Gtk.Window, keyval: int) -> None:
+    keymap = Gdk.Keymap.get_for_display(Gdk.Display.get_default())
+    found, keys = keymap.get_entries_for_keyval(keyval)
+    assert found
+    for kind in (Gdk.EventType.KEY_PRESS, Gdk.EventType.KEY_RELEASE):
+        event = Gdk.Event.new(kind)
+        event.key.window = win.get_window()
+        event.key.keyval = keyval
+        event.key.hardware_keycode = keys[0].keycode
+        event.key.group = keys[0].group
+        event.key.time = Gtk.get_current_event_time()
+        event.set_device(Gdk.Display.get_default().get_default_seat().get_keyboard())
+        Gtk.main_do_event(event)
+        settle(0.05)
+
+
+# T-W4
+def test_tab_order_and_open_tiles(make_window):
+    win = make_window(3)
+    tiles = tiles_in_order(win)
+    order = [win.get_focus()]
+    for _ in range(4):
+        win.emit("move-focus", Gtk.DirectionType.TAB_FORWARD)
+        order.append(win.get_focus())
+    assert order == [tiles[0], tiles[1], tiles[2], win.exit_button, win.a11y_button]
+    # The accessibility button is the rightmost control.
+    assert win.a11y_button.get_allocation().x > win.exit_button.get_allocation().x
+
+    clicked = []
+    tiles[1].connect("clicked", lambda b: clicked.append(b))
+    win._runner.launch = lambda app: True
+    tiles[1].grab_focus()
+    key_press(win, Gdk.KEY_Return)
+    settle(0.4)
+    assert clicked == [tiles[1]]
+    assert "aberto" in classes(tiles[1])
+    assert tiles[1].indicator.get_visible()
+    assert tiles[1].get_accessible().get_description().startswith("Open.")
+    assert not tiles[0].indicator.get_visible()
+
+    win._app_exited("app1.desktop")
+    assert "aberto" not in classes(tiles[1])
+    assert not tiles[1].indicator.get_visible()
+    assert tiles[1].get_accessible().get_description() == "Description 1"
+
+
+# T-W5
+VARIANT_STATES = {
+    "normal": State(),
+    "large": State(large_text=True),
+    "dyslexia": State(dyslexia=True),
+    "large+dyslexia": State(large_text=True, dyslexia=True),
+    "all": State(contrast=True, large_text=True, dyslexia=True),
+}
+
+
+@pytest.mark.parametrize("variant", VARIANT_STATES)
+@pytest.mark.parametrize("count", [3, 4, 5])
+def test_fits_a_1024_pixel_screen(make_window, variant, count):
+    if "dyslexia" in variant or variant == "all":
+        if not HAS_DYSLEXIA_FONT:
+            pytest.skip("OpenDyslexic is not installed")
+    win = make_window(count)
+    win.apply_state(VARIANT_STATES[variant])
+    settle(0.05)
+    minimum = win.get_preferred_width()[0]
+    assert minimum <= 1024, f"{count} apps, {variant}: needs {minimum} px"
+    # Restyling keeps the tiles, their order and the open marks.
+    assert len(tiles_in_order(win)) == count
+    # On a 1024x768 screen every tile can be reached: tabbing to the last one
+    # scrolls it into view when the tiles are taller than the screen.
+    win.resize(1024, 768)
+    settle(0.05)
+    assert win.get_preferred_height()[0] <= 768
+    last = tiles_in_order(win)[-1]
+    last.grab_focus()
+    settle(0.05)
+    top = last.translate_coordinates(win, 0, 0)[1]
+    assert 0 <= top and top + last.get_allocated_height() <= win.get_allocated_height(), f"{count} apps, {variant}"
+
+
+@pytest.mark.parametrize("variant", VARIANT_STATES)
+def test_dialog_fits_a_768_pixel_screen(application, fake_a11y, monkeypatch, variant):
+    if "dyslexia" in variant or variant == "all":
+        if not HAS_DYSLEXIA_FONT:
+            pytest.skip("OpenDyslexic is not installed")
+    monkeypatch.setattr(dialog, "screen_height", lambda widget: 768)
+    main.apply_variants(VARIANT_STATES[variant])
+    parent = Gtk.Window()
+    dlg = AccessibilityDialog(parent, VARIANT_STATES[variant], "criancas", live=False, on_style=main.apply_variants)
+    dlg.show_all()
+    settle(0.1)
+    # Room for the window manager's title bar; the rows scroll if they must.
+    height = dlg.get_preferred_height()[1]
+    assert height <= 768 - 40, f"{variant}: {height} px"
+    button = dlg.close_button.translate_coordinates(dlg, 0, 0)[1] + dlg.close_button.get_allocated_height()
+    assert button <= dlg.get_allocated_height() <= 768 - 40
+    # Larger text turned on in the dialog: it still fits.
+    dlg.switches["texto-grande"].set_active(True)
+    settle(0.1)
+    assert dlg.get_preferred_height()[1] <= 768 - 40
+    dlg.destroy()
+    parent.destroy()
+    settle()
+
+
+def test_restyling_keeps_open_tiles_and_focus(make_window):
+    win = make_window(3)
+    win._set_open("app2.desktop", True)
+    tiles_in_order(win)[1].grab_focus()
+    win.apply_state(State(large_text=True))
+    tiles = tiles_in_order(win)
+    assert "aberto" in classes(tiles[2]) and tiles[2].indicator.get_visible()
+    assert win.get_focus() is tiles[1]
+
+
+# T-W6
+def test_high_contrast_and_back(make_window):
+    win = make_window(3)
+    tile = quiet_tile(win)
+    assert color(win, "background-color") == "#F6F4EF"
+    assert color(tile, "border-top-color") == "transparent"
+
+    win.apply_state(State(contrast=True))
+    tile = quiet_tile(win)
+    assert color(win, "background-color") == "#FFFFFF"
+    assert color(tile, "background-color") == "#FFFFFF"
+    assert color(tile, "border-top-color") == "#000000"
+    assert tile.get_style_context().get_border(Gtk.StateFlags.NORMAL).top == 3
+    assert Gtk.Settings.get_default().props.gtk_theme_name == "HighContrast"
+    # The focused tile: a black border inside a thick blue ring.
+    focused = tiles_in_order(win)[0]
+    focused.grab_focus()
+    settle(0.05)
+    assert color(focused, "border-top-color") == "#000000"
+
+    win.apply_state(State())
+    tile = quiet_tile(win)
+    assert color(win, "background-color") == "#F6F4EF"
+    assert color(tile, "border-top-color") == "transparent"
+    assert Gtk.Settings.get_default().props.gtk_theme_name != "HighContrast"
+
+
+# T-W7
+def test_message_is_a_notification(make_window):
+    win = make_window(3)
+    assert win._message.get_accessible().get_role() == Atk.Role.NOTIFICATION
+    win.show_message("Screen reader off.")
+    assert win._message.get_accessible().get_name() == "Screen reader off."
+    assert win._revealer.get_reveal_child()
+
+
+# T-W8
+def test_no_button_without_tabula_acessibilidade(make_window, monkeypatch):
+    monkeypatch.setattr(acessibilidade, "available", lambda: False)
+    win = make_window(3)
+    assert win.a11y_button is None
+    assert not [w for w in walk(win) if "acessibilidade" in classes(w)]
+
+
+def test_the_accessibility_dialog(make_window, fake_a11y, monkeypatch):
+    monkeypatch.setattr(acessibilidade, "installed", lambda feature: feature != "leitor")
+    fake_a11y["state"] = State(keyboard=True)
+    win = make_window(3)
+    win.a11y_button.clicked()
+    settle(0.05)
+    dialog = find_dialog()
+    assert dialog.get_title() == "Accessibility"
+    assert dialog.get_transient_for() is win and dialog.get_modal()
+    switches = [dialog.switches[f] for f in FEATURES]
+    assert [s.get_accessible().get_name() for s in switches] == [
+        "Screen reader",
+        "On-screen keyboard",
+        "High contrast",
+        "Larger text",
+        "Dyslexia font",
+    ]
+    # Not installed: insensitive, and said so.
+    assert not switches[0].get_sensitive()
+    assert switches[0].get_accessible().get_description() == "Not installed on this computer."
+    assert all(s.get_sensitive() for s in switches[1:])
+    assert switches[2].get_accessible().get_description() == "Black text on a white background, with strong outlines."
+    # The current state, and the first switch that can change has the focus.
+    assert [s.get_active() for s in switches] == [False, True, False, False, False]
+    assert dialog.get_focus() is switches[1]
+    account = pwd.getpwuid(os.getuid()).pw_name
+    assert dialog.footer.get_text() == f"These choices are kept for the account {account} on this computer."
+
+    # A change is saved, then applied: programs through the dispatcher, styles at once.
+    switches[2].set_active(True)
+    settle(0.05)
+    assert fake_a11y["saved"] == [("contraste", True)]
+    assert [acessibilidade.TOOL, "ligar", "contraste"] in fake_a11y["spawned"]
+    assert color(win, "background-color") == "#FFFFFF"
+    assert switches[2].get_sensitive()
+    switches[1].set_active(False)
+    settle(0.05)
+    assert fake_a11y["saved"][-1] == ("teclado", False)
+    assert fake_a11y["spawned"][-1] == [acessibilidade.TOOL, "desligar", "teclado"]
+    assert dialog.footer.get_text() == f"These choices are kept for the account {account} on this computer."
+
+    # A failed save still applies, and says so.
+    fake_a11y["save_answer"] = False
+    switches[3].set_active(True)
+    settle(0.05)
+    assert fake_a11y["spawned"][-1] == [acessibilidade.TOOL, "ligar", "texto-grande"]
+    assert dialog.footer.get_text() == "Could not save this choice. It applies only until you leave."
+
+    # Closing forgets the password and goes back to the launcher.
+    dialog.response(Gtk.ResponseType.CLOSE)
+    settle(0.05)
+    assert fake_a11y["revoked"] == 1
+    assert not [t for t in Gtk.Window.list_toplevels() if isinstance(t, AccessibilityDialog) and t.get_visible()]
+
+
+def test_dialog_footer_when_live(application, fake_a11y):
+    parent = Gtk.Window()
+    dialog = AccessibilityDialog(parent, State(), "criancas", live=True, on_style=lambda s: None)
+    assert dialog.footer.get_text() == "On the USB stick, these choices last until the computer is turned off."
+    dialog.destroy()
+    dialog = AccessibilityDialog(parent, State(), "criancas", live=False, on_style=lambda s: None)
+    assert dialog.footer.get_text() == "These choices are kept for the account criancas on this computer."
+    dialog.destroy()
+    parent.destroy()
+
+
+def test_escape_closes_the_dialog(make_window, fake_a11y):
+    win = make_window(3)
+    win.a11y_button.clicked()
+    settle(0.1)
+    dialog = find_dialog()
+    dialog.present()
+    settle(0.1)
+    key_press(dialog, Gdk.KEY_Escape)
+    settle(0.1)
+    assert fake_a11y["revoked"] == 1
+
+
+def test_refused_password_opens_nothing(make_window, fake_a11y, monkeypatch):
+    monkeypatch.setattr(acessibilidade, "request_access", lambda on_result: on_result(False))
+    win = make_window(3)
+    win.a11y_button.clicked()
+    settle(0.05)
+    assert not [t for t in Gtk.Window.list_toplevels() if isinstance(t, AccessibilityDialog)]
+    assert fake_a11y["revoked"] == 0
+
+
+# T-W9
+class FakeKeybinder:
+    def __init__(self, works: bool):
+        self.works = works
+        self.bound = []
+
+    def init(self):
+        pass
+
+    def bind(self, accelerator, handler):
+        self.bound.append(accelerator)
+        return self.works
+
+
+def test_screen_reader_key(make_window, fake_a11y, monkeypatch):
+    win = make_window(3)
+    monkeypatch.setattr(shortcuts, "_keybinder", lambda: None)
+    assert shortcuts.bind_screen_reader(win) == "window"
+
+    keybinder = FakeKeybinder(works=True)
+    monkeypatch.setattr(shortcuts, "_keybinder", lambda: keybinder)
+    assert shortcuts.bind_screen_reader(win) == "global"
+    assert keybinder.bound == ["<Super><Alt>s"]
+    monkeypatch.setattr(shortcuts, "_keybinder", lambda: FakeKeybinder(works=False))
+    assert shortcuts.bind_screen_reader(win) == "window"
+
+    monkeypatch.setattr(acessibilidade, "installed", lambda feature: feature != "leitor")
+    assert shortcuts.bind_screen_reader(win) == "none"
+    monkeypatch.setattr(acessibilidade, "installed", lambda feature: True)
+    monkeypatch.setattr(acessibilidade, "available", lambda: False)
+    assert shortcuts.bind_screen_reader(win) == "none"
+
+
+def test_screen_reader_key_shows_a_banner(make_window, fake_a11y, monkeypatch):
+    win = make_window(3)
+    answers = iter([True, False])
+    toggles = []
+
+    def toggle(on_done):
+        toggles.append(on_done)
+
+    monkeypatch.setattr(acessibilidade, "toggle_reader", toggle)
+    press = shortcuts._Toggle(win)
+    press()
+    press()  # ignored: the first one is still running
+    assert len(toggles) == 1
+    toggles[0](next(answers))
+    assert win._message.get_text() == "Screen reader on. Press Super+Alt+S to turn it off."
+    press()
+    toggles[1](next(answers))
+    assert win._message.get_text() == "Screen reader off."
+    # Nothing is saved and no password is asked.
+    assert fake_a11y["saved"] == [] and fake_a11y["revoked"] == 0

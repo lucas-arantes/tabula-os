@@ -7,7 +7,10 @@
    mode tabula-preparar-pendrive leaves the key out, so the test then copies
    one onto the stick, as a 0.2 stick had it, and the install must ignore it;
    the self-test option tabula.tempo=15 gives the kid account a 15-minute
-   daily limit at first boot.
+   daily limit at first boot. In school mode the self-test option
+   tabula.autoteste.acessibilidade=contraste saves high contrast for the kid
+   account before its first session, after the lab reset, the way the School
+   Center would.
 2. Boots it as a USB stick in a UEFI VM with 2 GB of RAM and an empty 32 GB
    disk, choosing the lab install (kernel option tabula.lab). The installer
    runs unattended and powers off.
@@ -16,8 +19,10 @@
    computer's name, the language (pt-BR), the mode (lab reset in school mode only), the web filter
    and its probe, screen time (off in school mode; on for the kid at home,
    with the warnings client running), Veyon (a student PC with its service
-   running in school mode; off, with no teacher's key, at home) and Tabula's
-   package repository.
+   running in school mode; off, with no teacher's key, at home), Tabula's
+   package repository and accessibility (high contrast on for the kid in
+   school mode, nothing on at home; the voice and the on-screen keyboard
+   installed either way).
 
 Needs qemu-system-x86_64, OVMF, xorriso or bsdtar, sfdisk, mkfs.vfat, mtools
 and openssl.
@@ -46,6 +51,8 @@ PREPARAR = ROOT / "packages/tabula-professor/files/usr/sbin/tabula-preparar-pend
 TEST_PASSWORD = "tabula-teste"
 # The release line (major.minor) is the suite of Tabula's APT repository.
 LINHA = ".".join((ROOT / "VERSION").read_text().strip().split(".")[:2])
+# Accessibility saved for the kid account in school mode (the self-test hook); nothing at home.
+ACESSIBILIDADE_ESCOLA = ("contraste",)
 
 
 def log(message: str) -> None:
@@ -93,7 +100,9 @@ def make_stick(iso: Path, work: Path, sessao: str = "infantil", modo: str = "esc
             # session; at home it does so with the limit (and the text console
             # block) in force.
             f"console=tty0 console=ttyS0,115200 tabula.autoteste tabula.sessao={sessao}"
-            + (" tabula.tempo=15" if modo == "casa" else ""),
+            + (" tabula.tempo=15" if modo == "casa" else "")
+            # Saves high contrast for the kid account (tabula-acessibilidade-aplicar --autoteste).
+            + (f" tabula.autoteste.acessibilidade={','.join(ACESSIBILIDADE_ESCOLA)}" if modo == "escola" else ""),
             str(iso),
         ],
         check=True,
@@ -184,6 +193,8 @@ def checks(report: list[str], session: str, modo: str) -> dict[str, bool]:
     disponivel = [int(m.group(1)) for r in report if (m := re.search(r"^memoria .*disponivel=(\d+)", r))]
     central = f"central modo={modo} contas=infantil laboratorio={'criancas' if modo == 'escola' else 'nenhum'} "
     central += f"filtro=ligado veyon={'aluno' if modo == 'escola' else 'desligado'} linha={LINHA}"
+    acessibilidade = ACESSIBILIDADE_ESCOLA if modo == "escola" else ()
+    salvo = f"criancas:{'+'.join(acessibilidade)}" if acessibilidade else "nenhuma"
     result = {
         f"{session} session started": any(r.startswith(f"sessao-ok alvo={target}") for r in report),
         "named tabula-lab-01": "nome tabula-lab-01" in report,
@@ -208,9 +219,16 @@ def checks(report: list[str], session: str, modo: str) -> dict[str, bool]:
         # filter and screen-time tools.
         "School Center sees home-mode choices": any(
             r.startswith(central + " ")
-            and r.endswith(" semfiltro=nenhuma tempo=" + ("nenhum" if modo == "escola" else "criancas:15"))
+            and r.endswith(
+                " semfiltro=nenhuma tempo="
+                + ("nenhum" if modo == "escola" else "criancas:15")
+                + f" acessibilidade={salvo}"
+            )
             for r in report
         ),
+        # What is saved for the account is on at login, after the lab reset; the voice and the
+        # on-screen keyboard are installed.
+        "accessibility as saved": not boot_test.check_acessibilidade(report, session, acessibilidade, acessibilidade),
     }
     if modo == "escola":
         result |= {
