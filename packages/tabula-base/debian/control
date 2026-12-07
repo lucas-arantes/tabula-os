@@ -13,6 +13,7 @@ Package: tabula-base
 Architecture: all
 # xinput: slick-greeter-enable-tap-to-click runs it at every login screen (so
 # touchpads take a tap as a click there), but slick-greeter does not depend on it.
+# xfce4-terminal: without it, the image got Zutty as its only terminal.
 Depends: fonts-crosextra-caladea,
          fonts-crosextra-carlito,
          fonts-inter,
@@ -33,6 +34,7 @@ Depends: fonts-crosextra-caladea,
          xfce4-power-manager-plugins,
          xfce4-pulseaudio-plugin,
          xfce4-screensaver,
+         xfce4-terminal,
          xfce4-whiskermenu-plugin,
          xinput,
          ${misc:Depends}

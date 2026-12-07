@@ -3,9 +3,10 @@
 # Thunar's custom actions against the Debian packages they come from, in a
 # debian:trixie container (CI, or tests/base/aplicativos.sh --container):
 #
-# 1. each copy keeps every line of the Debian entry and only adds pt-BR text,
-#    X-Tabula-Compartilhada to NotShowIn (in place of any OnlyShowIn; the
-#    Veyon entries add X-Tabula-Casa after it) or a TryExec named in Exec,
+# 1. each copy keeps every line of the Debian entry and only adds or changes
+#    pt-BR text, adds X-Tabula-Compartilhada to NotShowIn (in place of any
+#    OnlyShowIn; the Veyon entries add X-Tabula-Casa after it), a TryExec
+#    named in Exec, or NoDisplay=true in the entries listed as duplicates,
 #    and passes desktop-file-validate;
 # 2. with the variables 40tabula-xdg (and the Fundamental session) set, the
 #    Whisker menu's two menus, loaded with garcon as Whisker does, hide the
@@ -43,7 +44,7 @@ BASE=$ROOT/packages/tabula-base/files
 COPIAS=$BASE/usr/share/tabula/aplicativos/applications
 # The packages whose entries Tabula copies, and the ones that ship the
 # settings menu and Thunar's actions.
-PACOTES="tuxtype thonny veyon-master veyon-configurator x11vnc zutty lightdm-settings
+PACOTES="tuxtype thonny veyon-master veyon-configurator x11vnc xfce4-terminal lightdm-settings
 nm-connection-editor systemsettings system-config-printer blueman tuxpaint-config
 xfce4-session xfce4-settings thunar-data"
 
@@ -112,6 +113,8 @@ OCULTA = "X-Tabula-Compartilhada;"
 # Veyon stays off in home mode: only its entries are hidden there too.
 CASA = "X-Tabula-Casa;"
 SO_ESCOLA = {"veyon-master.desktop", "veyon-configurator.desktop"}
+# Entries hidden from everyone because another entry opens the same program.
+DUPLICADAS = {"xfce4-terminal-emulator.desktop"}
 erro = False
 for nome in sorted(os.listdir(copias)):
     original = os.path.join(debian, nome)
@@ -144,10 +147,18 @@ for nome in sorted(os.listdir(copias)):
                 restante.append(linha[: -len(OCULTA)])
         elif linha.startswith("TryExec=") and linha[8:] in execs:
             continue
+        elif linha == "NoDisplay=true" and nome in DUPLICADAS:
+            continue
         else:
             restante.append(linha)
     if oculta:
         deb = [l for l in deb if not l.startswith("OnlyShowIn=")]
+    # pt-BR text may be replaced, not only added.
+    deb = [l for l in deb if not TRADUCAO.match(l)]
+    restante = [l for l in restante if not TRADUCAO.match(l)]
+    if nome in DUPLICADAS and "NoDisplay=true" not in nossa:
+        print(f"{nome}: entrada duplicada sem NoDisplay=true")
+        erro = True
     if restante != deb:
         print(f"{nome}: difere do Debian além das linhas do Tabula:")
         for l in sorted(set(restante) ^ set(deb)):
@@ -243,6 +254,17 @@ for id in $OCULTAS tabula-central.desktop; do
     cut -f1 /tmp/whisker-professor | grep -qx "$id" || falha "$id não aparece no menu do professor"
 done
 grep -q 'XDG_CURRENT_DESKTOP=XFCE:X-Tabula-Compartilhada ' /tmp/whisker-medio || falha "XDG_CURRENT_DESKTOP de alunos-medio"
+# One terminal in the menu: Xfce's, as "Terminal". The Fundamental menu lists
+# only its own apps, so it has none.
+for conta in medio professor; do
+    grep -qP '^xfce4-terminal\.desktop\tTerminal\t' /tmp/whisker-$conta || falha "o menu de $conta não tem o Terminal"
+    for id in xfce4-terminal-emulator.desktop zutty.desktop; do
+        if cut -f1 /tmp/whisker-$conta | grep -qx "$id"; then falha "$id aparece no menu de $conta"; fi
+    done
+done
+for id in xfce4-terminal.desktop xfce4-terminal-emulator.desktop zutty.desktop; do
+    if cut -f1 /tmp/whisker-fundamental | grep -qx "$id"; then falha "$id aparece no menu de alunos-fundamental"; fi
+done
 
 # The settings manager: the shared accounts' copy of its menu leaves out the
 # same tools and the Central, and keeps the student's own desktop settings.
@@ -344,7 +366,8 @@ for arquivo in menus:
         if not caminho.startswith("/usr/share/tabula/aplicativos/") or (nome, comentario) != esperado:
             print(f"{os.path.basename(arquivo)}: {id_} mostra {nome!r} {comentario!r} de {caminho}")
             erro = True
-faltam = set(os.listdir(copias)) - vistos
+# A duplicate entry is hidden everywhere (NoDisplay=true).
+faltam = set(os.listdir(copias)) - vistos - {"xfce4-terminal-emulator.desktop"}
 if faltam:
     print("cópias em nenhum menu:", " ".join(sorted(faltam)))
     erro = True
