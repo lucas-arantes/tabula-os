@@ -1,0 +1,10 @@
+#!/bin/sh
+# Stops the build when an optional program group (tabula-extras-*) is in the
+# image: they are downloads the adult chooses in the Central da Escola
+# (tabula-conteudo), and tools/build-iso.sh leaves them out of packages.chroot.
+set -e
+achados=$(dpkg-query -W -f '${Package} ${Status}\n' 'tabula-extras-*' 2>/dev/null | awk '$4 == "installed" { print $1 }' | xargs)
+if [ -n "$achados" ]; then
+    echo "Tabula: optional program groups in the image: $achados" >&2
+    exit 1
+fi

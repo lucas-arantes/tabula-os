@@ -60,7 +60,13 @@ lb clean >/dev/null 2>&1 || true
 rm -rf auto config
 cp -a "$ROOT/iso/auto" "$ROOT/iso/config" .
 mkdir -p config/packages.chroot
-cp "$OUT"/debs/*.deb config/packages.chroot/
+# live-build installs every package in packages.chroot. The tabula-extras-*
+# groups are optional downloads from Tabula's repository (tabula-conteudo),
+# not part of the image.
+for deb in "$OUT"/debs/*.deb; do
+    case "$(basename "$deb")" in tabula-extras-*) continue ;; esac
+    cp "$deb" config/packages.chroot/
+done
 
 echo "==> Tabula $TABULA_VERSAO"
 lb config
