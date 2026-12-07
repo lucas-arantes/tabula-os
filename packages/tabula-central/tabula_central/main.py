@@ -14,7 +14,17 @@ DATA_DIRS = (
     Path(__file__).resolve().parent.parent / "data",
 )
 THEME_COLORS = Path(os.environ.get("TABULA_TEMA_CORES", "/usr/share/tabula/tema/cores.css"))
-PAGINAS = ("contas", "laboratorio", "filtro", "tempo", "acessibilidade", "atualizacoes", "veyon", "relatorio")
+PAGINAS = (
+    "contas",
+    "laboratorio",
+    "filtro",
+    "tempo",
+    "acessibilidade",
+    "conteudos",
+    "atualizacoes",
+    "veyon",
+    "relatorio",
+)
 
 
 def _carregar_css(Gtk) -> None:  # noqa: N803 (the Gtk module, imported late)
@@ -37,6 +47,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--resumo", action="store_true", help="print a one-line summary of the settings and exit")
     parser.add_argument("--relatorio", action="store_true", help="print the problem report and exit")
     parser.add_argument("--pagina", choices=PAGINAS, help="open on this page")
+    parser.add_argument("--oferta", action="store_true", help="offer the optional extras once (autostart)")
     parser.add_argument("--raiz", default="/", help=argparse.SUPPRESS)
     parser.add_argument("--version", action="version", version=__version__)
     args = parser.parse_args(argv)
@@ -48,6 +59,9 @@ def main(argv: list[str] | None = None) -> int:
     if args.relatorio:
         sys.stdout.write(relatorio.gerar(raiz))
         return 0
+
+    if args.oferta:
+        return _oferta(raiz)
 
     import gi
 
@@ -70,6 +84,45 @@ def main(argv: list[str] | None = None) -> int:
 
     aplicacao.connect("activate", ativar)
     return aplicacao.run([sys.argv[0]])
+
+
+def _oferta(raiz: Path) -> int:
+    """At login: offers the extras once, when online. Opens the Central's Extras page on yes."""
+    from . import oferta
+
+    casa = Path.home()
+    if not oferta.a_oferecer(raiz, casa, oferta.grupos_do_usuario()) or not oferta.esperar_internet():
+        return 0
+    itens = oferta.a_oferecer(raiz, casa, oferta.grupos_do_usuario())
+    if not itens:
+        return 0
+
+    import gi
+
+    gi.require_version("Gtk", "3.0")
+    from gi.repository import Gtk
+
+    from .i18n import _
+
+    _carregar_css(Gtk)
+    dialogo = Gtk.MessageDialog(message_type=Gtk.MessageType.QUESTION, buttons=Gtk.ButtonsType.NONE)
+    dialogo.set_title(_("Recommended extras"))
+    dialogo.set_property("text", _("Recommended extras for this computer"))
+    nomes = "\n".join(f"• {i.nome}" for i in itens)
+    dialogo.format_secondary_text(
+        _(
+            "This computer is online and can get optional reading and programs:\n{nomes}\n\nNothing is "
+            "installed unless you choose. They are also in the School Center, under Extras."
+        ).format(nomes=nomes)
+    )
+    dialogo.add_buttons(_("Not now"), Gtk.ResponseType.CANCEL, _("See the extras"), Gtk.ResponseType.OK)
+    dialogo.set_default_response(Gtk.ResponseType.CANCEL)
+    resposta = dialogo.run()
+    dialogo.destroy()
+    oferta.marcar(casa)
+    if resposta == Gtk.ResponseType.OK:
+        os.execvp("tabula-central", ["tabula-central", "--pagina", "conteudos"])
+    return 0
 
 
 if __name__ == "__main__":

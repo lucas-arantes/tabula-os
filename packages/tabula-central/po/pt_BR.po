@@ -514,3 +514,124 @@ msgstr "Não deu para salvar o relatório: {erro}"
 #, python-brace-format
 msgid "Report saved as {arquivo}."
 msgstr "Relatório salvo em {arquivo}."
+
+msgid "Extras"
+msgstr "Extras"
+
+msgid "Extras are not installed on this computer."
+msgstr "Os extras não estão instalados neste computador."
+
+msgid "Optional reading and programs that do not come with Tabula. Nothing is installed until you choose, and each one needs internet to download."
+msgstr "Leituras e programas opcionais que não vêm com o Tabula. Nada é instalado até você escolher, e cada um precisa de internet para baixar."
+
+msgid "Progress"
+msgstr "Andamento"
+
+msgid "Reading"
+msgstr "Leitura"
+
+msgid "Programs"
+msgstr "Programas"
+
+msgid "the adult"
+msgstr "o adulto"
+
+#, python-brace-format
+msgid "About {megas} MB"
+msgstr "Cerca de {megas} MB"
+
+#, python-brace-format
+msgid "In the menu of: {quem}"
+msgstr "Aparece no menu de: {quem}"
+
+#, python-brace-format
+msgid "Licence: {licenca}"
+msgstr "Licença: {licenca}"
+
+msgid "Installed."
+msgstr "Instalado."
+
+#, python-brace-format
+msgid "Remove {nome}"
+msgstr "Remover {nome}"
+
+msgid "Install"
+msgstr "Instalar"
+
+#, python-brace-format
+msgid "Install {nome}"
+msgstr "Instalar {nome}"
+
+msgid "Install from a file…"
+msgstr "Instalar de um arquivo…"
+
+#, python-brace-format
+msgid "Install {nome} from a file"
+msgstr "Instalar {nome} de um arquivo"
+
+#, python-brace-format
+msgid "{nome} is installed."
+msgstr "Instalação concluída: {nome}."
+
+#, python-brace-format
+msgid "Choose the file for {nome}"
+msgstr "Escolha o arquivo de {nome}"
+
+msgid "Kiwix files (.zim)"
+msgstr "Arquivos do Kiwix (.zim)"
+
+#, python-brace-format
+msgid "Remove {nome}?"
+msgstr "Remover {nome}?"
+
+msgid "It leaves this computer for every account. You can install it again later."
+msgstr "O item sai deste computador para todas as contas. Dá para instalar de novo depois."
+
+#, python-brace-format
+msgid "{nome} was removed."
+msgstr "Remoção concluída: {nome}."
+
+msgid "Waiting for the administrator password…"
+msgstr "Esperando a senha de administrador…"
+
+msgid "Getting ready…"
+msgstr "Preparando…"
+
+msgid "Downloading…"
+msgstr "Baixando…"
+
+msgid "Copying…"
+msgstr "Copiando…"
+
+msgid "Checking the download…"
+msgstr "Conferindo o arquivo…"
+
+msgid "Installing…"
+msgstr "Instalando…"
+
+msgid "Done."
+msgstr "Pronto."
+
+msgid "Recommended extras"
+msgstr "Extras recomendados"
+
+msgid "Recommended extras for this computer"
+msgstr "Extras recomendados para este computador"
+
+#, python-brace-format
+msgid ""
+"This computer is online and can get optional reading and programs:\n"
+"{nomes}\n"
+"\n"
+"Nothing is installed unless you choose. They are also in the School Center, under Extras."
+msgstr ""
+"Este computador está na internet e pode receber leituras e programas opcionais:\n"
+"{nomes}\n"
+"\n"
+"Nada é instalado sem você escolher. Eles também ficam na Central da Escola, em Extras."
+
+msgid "Not now"
+msgstr "Agora não"
+
+msgid "See the extras"
+msgstr "Ver os extras"

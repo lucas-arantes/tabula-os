@@ -64,7 +64,11 @@ def registro(monkeypatch: pytest.MonkeyPatch) -> dict:
         feito["confirmacoes"].append((pergunta, detalhe, botao))
         return True
 
+    def executar_com_progresso(self, argumentos, sucesso):
+        feito["chamadas"].append(list(argumentos))
+
     monkeypatch.setattr(CentralWindow, "_executar", executar)
+    monkeypatch.setattr(CentralWindow, "_executar_com_progresso", executar_com_progresso)
     monkeypatch.setattr(CentralWindow, "_confirmar", confirmar)
     return feito
 
@@ -484,7 +488,17 @@ def test_screen_time_page_follows_the_account_list(app, registro, tmp_path: Path
     j.destroy()
 
 
-TODAS = ["contas", "laboratorio", "filtro", "tempo", "acessibilidade", "atualizacoes", "veyon", "relatorio"]
+TODAS = [
+    "contas",
+    "laboratorio",
+    "filtro",
+    "tempo",
+    "acessibilidade",
+    "conteudos",
+    "atualizacoes",
+    "veyon",
+    "relatorio",
+]
 SEM_VEYON = [nome for nome in TODAS if nome != "veyon"]
 
 
@@ -503,6 +517,7 @@ TITULOS = {
     "filtro": "Website filter",
     "tempo": "Screen time",
     "acessibilidade": "Accessibility",
+    "conteudos": "Extras",
     "atualizacoes": "Updates",
     "veyon": "Classroom (Veyon)",
     "relatorio": "Report a problem",
@@ -883,3 +898,84 @@ def test_accessibility_title_fits_the_sidebar(app, registro, tmp_path: Path) -> 
     largura = layout.get_pixel_size()[0]
     assert largura <= disponivel, (largura, disponivel)
     j.destroy()
+
+
+CATALOGO = {
+    "itens": [
+        {
+            "id": "wikipedia",
+            "tipo": "zim",
+            "nome": "Wikipédia (sem internet)",
+            "descricao": "Os artigos mais lidos.",
+            "familia": "wikipedia_pt_top_mini",
+            "pasta": "wikipedia",
+            "arquivo": "wikipedia_pt_top_mini_2026-10.zim",
+            "sha256": "0" * 64,
+            "tamanho": 152962448,
+            "licenca": "CC BY-SA 4.0",
+            "perfis": ["fundamental", "medio", "adulto"],
+        },
+        {
+            "id": "programas-criar",
+            "tipo": "pacote",
+            "pacote": "tabula-extras-criar",
+            "nome": "Criar",
+            "descricao": "Audacity, Drawing e MuseScore.",
+            "tamanho": 62914560,
+            "perfis": ["medio", "adulto"],
+        },
+    ]
+}
+
+
+def montar_extras(raiz: Path, *, wikipedia: bool = False, criar: bool = False) -> Path:
+    montar(raiz, "escola")
+    import json
+
+    escrever(raiz, estado.CONTEUDO_CATALOGO, json.dumps(CATALOGO))
+    if wikipedia:
+        escrever(raiz, f"{estado.CONTEUDO_ZIM}/wikipedia.zim", "zim")
+    if criar:
+        escrever(raiz, estado.DPKG_STATUS, "Package: tabula-extras-criar\nStatus: install ok installed\nVersion: 1\n")
+    return raiz
+
+
+def test_extras_page_without_the_package(app, registro, tmp_path: Path) -> None:
+    j = janela(app, montar(tmp_path, "escola"))
+    assert "conteudos" in j.paginas_mostradas()
+    assert Pagina(j, "conteudos").tem_texto("Extras are not installed on this computer.")
+
+
+def test_extras_page_lists_reading_and_programs(app, registro, tmp_path: Path) -> None:
+    j = janela(app, montar_extras(tmp_path))
+    pagina = Pagina(j, "conteudos")
+    assert pagina.tem_texto("Wikipédia (sem internet)") and pagina.tem_texto("Criar")
+    # Who sees each one, by the account names of this mode; the size in MB.
+    assert pagina.tem_texto("In the menu of: Alunos do Fundamental, Alunos do Médio, the adult")
+    assert pagina.tem_texto("About 146 MB")
+    abas = [w for w in pagina.todos if isinstance(w, Gtk.Stack) and w.get_child_by_name("programas")]
+    assert len(abas) == 1 and abas[0].get_visible_child_name() == "conteudos"
+    pagina.botao("Install Wikipédia (sem internet)").clicked()
+    pagina.botao("Install Criar").clicked()
+    assert registro["chamadas"] == [["conteudo", "instalar", "wikipedia"], ["conteudo", "instalar", "programas-criar"]]
+    assert pagina.botoes("Install Wikipédia (sem internet) from a file")
+    assert not pagina.botoes("Install Criar from a file"), "programs only come from the internet"
+
+
+def test_extras_installed_can_be_removed(app, registro, tmp_path: Path) -> None:
+    j = janela(app, montar_extras(tmp_path, wikipedia=True, criar=True))
+    pagina = Pagina(j, "conteudos")
+    assert not pagina.botoes("Install Wikipédia (sem internet)")
+    pagina.botao("Remove Wikipédia (sem internet)").clicked()
+    pagina.botao("Remove Criar").clicked()
+    assert registro["chamadas"] == [["conteudo", "remover", "wikipedia"], ["conteudo", "remover", "programas-criar"]]
+    assert [c[0] for c in registro["confirmacoes"]] == ["Remove Wikipédia (sem internet)?", "Remove Criar?"]
+
+
+def test_extras_tab_survives_a_rebuild(app, registro, tmp_path: Path) -> None:
+    j = janela(app, montar_extras(tmp_path))
+    abas = [w for w in Pagina(j, "conteudos").todos if isinstance(w, Gtk.Stack) and w.get_child_by_name("programas")]
+    abas[0].set_visible_child_name("programas")
+    j.recarregar()
+    abas = [w for w in Pagina(j, "conteudos").todos if isinstance(w, Gtk.Stack) and w.get_child_by_name("programas")]
+    assert abas[0].get_visible_child_name() == "programas"

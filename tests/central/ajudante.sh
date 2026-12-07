@@ -24,7 +24,7 @@ export LC_ALL=C.UTF-8
 AJUDANTE=$ROOT/packages/tabula-central/data/ajudante
 cd "$ROOT"
 FERRAMENTAS=(tabula-configurar tabula-filtro-aplicar tabula-filtro-listas tabula-tempo-aplicar
-    tabula-laboratorio-restaurar tabula-acessibilidade-aplicar)
+    tabula-laboratorio-restaurar tabula-acessibilidade-aplicar tabula-conteudo)
 
 stub() {
     cat >"/usr/sbin/$1" <<'EOF'
@@ -267,6 +267,27 @@ saida=$?
 set -e
 chamadas=$(cat /tmp/chamadas)
 espera_erro "sem root" 1 "precisa rodar como administrador"
+
+# Optional content and programs (tabula-conteudo): ids only, and a file only
+# with a full path, for "instalar".
+rodar conteudo instalar wikipedia
+espera "conteudo instalar" 0 "tabula-conteudo [instalar] [wikipedia]"
+rodar conteudo remover programas-criar
+espera "conteudo remover" 0 "tabula-conteudo [remover] [programas-criar]"
+rodar conteudo instalar wikipedia --de "/media/pendrive/wikipedia pt.zim"
+espera "conteudo instalar --de" 0 "tabula-conteudo [instalar] [wikipedia] [--de] [/media/pendrive/wikipedia pt.zim]"
+rodar conteudo instalar "../wikipedia"
+espera_erro "conteudo id com barra" 1 "nome de conteúdo inválido"
+rodar conteudo instalar --de
+espera_erro "conteudo opção no lugar do id" 1 "nome de conteúdo inválido"
+rodar conteudo remover wikipedia --de /tmp/x.zim
+espera_erro "conteudo remover com arquivo" 1 "uso: conteudo"
+rodar conteudo instalar wikipedia --de x.zim
+espera_erro "conteudo arquivo sem caminho completo" 1 "caminho completo"
+rodar conteudo instalar wikipedia --de "$(printf '/tmp/a\nb.zim')"
+espera "conteudo arquivo com duas linhas" 3 "" "O nome do arquivo tem mais de uma linha."
+rodar conteudo apagar wikipedia
+espera_erro "conteudo ação desconhecida" 1 "uso: conteudo"
 
 if [ "$falhas" -ne 0 ]; then
     echo "ajudante.sh: houve falhas" >&2

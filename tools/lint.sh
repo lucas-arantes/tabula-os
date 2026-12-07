@@ -27,10 +27,11 @@ fi
 
 step "python (ruff, pytest)"
 # The apps' entry scripts have no .py extension, so ruff needs their names.
-python=(packages tests tools design packages/tabula-central/tabula-central packages/tabula-lancador/tabula-lancador)
+python=(packages tests tools design packages/tabula-central/tabula-central packages/tabula-lancador/tabula-lancador
+    packages/tabula-conteudo/files/usr/sbin/tabula-conteudo)
 ruff check "${python[@]}" || fail ruff
 ruff format --check "${python[@]}" || fail "ruff format"
-for app in tabula-lancador tabula-central tabula-tema tabula-vlibras; do
+for app in tabula-lancador tabula-central tabula-tema tabula-vlibras tabula-conteudo; do
     [ -d "packages/$app/tests" ] || continue
     (cd "packages/$app" && python3 -m pytest -q -p no:cacheprovider tests) || fail "pytest $app"
 done
@@ -139,6 +140,29 @@ fi
 if grep -rnwE 'contrib|b43-fwcutter|firmware-b43(legacy)?-installer' iso/config/archives iso/config/package-lists; then
     fail "iso/config: contrib or the b43 firmware installers are back"
 fi
+
+step "extras (tabula-conteudo, tabula-extras)"
+python3 - <<'PY' || fail "extras catalog"
+import json, re
+cat = json.load(open("packages/tabula-conteudo/files/usr/share/tabula/conteudo/catalogo.json", encoding="utf-8"))
+extras = open("packages/tabula-extras/debian/control", encoding="utf-8").read()
+pacotes = set(re.findall(r"^Package: (\S+)$", extras, re.M))
+fundamental = open("packages/tabula-fundamental/files/etc/xdg/xdg-tabula-fundamental/menus/xfce-applications.menu",
+                   encoding="utf-8").read()
+usados = set()
+for i in cat["itens"]:
+    if i["tipo"] == "pacote":
+        assert i["pacote"] in pacotes, f"catalog: {i['pacote']} is not in tabula-extras"
+        usados.add(i["pacote"])
+    else:
+        entrada = f"tabula-conteudo-{i['id']}.desktop"
+        open(f"packages/tabula-conteudo/files/usr/share/applications/{entrada}", encoding="utf-8")
+        assert ("fundamental" in i["perfis"]) == (f"<Filename>{entrada}</Filename>" in fundamental), \
+            f"catalog: {i['id']} and the Fundamental menu disagree"
+assert usados == pacotes, f"tabula-extras packages missing from the catalog: {pacotes - usados}"
+assert "<MergeDir>/usr/share/tabula/menus/fundamental.d</MergeDir>" in fundamental, "Fundamental menu: no MergeDir"
+print(f"{len(cat['itens'])} extras ok")
+PY
 
 step "version"
 python3 tools/versao.py --check || fail version

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import datetime as dt
+import json
 import os
 from collections.abc import Callable
 from pathlib import Path
@@ -84,6 +85,10 @@ class CentralWindow(Gtk.ApplicationWindow):
         self._relatorio_texto = ""
         # What is typed in each website list's field, by list, so a page rebuild keeps it.
         self._rascunhos: dict[str, str] = {}
+        # The Extras page's tab, kept across rebuilds.
+        self._aba_extras = "conteudos"
+        # The Extras page's progress bar while something installs.
+        self._progresso: Gtk.ProgressBar | None = None
 
         cabecalho = Gtk.HeaderBar(title=_("School Center"), show_close_button=True)
         cabecalho.set_subtitle(_("Settings for the adult who looks after this computer"))
@@ -103,6 +108,7 @@ class CentralWindow(Gtk.ApplicationWindow):
             ("filtro", _("Website filter"), self._pagina_filtro),
             ("tempo", _("Screen time"), self._pagina_tempo),
             ("acessibilidade", _("Accessibility"), self._pagina_acessibilidade),
+            ("conteudos", _("Extras"), self._pagina_conteudos),
             ("atualizacoes", _("Updates"), self._pagina_atualizacoes),
             ("veyon", _("Classroom (Veyon)"), self._pagina_veyon),
             ("relatorio", _("Report a problem"), self._pagina_relatorio),
@@ -203,24 +209,106 @@ class CentralWindow(Gtk.ApplicationWindow):
             except GLib.Error as erro:
                 saida = erro.message
             codigo = proc.get_exit_status() if proc.get_if_exited() else -1
-            if codigo == 0:
-                self._avisar(sucesso, Gtk.MessageType.INFO)
-            elif codigo in PKEXEC_CANCELADO:
-                self._avisar(_("Nothing changed: the administrator password was not typed."), Gtk.MessageType.WARNING)
-            elif codigo == RECUSADO:
-                ultima = (saida or "").strip().splitlines()[-1:] or [""]
-                self._avisar(_("Nothing changed: {detalhe}").format(detalhe=ultima[0]), Gtk.MessageType.WARNING)
-            else:
-                ultima = (saida or "").strip().splitlines()[-1:] or [""]
-                self._avisar(
-                    _("Something went wrong and nothing may have changed. {detalhe}").format(detalhe=ultima[0]),
-                    Gtk.MessageType.ERROR,
-                )
+            self._relatar(codigo, saida or "", sucesso)
             if depois is not None:
                 depois(codigo)
             self.recarregar()
 
         processo.communicate_utf8_async(None, None, terminou)
+
+    def _relatar(self, codigo: int, saida: str, sucesso: str) -> None:
+        """Shows the helper's result: its last line says why when nothing changed."""
+        ultima = saida.strip().splitlines()[-1:] or [""]
+        if codigo == 0:
+            self._avisar(sucesso, Gtk.MessageType.INFO)
+        elif codigo in PKEXEC_CANCELADO:
+            self._avisar(_("Nothing changed: the administrator password was not typed."), Gtk.MessageType.WARNING)
+        elif codigo == RECUSADO:
+            self._avisar(_("Nothing changed: {detalhe}").format(detalhe=ultima[0]), Gtk.MessageType.WARNING)
+        else:
+            self._avisar(
+                _("Something went wrong and nothing may have changed. {detalhe}").format(detalhe=ultima[0]),
+                Gtk.MessageType.ERROR,
+            )
+
+    def _executar_com_progresso(self, argumentos: list[str], sucesso: str) -> None:
+        """Like _executar, for tabula-conteudo: its JSON lines on stdout move the progress bar."""
+        if self._ocupado:
+            return
+        self._ocupado = True
+        try:
+            processo = Gio.Subprocess.new(
+                ["pkexec", AJUDANTE, *argumentos],
+                Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_PIPE,
+            )
+        except GLib.Error as erro:
+            self._ocupado = False
+            self._avisar(_("Could not ask for the password: {erro}").format(erro=erro.message), Gtk.MessageType.ERROR)
+            return
+        self._mostrar_progresso({"etapa": "esperando"})
+        linhas = Gio.DataInputStream.new(processo.get_stdout_pipe())
+        erros = Gio.DataInputStream.new(processo.get_stderr_pipe())
+        texto_erro: list[str] = []
+
+        def ler_erro(fluxo: Gio.DataInputStream, resultado: Gio.AsyncResult) -> None:
+            try:
+                linha, _tamanho = fluxo.read_line_finish_utf8(resultado)
+            except GLib.Error:
+                linha = None
+            if linha is not None:
+                texto_erro.append(linha)
+                fluxo.read_line_async(GLib.PRIORITY_DEFAULT, None, ler_erro)
+
+        def ler(fluxo: Gio.DataInputStream, resultado: Gio.AsyncResult) -> None:
+            try:
+                linha, _tamanho = fluxo.read_line_finish_utf8(resultado)
+            except GLib.Error:
+                linha = None
+            if linha is None:
+                processo.wait_async(None, terminou)
+                return
+            try:
+                self._mostrar_progresso(json.loads(linha))
+            except (ValueError, TypeError, AttributeError):
+                pass
+            fluxo.read_line_async(GLib.PRIORITY_DEFAULT, None, ler)
+
+        def terminou(proc: Gio.Subprocess, resultado: Gio.AsyncResult) -> None:
+            try:
+                proc.wait_finish(resultado)
+            except GLib.Error:
+                pass
+            self._ocupado = False
+            self._progresso = None
+            codigo = proc.get_exit_status() if proc.get_if_exited() else -1
+            self._relatar(codigo, "\n".join(texto_erro), sucesso)
+            self.recarregar()
+
+        erros.read_line_async(GLib.PRIORITY_DEFAULT, None, ler_erro)
+        linhas.read_line_async(GLib.PRIORITY_DEFAULT, None, ler)
+
+    def _mostrar_progresso(self, passo: dict) -> None:
+        barra = self._progresso
+        if barra is None:
+            return
+        etapa = passo.get("etapa", "")
+        feito, total = passo.get("feito", 0), passo.get("total", 0)
+        textos = {
+            "esperando": _("Waiting for the administrator password…"),
+            "preparando": _("Getting ready…"),
+            "baixando": _("Downloading…"),
+            "copiando": _("Copying…"),
+            "conferindo": _("Checking the download…"),
+            "instalando": _("Installing…"),
+            "pronto": _("Done."),
+        }
+        barra.set_show_text(True)
+        if total:
+            barra.set_fraction(min(1.0, feito / total))
+            barra.set_text(f"{textos.get(etapa, etapa)} {feito * 100 // total}%")
+        else:
+            barra.pulse()
+            barra.set_text(textos.get(etapa, etapa))
 
     # Pages
 
@@ -937,6 +1025,131 @@ class CentralWindow(Gtk.ApplicationWindow):
             linha.pack_end(chave, False, False, 0)
             lista.add(linha)
         caixa.pack_start(lista, False, False, 0)
+
+    def _pagina_conteudos(self, caixa: Gtk.Box) -> None:
+        itens = estado.conteudos(self._raiz)
+        if itens is None:
+            caixa.pack_start(_rotulo(_("Extras are not installed on this computer.")), False, False, 0)
+            return
+        caixa.pack_start(
+            _rotulo(
+                _(
+                    "Optional reading and programs that do not come with Tabula. Nothing is installed until you "
+                    "choose, and each one needs internet to download."
+                )
+            ),
+            False,
+            False,
+            0,
+        )
+        self._progresso = None
+        progresso = Gtk.ProgressBar(no_show_all=True)
+        progresso.get_accessible().set_name(_("Progress"))
+        caixa.pack_start(progresso, False, False, 0)
+
+        abas = Gtk.Stack(transition_type=Gtk.StackTransitionType.NONE, homogeneous=False)
+        seletor = Gtk.StackSwitcher(stack=abas, halign=Gtk.Align.START)
+        caixa.pack_start(seletor, False, False, 0)
+        caixa.pack_start(abas, False, False, 0)
+        nomes = self._nomes_perfis()
+        for aba, titulo, tipo in (
+            ("conteudos", _("Reading"), "zim"),
+            ("programas", _("Programs"), "pacote"),
+        ):
+            lista = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+            for item in (i for i in itens if i.tipo == tipo):
+                lista.pack_start(self._linha_conteudo(item, nomes, progresso), False, False, 0)
+            abas.add_titled(lista, aba, titulo)
+        abas.show_all()
+        abas.set_visible_child_name(self._aba_extras)
+        abas.connect(
+            "notify::visible-child-name", lambda pilha, _p: setattr(self, "_aba_extras", pilha.get_visible_child_name())
+        )
+
+    def _nomes_perfis(self) -> dict[str, str]:
+        """Who sees an extra in the menu, by catalog profile id, in this computer's mode."""
+        modo_atual = estado.modo(self._raiz)
+        nomes = {p.id: p.nome(modo_atual) for p in estado.perfis(self._raiz, self._usuario_existe)}
+        nomes["adulto"] = _("the adult")
+        return nomes
+
+    def _linha_conteudo(self, item: estado.Conteudo, nomes: dict[str, str], progresso: Gtk.ProgressBar) -> Gtk.Widget:
+        linha = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+        linha.pack_start(_rotulo(f"<b>{GLib.markup_escape_text(item.nome)}</b>", markup=True), False, False, 0)
+        linha.pack_start(_rotulo(item.descricao), False, False, 0)
+        megas = max(1, round(item.tamanho / (1024 * 1024)))
+        detalhes = [_("About {megas} MB").format(megas=megas)]
+        quem = [nomes[p] for p in item.perfis if p in nomes]
+        if quem:
+            detalhes.append(_("In the menu of: {quem}").format(quem=", ".join(quem)))
+        if item.licenca:
+            detalhes.append(_("Licence: {licenca}").format(licenca=item.licenca))
+        linha.pack_start(_rotulo(" · ".join(detalhes), "detalhe"), False, False, 0)
+
+        botoes = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        if item.instalado:
+            botoes.pack_start(_rotulo(_("Installed."), "detalhe"), False, False, 0)
+            remover = Gtk.Button(label=_("Remove"))
+            remover.get_accessible().set_name(_("Remove {nome}").format(nome=item.nome))
+            remover.connect("clicked", lambda _b: self._remover_conteudo(item, progresso))
+            botoes.pack_start(remover, False, False, 0)
+        else:
+            instalar = Gtk.Button(label=_("Install"))
+            instalar.get_accessible().set_name(_("Install {nome}").format(nome=item.nome))
+            instalar.connect("clicked", lambda _b: self._instalar_conteudo(item, progresso))
+            botoes.pack_start(instalar, False, False, 0)
+            if item.tipo == "zim":
+                arquivo = Gtk.Button(label=_("Install from a file…"))
+                arquivo.get_accessible().set_name(_("Install {nome} from a file").format(nome=item.nome))
+                arquivo.connect("clicked", lambda _b: self._instalar_de_arquivo(item, progresso))
+                botoes.pack_start(arquivo, False, False, 0)
+        linha.pack_start(botoes, False, False, 0)
+        return linha
+
+    def _iniciar_progresso(self, progresso: Gtk.ProgressBar) -> None:
+        self._progresso = progresso
+        progresso.set_fraction(0)
+        progresso.show()
+
+    def _instalar_conteudo(self, item: estado.Conteudo, progresso: Gtk.ProgressBar) -> None:
+        if self._ocupado:
+            return
+        self._iniciar_progresso(progresso)
+        self._executar_com_progresso(
+            ["conteudo", "instalar", item.id], _("{nome} is installed.").format(nome=item.nome)
+        )
+
+    def _instalar_de_arquivo(self, item: estado.Conteudo, progresso: Gtk.ProgressBar) -> None:
+        if self._ocupado:
+            return
+        escolha = Gtk.FileChooserNative.new(
+            _("Choose the file for {nome}").format(nome=item.nome), self, Gtk.FileChooserAction.OPEN, None, None
+        )
+        filtro = Gtk.FileFilter()
+        filtro.set_name(_("Kiwix files (.zim)"))
+        filtro.add_pattern("*.zim")
+        escolha.add_filter(filtro)
+        resposta = escolha.run()
+        caminho = escolha.get_filename()
+        escolha.destroy()
+        if resposta != Gtk.ResponseType.ACCEPT or not caminho:
+            return
+        self._iniciar_progresso(progresso)
+        self._executar_com_progresso(
+            ["conteudo", "instalar", item.id, "--de", caminho], _("{nome} is installed.").format(nome=item.nome)
+        )
+
+    def _remover_conteudo(self, item: estado.Conteudo, progresso: Gtk.ProgressBar) -> None:
+        if self._ocupado:
+            return
+        if not self._confirmar(
+            _("Remove {nome}?").format(nome=item.nome),
+            _("It leaves this computer for every account. You can install it again later."),
+            _("Remove"),
+        ):
+            return
+        self._iniciar_progresso(progresso)
+        self._executar_com_progresso(["conteudo", "remover", item.id], _("{nome} was removed.").format(nome=item.nome))
 
     def _pagina_atualizacoes(self, caixa: Gtk.Box) -> None:
         linha = estado.linha(self._raiz)

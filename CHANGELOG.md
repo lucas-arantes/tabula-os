@@ -6,6 +6,7 @@ O Tabula segue o [Versionamento Semântico 2.0.0](https://semver.org/lang/pt-BR/
 
 ### Novidades
 
+- Página Extras na Central da Escola, com leituras e programas que não vêm no Tabula: a Wikipédia em português sem internet (cerca de 150 MB, servida pelo próprio computador e aberta no Firefox) e grupos de programas para o professor, para criar, para programar e para ciências. Nada é instalado sem o adulto escolher. Na primeira entrada do adulto com internet, uma janela mostra essa lista uma vez. A Wikipédia também pode ser instalada a partir de um arquivo num pendrive.
 - A Central da Escola reúne numa janela as tarefas do adulto: modo escola ou casa, criar contas, guardar o modelo do laboratório, ligar e desligar o filtro de sites, acompanhar as atualizações e salvar um relatório para quem ajuda com os computadores. Ela fica no menu da conta do adulto e pede a senha só para mudanças.
 - Guia "Primeira aula com o Tabula" para professores, com três planos de aula para a Educação Infantil e o 1º ano: contar com o GCompris, desenhar no Tux Paint e programar o caminho do Tux. Cada plano indica os objetivos da BNCC e da BNCC Computação que trabalha.
 - Listas de sites bloqueados e liberados no Filtro de sites da Central da Escola. Elas valem para todas as contas com filtro do computador, e dá para colar o endereço direto do navegador. Buscadores como Google, Bing e Yandex, o YouTube e outros sites que têm busca segura não podem ser liberados, porque isso desligaria a busca segura.

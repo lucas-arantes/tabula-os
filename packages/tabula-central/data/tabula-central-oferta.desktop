@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Recommended extras
+Name[pt_BR]=Extras recomendados
+Comment=Offers the optional extras once, when the computer is online
+Comment[pt_BR]=Oferece os extras opcionais uma vez, quando o computador está na internet
+Exec=tabula-central --oferta
+Icon=preferences-system
+Terminal=false
+NoDisplay=true
+# Not in the shared accounts (40tabula-xdg marks their sessions); tabula-central
+# also checks the account is an administrator and shows it once.
+NotShowIn=X-Tabula-Compartilhada;

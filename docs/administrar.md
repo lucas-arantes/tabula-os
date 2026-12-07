@@ -62,6 +62,23 @@ Na tela de entrada, o menu Acessibilidade liga o leitor de tela e o teclado virt
 
 Os atalhos de teclado e o que cada recurso faz estão no [guia de acessibilidade](acessibilidade.md). Depois de `sudo apt purge tabula-acessibilidade`, os atalhos continuam nas contas que alguém já usou neste computador, mas não fazem nada. Para tirá-los de uma conta, entre nela, abra **Configurações > Teclado**, vá na aba **Atalhos de aplicativos** e clique em **Restaurar padrão**.
 
+## Extras
+
+Leituras e programas que não vêm no Tabula ficam na página **Extras**, que tem duas abas. Nada é instalado até você escolher, e cada item precisa de internet para baixar.
+
+- **Leitura**: a Wikipédia em português sem internet, com os artigos mais lidos em versão resumida (cerca de 150 MB). Depois de instalada, ela aparece no menu como **Wikipédia (sem internet)** nas contas do Fundamental e do Médio e na do adulto, e abre no Firefox. O filtro de sites da conta continua valendo. As crianças pequenas não veem a Wikipédia.
+- **Programas**, em grupos:
+  - **Para o professor**: a ajuda do LibreOffice em português, que funciona sem internet, e o Xournal++, para escrever à mão em PDFs.
+  - **Criar**: Audacity para gravar áudio, Drawing para desenhar e MuseScore para partituras.
+  - **Programar**: o Geany, um editor de código simples.
+  - **Ciências e matemática**: KBruch para frações, Kalzium com a tabela periódica e Step para simular física. Esses aparecem também no menu do Fundamental.
+
+Cada item mostra o tamanho e em quais menus vai aparecer. A barra de andamento acompanha o download. Se a internet cair no meio, o que já veio fica guardado, e clicar em **Instalar** de novo continua de onde parou. **Remover** tira o item do computador, para todas as contas.
+
+A Wikipédia vem dos servidores do Kiwix, e o Tabula confere o arquivo antes de instalar. Numa escola com internet fraca, baixe o arquivo uma vez em outro computador (em [download.kiwix.org](https://download.kiwix.org/zim/wikipedia/), procure o arquivo `wikipedia_pt_top_mini` mais recente) e use **Instalar de um arquivo** em cada computador, a partir de um pendrive. Deixe também no pendrive o arquivo `.sha256` que o Kiwix publica ao lado, para o Tabula conferir o arquivo.
+
+Na primeira vez que a conta do adulto entra com internet, aparece uma janela **Extras recomendados** com essa lista. Ela só aparece uma vez e não instala nada sozinha.
+
 ## Firefox nas contas das crianças e dos alunos
 
 Nas contas do Fundamental e do Médio, o Firefox abre numa página do Tabula com alguns sites para estudar. A página fica no próprio computador e abre mesmo sem internet. Essas contas não conseguem trocar a página inicial. Elas e a conta das crianças pequenas também não conseguem abrir as configurações avançadas (about:config), e a nova aba delas não mostra atalhos de sites. A janela privativa continua disponível, e o filtro de sites, quando está ligado, vale nela também.
@@ -116,6 +133,10 @@ sudo tabula-acessibilidade-aplicar --conta criancas leitor desligar
 sudo tabula-acessibilidade-aplicar --tela-de-entrada desligar
 /usr/sbin/tabula-acessibilidade-aplicar --estado
 tabula-central --relatorio > relatorio.txt     # o relatório, sem abrir a janela
+tabula-conteudo listar                         # extras e quais estão instalados
+sudo tabula-conteudo instalar wikipedia        # baixar a Wikipédia sem internet
+sudo tabula-conteudo instalar wikipedia --de /media/pendrive/wikipedia_pt_top_mini_2026-10.zim
+sudo tabula-conteudo remover programas-criar   # tirar um grupo de programas
 ```
 
 Os nomes das contas são `criancas`, `alunos-fundamental` e `alunos-medio`. Os recursos de acessibilidade são `leitor`, `teclado`, `contraste`, `texto-grande` e `dislexia`.

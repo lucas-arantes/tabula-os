@@ -86,6 +86,14 @@ def _acessibilidade(raiz: Path, existe: Callable[[str], bool]) -> list[str]:
     ]
 
 
+def _extras(raiz: Path) -> str:
+    """Which optional extras (tabula-conteudo) are installed."""
+    itens = estado.conteudos(raiz)
+    if itens is None:
+        return "Extras: não instalados"
+    return "Extras instalados: " + (", ".join(i.id for i in itens if i.instalado) or "nenhum")
+
+
 def gerar(
     raiz: Path = estado.RAIZ,
     agora: dt.datetime | None = None,
@@ -137,6 +145,7 @@ def gerar(
         f"Tempo de tela: {tempo}",
         f"Veyon: {estado.veyon(raiz) or 'desligado'}",
         *_acessibilidade(raiz, existe),
+        _extras(raiz),
         "",
         "## Computador",
         f"Processador: {_primeira(raiz / 'proc/cpuinfo', 'model name') or platform.machine()}",

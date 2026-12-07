@@ -21,6 +21,9 @@
 #   ajudante acessibilidade-tela-de-entrada desligar
 #                                  turns off what the login screen keeps on for every account
 #   ajudante atualizar                      look for updates now
+#   ajudante conteudo instalar ID [--de ARQUIVO]
+#   ajudante conteudo remover ID            optional content and programs
+#                                           (tabula-conteudo's catalog ids)
 set -eu
 
 PERFIS=/usr/share/tabula/perfis
@@ -153,6 +156,21 @@ case "$acao" in
         # fresh when the upgrade runs.
         systemctl start --no-block apt-daily.service
         exec systemctl start --no-block apt-daily-upgrade.service
+        ;;
+    conteudo)
+        [ -x /usr/sbin/tabula-conteudo ] || die "os extras não estão instalados; atualize o computador"
+        case "${1:-}" in instalar | remover) ;; *) die "uso: conteudo instalar|remover ID [--de ARQUIVO]" ;; esac
+        [ $# -ge 2 ] || die "uso: conteudo instalar|remover ID [--de ARQUIVO]"
+        case "$2" in "" | -* | *[!a-z0-9-]*) die "nome de conteúdo inválido: $2" ;; esac
+        if [ $# -eq 2 ]; then
+            exec /usr/sbin/tabula-conteudo "$1" "$2"
+        fi
+        if [ "$1" != instalar ] || [ $# -ne 4 ] || [ "$3" != --de ]; then
+            die "uso: conteudo instalar|remover ID [--de ARQUIVO]"
+        fi
+        case "$4" in /*) ;; *) die "o arquivo precisa de um caminho completo" ;; esac
+        case "$4" in *"$nl"* | *"$cr"*) recusar "O nome do arquivo tem mais de uma linha." ;; esac
+        exec /usr/sbin/tabula-conteudo instalar "$2" --de "$4"
         ;;
     *)
         die "ação desconhecida: $acao"

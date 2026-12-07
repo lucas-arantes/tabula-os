@@ -104,6 +104,8 @@ jobs:
             options: ""
           - test: tests/base/sessao.sh
             options: ""
+          - test: tests/conteudo/conteudo.sh
+            options: ""
     container:
       image: debian:trixie
       options: ${{ matrix.options }}

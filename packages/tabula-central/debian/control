@@ -23,6 +23,7 @@ Depends: gir1.2-gtk-3.0,
          ${python3:Depends}
 Recommends: pciutils,
             tabula-acessibilidade,
+            tabula-conteudo,
             tabula-filtro,
             tabula-laboratorio,
             tabula-tempo
@@ -31,12 +32,14 @@ Description: Tabula's School Center, settings for the adult in charge
  mode and the shared accounts, the lab templates, the website filter with its
  lists of blocked and allowed websites, screen time for the children's
  accounts at home, the accessibility features each account turns on at
- login, updates, the classroom (Veyon) role, and a problem report to send to
- whoever helps.
+ login, optional extras (an offline Wikipédia and groups of programs), updates,
+ the classroom (Veyon) role, and a problem report to send to whoever helps.
  .
  It changes nothing by itself: changes go through the existing Tabula tools
  (tabula-configurar, tabula-filtro-aplicar, tabula-filtro-listas,
  tabula-tempo-aplicar, tabula-laboratorio-restaurar,
- tabula-acessibilidade-aplicar), after an administrator types their password.
+ tabula-acessibilidade-aplicar, tabula-conteudo), after an administrator types
+ their password. At the adult's first login with internet, it offers the
+ extras once; nothing is installed unless the adult chooses.
  The accessibility page can also turn off the screen reader and the on-screen
  keyboard that the login screen keeps on for every account.

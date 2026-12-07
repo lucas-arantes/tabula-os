@@ -7,6 +7,7 @@ system in a temporary folder.
 from __future__ import annotations
 
 import datetime as dt
+import json
 import pwd
 import re
 import shlex
@@ -44,6 +45,8 @@ ACESSIBILIDADE = "etc/tabula/acessibilidade"
 ACESSIBILIDADE_APLICAR = "usr/sbin/tabula-acessibilidade-aplicar"
 TELA_DE_ENTRADA = "run/tabula-acessibilidade/tela-de-entrada"
 VLIBRAS = "usr/share/tabula-vlibras/vlibras.xpi"
+CONTEUDO_CATALOGO = "usr/share/tabula/conteudo/catalogo.json"
+CONTEUDO_ZIM = "var/lib/tabula/conteudo/zim"
 # Keep equal to RECURSOS in tabula-acessibilidade-aplicar; also the order the Central shows them.
 RECURSOS = ("leitor", "teclado", "contraste", "texto-grande", "dislexia")
 
@@ -346,19 +349,67 @@ def reinicio_pendente(raiz: Path = RAIZ) -> bool:
     return (raiz / REINICIO).exists()
 
 
-def versao_tabula(raiz: Path = RAIZ) -> str | None:
-    """The installed version of tabula-base, from dpkg's database."""
+def pacotes_instalados(raiz: Path = RAIZ) -> dict[str, str]:
+    """Installed packages and their versions, from dpkg's database."""
     try:
         texto = (raiz / DPKG_STATUS).read_text(encoding="utf-8", errors="replace")
     except OSError:
-        return None
+        return {}
+    instalados = {}
     for bloco in texto.split("\n\n"):
         campos = dict(
             linha.split(": ", 1) for linha in bloco.splitlines() if ": " in linha and not linha.startswith(" ")
         )
-        if campos.get("Package") == "tabula-base" and "installed" in campos.get("Status", ""):
-            return campos.get("Version")
-    return None
+        if campos.get("Status", "").endswith(" installed") and "Package" in campos:
+            instalados[campos["Package"]] = campos.get("Version", "")
+    return instalados
+
+
+def versao_tabula(raiz: Path = RAIZ) -> str | None:
+    """The installed version of tabula-base, from dpkg's database."""
+    return pacotes_instalados(raiz).get("tabula-base")
+
+
+@dataclass
+class Conteudo:
+    """An optional title or group of programs from tabula-conteudo's catalog."""
+
+    id: str
+    tipo: str  # "zim" (offline reading) or "pacote" (a tabula-extras-* metapackage)
+    nome: str
+    descricao: str
+    tamanho: int
+    licenca: str
+    perfis: tuple[str, ...]
+    instalado: bool
+
+
+def conteudos(raiz: Path = RAIZ) -> list[Conteudo] | None:
+    """tabula-conteudo's catalog with what is installed, or None without tabula-conteudo."""
+    try:
+        itens = json.loads((raiz / CONTEUDO_CATALOGO).read_text(encoding="utf-8"))["itens"]
+    except (OSError, ValueError, KeyError):
+        return None
+    pacotes = pacotes_instalados(raiz)
+    resultado = []
+    for item in itens:
+        if item.get("tipo") == "zim":
+            instalado = (raiz / CONTEUDO_ZIM / f"{item['id']}.zim").is_file()
+        else:
+            instalado = item.get("pacote", "") in pacotes
+        resultado.append(
+            Conteudo(
+                id=item["id"],
+                tipo=item.get("tipo", ""),
+                nome=item.get("nome", item["id"]),
+                descricao=item.get("descricao", ""),
+                tamanho=int(item.get("tamanho", 0)),
+                licenca=item.get("licenca", ""),
+                perfis=tuple(item.get("perfis", ())),
+                instalado=instalado,
+            )
+        )
+    return resultado
 
 
 def contato(raiz: Path = RAIZ) -> str | None:
