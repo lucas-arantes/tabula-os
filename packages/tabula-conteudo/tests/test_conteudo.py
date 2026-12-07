@@ -8,6 +8,7 @@ import http.server
 import importlib.machinery
 import importlib.util
 import json
+import os
 import re
 import sys
 import threading
@@ -89,7 +90,7 @@ def tc(tmp_path, kiwix, monkeypatch):
     monkeypatch.setattr(modulo, "TRAVA", tmp_path / "trava")
     monkeypatch.setattr(modulo, "TENTATIVAS", 2)
     monkeypatch.setattr(modulo.time, "sleep", lambda _s: None)
-    monkeypatch.setattr(modulo, "atualizar_biblioteca", lambda: None)
+    monkeypatch.setattr(modulo, "atualizar_biblioteca", lambda sem=None: None)
     modulo.pasta_kiwix = pasta
     return modulo
 
@@ -251,3 +252,30 @@ def test_pacote_ainda_fora_do_repositorio(tc, monkeypatch):
     with pytest.raises(tc.Recusado, match="ainda não está no repositório"):
         tc.instalar_pacote(item)
     assert ["apt-get", "install", "--no-install-recommends", "tabula-extras-criar"] not in chamadas
+
+
+def test_cada_arquivo_vai_ao_disco_antes_de_trocar(tc, monkeypatch):
+    """A power cut right after installing must not leave an empty or cut file in place."""
+    dados = b"zim de teste " * 1000
+    (tc.pasta_kiwix / "wikipedia/teste_pt_top_mini_2026-10.zim").write_bytes(dados)
+    monkeypatch.setattr(tc, "item", lambda _id: item_zim(dados))
+    ordem = []
+    real_fsync = tc.os.fsync
+
+    def fsync(fd):
+        ordem.append(("fsync", Path(os.readlink(f"/proc/self/fd/{fd}")).name))
+        real_fsync(fd)
+
+    real_replace = Path.replace
+
+    def replace(origem, destino):
+        ordem.append(("troca", Path(destino).name))
+        return real_replace(origem, destino)
+
+    monkeypatch.setattr(tc.os, "fsync", fsync)
+    monkeypatch.setattr(Path, "replace", replace)
+    tc.instalar("teste", None)
+    for destino, temp in (("teste.zim", "teste.zim"), ("estado.json", "estado.json.novo"), ("teste", "teste.novo")):
+        troca = ordem.index(("troca", destino))
+        assert ("fsync", temp) in ordem[:troca], f"{temp} not written to disk before it replaces {destino}"
+        assert ordem[troca + 1][0] == "fsync", f"folder of {destino} not written to disk after the rename"

@@ -2,8 +2,9 @@
 Description=Tabula offline content (kiwix-serve on 127.0.0.1:8099)
 Documentation=man:kiwix-serve(1)
 # tabula-conteudo enables this once a title is installed and disables it when
-# the last one is removed.
-ConditionPathExists=/var/lib/tabula/conteudo/biblioteca.xml
+# the last one is removed. An empty library (never written by tabula-conteudo)
+# skips the start instead of failing it over and over.
+ConditionFileNotEmpty=/var/lib/tabula/conteudo/biblioteca.xml
 After=network.target
 
 [Service]

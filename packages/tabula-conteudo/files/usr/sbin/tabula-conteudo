@@ -100,11 +100,30 @@ def estado() -> dict:
         return {}
 
 
+def para_o_disco(caminho: Path) -> None:
+    fd = os.open(caminho, os.O_RDONLY)
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+
+
+def colocar(temp: Path, destino: Path) -> None:
+    """Puts temp in place of destino so that a power cut leaves the old file or the new one.
+
+    Schools lose power often. Without the fsyncs, ext4 can keep the rename and
+    lose the data: a 0-byte library or a truncated ZIM after the next boot.
+    """
+    para_o_disco(temp)
+    temp.replace(destino)
+    para_o_disco(destino.parent)
+
+
 def gravar_estado(dados: dict) -> None:
     RAIZ.mkdir(parents=True, exist_ok=True)
     temp = RAIZ / "estado.json.novo"
     temp.write_text(json.dumps(dados, ensure_ascii=False, indent=1, sort_keys=True) + "\n", encoding="utf-8")
-    temp.replace(RAIZ / "estado.json")
+    colocar(temp, RAIZ / "estado.json")
 
 
 def pacote_instalado(pacote: str) -> bool:
@@ -236,20 +255,27 @@ def sha256(caminho: Path) -> str:
 # kiwix-serve
 
 
-def atualizar_biblioteca() -> None:
-    """Rebuilds the library from the ZIM files present, and starts or stops the service."""
+def atualizar_biblioteca(sem: str | None = None) -> None:
+    """Rebuilds the library from the ZIM files present, and starts or stops the service.
+
+    sem: an id being removed. Its file is left out now and deleted afterwards, so
+    the library on disk never lists a file that is gone.
+    """
     pasta = RAIZ / "zim"
     biblioteca = RAIZ / "biblioteca.xml"
     arquivos = sorted(pasta.glob("*.zim")) if pasta.is_dir() else []
+    if sem is not None:
+        arquivos = [a for a in arquivos if a != zim(sem)]
     nova = RAIZ / "biblioteca.xml.novo"
     nova.unlink(missing_ok=True)
     for arquivo in arquivos:
         subprocess.run(["kiwix-manage", str(nova), "add", str(arquivo)], check=True, capture_output=True)
     if arquivos:
         os.chmod(nova, 0o644)
-        nova.replace(biblioteca)
+        colocar(nova, biblioteca)
     else:
         biblioteca.unlink(missing_ok=True)
+        para_o_disco(RAIZ)
     if Path("/run/systemd/system").is_dir():
         acao = ["enable", "--now"] if arquivos else ["disable", "--now"]
         subprocess.run(["systemctl", *acao, "--quiet", SERVICO], check=False)
@@ -262,13 +288,15 @@ def atualizar_biblioteca() -> None:
 def escrever_abridor(i: dict) -> None:
     caminho = abridor(i["id"])
     caminho.parent.mkdir(parents=True, exist_ok=True)
-    caminho.write_text(
+    temp = caminho.with_name(caminho.name + ".novo")
+    temp.write_text(
         "#!/bin/sh\n"
         f"# Opens {i['nome']} (tabula-conteudo): kiwix-serve, in the account's browser.\n"
         f"exec xdg-open {ENDERECO}/content/{i['id']}\n",
         encoding="utf-8",
     )
-    os.chmod(caminho, 0o755)
+    os.chmod(temp, 0o755)
+    colocar(temp, caminho)
 
 
 # Actions
@@ -303,7 +331,7 @@ def instalar_zim(i: dict, de: Path | None) -> None:
         temp.unlink(missing_ok=True)
         raise Recusado("O arquivo baixado veio diferente do esperado e foi apagado. Tente de novo.")
     os.chmod(temp, 0o644)
-    temp.replace(zim(i["id"]))
+    colocar(temp, zim(i["id"]))
     progresso("instalando")
     atualizar_biblioteca()
     escrever_abridor(i)
@@ -384,10 +412,10 @@ def instalar(id_: str, de: Path | None) -> None:
 def remover(id_: str) -> None:
     i = item(id_)
     if i["tipo"] == "zim":
-        zim(i["id"]).unlink(missing_ok=True)
         abridor(i["id"]).unlink(missing_ok=True)
+        atualizar_biblioteca(sem=i["id"])
+        zim(i["id"]).unlink(missing_ok=True)
         (RAIZ / "baixando" / f"{i['id']}.zim").unlink(missing_ok=True)
-        atualizar_biblioteca()
         dados = estado()
         dados.pop(i["id"], None)
         gravar_estado(dados)
