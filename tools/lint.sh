@@ -77,6 +77,13 @@ assert f"greeter-session={greeters[0][:-8]}" in conf.split("\n"), "displaymanage
 users = yaml.safe_load(open("packages/tabula-instalador/calamares/modules/users.conf", encoding="utf-8"))
 assert users.get("allowWeakPasswords") is False, "users.conf: weak passwords turn the empty check into a warning"
 assert users.get("passwordRequirements", {}).get("minLength", 0) >= 1, "users.conf: empty adult password allowed"
+inst_settings = "packages/tabula-instalador/calamares/settings.conf"
+# grubcfg appends "splash" itself when plymouth is installed.
+grub = yaml.safe_load(open("packages/tabula-instalador/calamares/modules/grubcfg.conf", encoding="utf-8"))
+assert "splash" not in grub.get("kernel_params", []), "grubcfg.conf: splash would be on the kernel line twice"
+# The install log stays on the installed system (preservefiles), just before umount.
+execs = [m for step in yaml.safe_load(open(inst_settings, encoding="utf-8"))["sequence"] for m in step.get("exec", [])]
+assert execs[-2:] == ["preservefiles", "umount"], "settings.conf: preservefiles must run right before umount"
 # The Resumo page is Tabula's QML (summaryq): the widget summary says nothing
 # about Uso, Contas or Usuários. It repeats the account names of the profiles.
 import re
