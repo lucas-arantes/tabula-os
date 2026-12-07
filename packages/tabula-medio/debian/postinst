@@ -1,0 +1,15 @@
+#!/bin/sh
+set -e
+
+# The Médio account used the plain Xfce session before it had its own
+# (tabula-medio, the same desktop). The login screen shows the badge of the
+# session AccountsService remembers, so move an existing account over.
+# 25tabula-sessao starts tabula-medio either way.
+if [ "$1" = configure ]; then
+    conta=/var/lib/AccountsService/users/alunos-medio
+    if [ -f "$conta" ] && grep -qx 'Session=xfce' "$conta"; then
+        sed -i 's/^Session=xfce$/Session=tabula-medio/; s/^XSession=xfce$/XSession=tabula-medio/' "$conta"
+    fi
+fi
+
+#DEBHELPER#

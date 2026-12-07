@@ -9,7 +9,7 @@
 #   logo                    usr/share/tabula/logo, icons/hicolor/*/apps/tabula
 #   wallpapers              usr/share/backgrounds/tabula/*.jpg (+ xfdesktop default)
 #   boot menu               usr/share/grub/themes/tabula, etc/default/grub.d/50-tabula.cfg
-#   login screen            etc/lightdm/slick-greeter.conf
+#   login screen            etc/lightdm/slick-greeter.conf, usr/share/slick-greeter/badges
 #   boot splash             usr/share/plymouth/themes/tabula
 #
 # Set TABULA_ORCHIS_CACHE to a folder holding the Orchis tarball to build
@@ -163,6 +163,12 @@ image = Image.new("RGBA", (82 + lockup.width, 80), (0, 0, 0, 0))
 image.paste(lockup, (82, 12))
 image.save(sys.argv[2], optimize=True)
 PY
+# Each account's session badge, in the profile's color: Infantil,
+# Fundamental, Médio and the adult's desktop (the Xfce session, whose badge
+# replaces slick-greeter's own: preinst diverts it).
+for badge in "$PKG"/greeter/badges/*.svg; do
+    install -D -m 644 "$badge" "$ROOT/usr/share/slick-greeter/badges/$(basename "$badge")"
+done
 
 # Boot splash: the logo on Lousa and a growing Giz stroke.
 ply="$ROOT/usr/share/plymouth/themes/tabula"

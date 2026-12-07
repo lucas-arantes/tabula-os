@@ -9,7 +9,8 @@
 # 2. with it, the Infantil and Fundamental accounts start their own session,
 #    with its name and desktop names, whatever was picked, and skip
 #    ~/.xsessionrc, which could set STARTUP again;
-# 3. the Médio account starts Xfce even if it picked the Infantil session;
+# 3. the Médio account starts its own session (Xfce under the name
+#    tabula-medio) even if it picked the Infantil session;
 # 4. the adult's choice is left alone, and its ~/.xsessionrc is still read;
 # 5. a profile whose session file is missing starts nothing;
 # 6. LightDM is told to list X11 sessions only (a Wayland session would not
@@ -88,9 +89,10 @@ confere "Infantil com a própria sessão" \
 confere "Fundamental com Xfce" "$(sessao alunos-fundamental xfce startxfce4 sim)" \
     "/usr/libexec/tabula-fundamental/sessao|tabula-fundamental|XFCE|0"
 
-step "3. o Médio fica no Xfce"
+step "3. o Médio fica na sua sessão"
 confere "Médio com a sessão Infantil" \
-    "$(sessao alunos-medio tabula-infantil /usr/libexec/tabula-infantil/sessao sim)" "startxfce4|xfce|XFCE|0"
+    "$(sessao alunos-medio tabula-infantil /usr/libexec/tabula-infantil/sessao sim)" "startxfce4|tabula-medio|XFCE|0"
+confere "Médio com a sessão Xfce" "$(sessao alunos-medio xfce startxfce4 sim)" "startxfce4|tabula-medio|XFCE|0"
 
 step "4. o adulto escolhe o que quiser"
 confere "adulto com a sessão Infantil" \

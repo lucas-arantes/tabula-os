@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 22 22">
+  <!-- Tabula login screen badge for the Fundamental session: a pencil on the profile color (design/tokens.yaml). CC BY-SA 4.0. -->
+  <circle cx="11" cy="11" r="10.5" fill="#52ABA2"/>
+  <path d="M6.2 15.8l.9-3.4 6.9-6.9 2.5 2.5-6.9 6.9z" fill="#1C2530" stroke="#1C2530" stroke-width="0.8" stroke-linejoin="round"/>
+  <path d="M12.6 6.9l2.5 2.5" stroke="#52ABA2" stroke-width="1.1"/>
+</svg>

@@ -16,6 +16,11 @@ case "$1" in
         dpkg-divert --quiet --package tabula-tema \
             --divert /usr/share/plymouth/plymouthd.defaults.debian \
             --rename /usr/share/plymouth/plymouthd.defaults
+        # The login screen shows the Xfce session's badge next to the adult's
+        # account: Tabula's badge replaces the Xfce mouse.
+        dpkg-divert --quiet --package tabula-tema \
+            --divert /usr/share/slick-greeter/badges/xfce.svg.debian \
+            --rename /usr/share/slick-greeter/badges/xfce.svg
         ;;
 esac
 

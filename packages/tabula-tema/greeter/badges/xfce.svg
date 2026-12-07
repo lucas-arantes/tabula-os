@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 22 22">
+  <!-- Tabula login screen badge for the adult's desktop (the Xfce session): Tabula's stroke in Lousa on Papel (design/tokens.yaml). It replaces slick-greeter's Xfce badge (diverted by tabula-tema). CC BY-SA 4.0. -->
+  <circle cx="11" cy="11" r="10.5" fill="#F6F4EF"/>
+  <path d="M6.3 14.6c3.2 1.4 6.6-.6 8.9-6.6" fill="none" stroke="#2F3E4E" stroke-width="2.6" stroke-linecap="round"/>
+</svg>

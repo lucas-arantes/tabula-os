@@ -19,6 +19,7 @@ O Tabula segue o [Versionamento Semântico 2.0.0](https://semver.org/lang/pt-BR/
 
 ### Mudanças
 
+- Na tela de entrada, cada conta mostra um ícone na cor da sua faixa de idade: uma estrela para as crianças pequenas, um lápis para o Fundamental, um livro para o Médio e o traço do Tabula para o adulto. Antes, algumas contas mostravam o logotipo do Xfce e outras só um círculo branco.
 - A tecla Windows abre o menu Iniciar, como no Windows. Os atalhos com ela, como Super+Alt+S para o leitor de tela, continuam funcionando.
 - O terminal agora é o do Xfce, com as cores do Tabula, e aparece no menu como "Terminal". Antes, o menu tinha dois itens, "Emulador de terminal" e "Zutty", que abriam o mesmo programa simples.
 - O visual ficou mais neutro, com uma só cor de destaque: o azul-ardósia do Tabula. Seleções, pastas, controles deslizantes, o botão Iniciar, o menu de inicialização e o instalador deixaram o laranja, que agora aparece só no logotipo e nos papéis de parede.

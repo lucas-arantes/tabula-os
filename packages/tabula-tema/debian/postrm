@@ -7,6 +7,8 @@ case "$1" in
             --remove /usr/share/backgrounds/xfce/xfce-x.svg
         dpkg-divert --quiet --package tabula-tema --rename \
             --remove /usr/share/plymouth/plymouthd.defaults
+        dpkg-divert --quiet --package tabula-tema --rename \
+            --remove /usr/share/slick-greeter/badges/xfce.svg
         ;;
 esac
 

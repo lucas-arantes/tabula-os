@@ -115,6 +115,10 @@ grep -qx 'onscreen-keyboard-layout=/usr/share/onboard/layouts/Compact.onboard' \
 
 step "session and image (tabula-base, ISO)"
 sh tests/base/rosto.sh || fail "tests/base/rosto.sh"
+# Every profile's session, and the adult's (xfce), has a login screen badge.
+for sessao in xfce $(sed -n 's/^SESSAO=//p' packages/*/files/usr/share/tabula/perfis/*.conf); do
+    [ -f "packages/tabula-tema/greeter/badges/$sessao.svg" ] || fail "no login screen badge for the $sessao session"
+done
 # GRUB shows desktop-base's blue picture behind "Loading Linux" unless
 # GRUB_BACKGROUND names an image tabula-tema actually builds.
 fundo=$(sed -n 's/^GRUB_BACKGROUND=//p' packages/tabula-tema/grub/50-tabula.cfg)

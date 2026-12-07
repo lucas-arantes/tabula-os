@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Tabula Médio
+Comment=The Tabula desktop for teenagers aged 15 to 17
+Comment[pt_BR]=A área de trabalho do Tabula para adolescentes de 15 a 17 anos
+Exec=startxfce4
+TryExec=startxfce4
+DesktopNames=XFCE
