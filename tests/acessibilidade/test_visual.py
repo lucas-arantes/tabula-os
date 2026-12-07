@@ -4,15 +4,20 @@ High contrast, larger text and the dyslexia font are each an XDG folder of
 Xfce settings (/etc/xdg/xdg-tabula-RECURSO, put in front of XDG_CONFIG_DIRS
 at login by 42tabula-acessibilidade-visual) and a table in the visual module,
 which sets the same settings during a session and puts Tabula's values back.
-These tests read the files (nothing is run) and check that they agree with
-each other and with Tabula's own settings in tabula-base.
+These tests read the files and check that they agree with each other and
+with Tabula's own settings in tabula-base. For the Infantil session they also
+run the shell lines that build its XDG_CONFIG_DIRS (nothing else).
 """
 
 from __future__ import annotations
 
+import itertools
 import re
+import subprocess
 import xml.etree.ElementTree as ET
 from pathlib import Path
+
+import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 PACOTES = ROOT / "packages"
@@ -30,7 +35,8 @@ PADRAO_XFCE = {("xsettings", "/Xft/DPI"): "96", ("xsettings", "/Gtk/CursorThemeS
 # Fundamental session puts its folder in front after the login did, and casa
 # and compartilhada are added by 40tabula-xdg; to be safe none of them may set
 # a setting these features manage. The Infantil session puts the features'
-# folders back in front of its own (checked below).
+# folders back in front of its own, except the dyslexia font's, which goes
+# behind it so window titles stay in Andika (checked below).
 ANTES = ("xdg-tabula-fundamental", "xdg-tabula-casa", "xdg-tabula-compartilhada")
 INFANTIL = "xdg-tabula-infantil"
 
@@ -122,11 +128,68 @@ def test_outras_pastas_nao_mexem_no_mesmo():
             assert not comuns, f"{raiz.relative_to(ROOT)} sets {sorted(comuns)}, which would hide the features"
 
 
-def test_infantil_poe_as_pastas_na_frente():
+def pastas_do_login(recursos: tuple[str, ...]) -> str:
+    """TABULA_ACESSIBILIDADE_PASTAS as 42tabula-acessibilidade-visual sets it.
+
+    Sourced as Xfce and with no programs in PATH, so it never runs xrdb.
+    """
+    script = f'. "{SESSAO_XDG}"; printf "%s" "$TABULA_ACESSIBILIDADE_PASTAS"'
+    ambiente = {"PATH": "/nonexistent", "XDG_CURRENT_DESKTOP": "XFCE", "TABULA_ACESSIBILIDADE": " ".join(recursos)}
+    return subprocess.run(
+        ["/bin/sh", "-e", "-c", script], env=ambiente, capture_output=True, text=True, check=True
+    ).stdout
+
+
+def pastas_do_infantil(pastas: str) -> list[str]:
+    """XDG_CONFIG_DIRS in the Infantil session: its script runs up to there, nothing after."""
     texto = SESSAO_INFANTIL.read_text(encoding="utf-8")
-    linha = next((li for li in texto.splitlines() if "XDG_CONFIG_DIRS=" in li and INFANTIL in li), "")
-    assert "TABULA_ACESSIBILIDADE_PASTAS" in linha, "the Infantil session's XDG_CONFIG_DIRS lacks the feature folders"
-    assert linha.index("TABULA_ACESSIBILIDADE_PASTAS") < linha.index(INFANTIL)
+    marca = "\nexport XDG_CURRENT_DESKTOP="
+    assert marca in texto, "the Infantil session no longer sets XDG_CURRENT_DESKTOP after XDG_CONFIG_DIRS"
+    script = texto[: texto.index(marca)] + '\nprintf "%s" "$XDG_CONFIG_DIRS"\n'
+    ambiente = {"PATH": "/usr/bin:/bin", "TABULA_ACESSIBILIDADE_PASTAS": pastas}
+    saida = subprocess.run(["/bin/sh", "-c", script], env=ambiente, capture_output=True, text=True, check=True)
+    return saida.stdout.split(":")
+
+
+def xfconf_efetivo(pastas: list[str]) -> dict[tuple[str, str], tuple[str, str]]:
+    """What xfconf reads from these XDG folders: for each setting, the first folder that has it."""
+    efetivo = {}
+    for xdg in reversed(pastas):
+        if xdg == "/etc/xdg":
+            continue  # Xfce's own defaults: not in this repository
+        # Several packages may put files in one folder (tabula-base, tabula-tempo).
+        achadas = sorted(PACOTES.glob(f"*/files{xdg}"))
+        assert achadas, f"{xdg}: in no package"
+        for achada in achadas:
+            efetivo.update(configuracoes_da_pasta(achada))
+    return efetivo
+
+
+@pytest.mark.parametrize(
+    "recursos", [c for n in range(len(VISUAIS) + 1) for c in itertools.combinations(VISUAIS, n)], ids=" ".join
+)
+def test_infantil_aplica_os_recursos_mas_os_titulos_ficam_em_andika(recursos):
+    pastas = pastas_do_infantil(pastas_do_login(recursos))
+    # Every feature folder once, the Infantil one, then Tabula's and the system's.
+    esperadas = {f"/etc/xdg/xdg-tabula-{r}" for r in recursos} | {f"/etc/xdg/{INFANTIL}"}
+    assert sorted(pastas[:-2]) == sorted(esperadas), pastas
+    assert pastas[-2:] == ["/etc/xdg/xdg-tabula", "/etc/xdg"], pastas
+    efetivo = xfconf_efetivo(pastas)
+    infantil = configuracoes_da_pasta(PACOTES / "tabula-infantil/files/etc/xdg" / INFANTIL)
+    # Infantil's own window settings always hold, the title font included
+    # (Andika, its letra bastão), with or without the dyslexia font.
+    for chave, valor in infantil.items():
+        assert efetivo[chave] == valor, f"{recursos}: {chave} is {efetivo[chave]}, Infantil sets {valor}"
+    assert efetivo[("xfwm4", "/general/title_font")] == ("string", "Andika Bold 12")
+    # Every other setting of a feature that is on comes from that feature.
+    for recurso in recursos:
+        for chave, valor in configuracoes_da_pasta(pasta(recurso)).items():
+            if chave in infantil:
+                assert (recurso, chave) == ("dislexia", ("xfwm4", "/general/title_font")), (
+                    f"Infantil hides {chave} of {recurso}"
+                )
+            else:
+                assert efetivo[chave] == valor, f"{recursos}: {chave} is {efetivo[chave]}, {recurso} sets {valor}"
 
 
 def test_42_e_modulo_conhecem_os_mesmos_recursos():

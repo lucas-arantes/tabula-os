@@ -6,8 +6,20 @@ set -u
 # Accessibility (tabula-acessibilidade, when installed): the login put the
 # folders of this account's visual options in TABULA_ACESSIBILIDADE_PASTAS
 # (Xfce settings only; here they reach xfwm4). This session sets its own
-# folders, so they go back in front.
-export XDG_CONFIG_DIRS="${TABULA_ACESSIBILIDADE_PASTAS:+$TABULA_ACESSIBILIDADE_PASTAS:}/etc/xdg/xdg-tabula-infantil:/etc/xdg/xdg-tabula:/etc/xdg"
+# folders, so they go back in front. The dyslexia font's folder goes behind
+# this session's own instead: window titles stay in Andika, the letra bastão
+# children learn to read here, while the launcher still uses OpenDyslexic
+# (it restyles itself).
+frente=
+dislexia=
+for pasta in $(printf '%s' "${TABULA_ACESSIBILIDADE_PASTAS:-}" | tr ':' ' '); do
+    case "$pasta" in
+        */xdg-tabula-dislexia) dislexia="$pasta:" ;;
+        *) frente="$frente$pasta:" ;;
+    esac
+done
+export XDG_CONFIG_DIRS="$frente/etc/xdg/xdg-tabula-infantil:$dislexia/etc/xdg/xdg-tabula:/etc/xdg"
+unset frente dislexia pasta
 export XDG_CURRENT_DESKTOP=Tabula
 # No settings daemon here, so high contrast reaches GTK windows through
 # GTK_THEME. A value left in the user manager by an earlier session is cleared.
