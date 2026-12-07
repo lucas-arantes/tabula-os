@@ -8,6 +8,12 @@ case "$1" in
         dpkg-divert --quiet --package tabula-base \
             --divert /usr/lib/x86_64-linux-gnu/xfce4/xfwm4/helper-dialog.orig \
             --rename /usr/lib/x86_64-linux-gnu/xfce4/xfwm4/helper-dialog
+        # Xfce's experimental Wayland session would skip /etc/X11/Xsession
+        # and with it 25tabula-sessao, which keeps each shared account in its
+        # own session. LightDM and the login screen list only .desktop files.
+        dpkg-divert --quiet --package tabula-base \
+            --divert /usr/share/wayland-sessions/xfce-wayland.desktop.tabula \
+            --rename /usr/share/wayland-sessions/xfce-wayland.desktop
         ;;
 esac
 

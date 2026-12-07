@@ -13,8 +13,9 @@
 #    tabula-medio) even if it picked the Infantil session;
 # 4. the adult's choice is left alone, and its ~/.xsessionrc is still read;
 # 5. a profile whose session file is missing starts nothing;
-# 6. LightDM is told to list X11 sessions only (a Wayland session would not
-#    go through /etc/X11/Xsession).
+# 6. tabula-base's preinst diverts Xfce's Wayland session out of the login
+#    screen's list (it would not go through /etc/X11/Xsession), and postrm
+#    brings it back.
 set -uo pipefail
 
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
@@ -104,16 +105,16 @@ mv /usr/share/xsessions/tabula-infantil.desktop /tmp/
 confere "Infantil sem tabula-infantil.desktop" "$(sessao criancas xfce startxfce4 sim)" "false|xfce|XFCE|0"
 mv /tmp/tabula-infantil.desktop /usr/share/xsessions/
 
-step "6. o LightDM lista só as sessões X11"
-diretorios=$(sed -n 's/^sessions-directory=//p' "$BASE/usr/share/lightdm/lightdm.conf.d/60-tabula.conf")
-case ":$diretorios:" in
-    *:/usr/share/xsessions:*) ;;
-    *) falha "60-tabula.conf: sessions-directory sem /usr/share/xsessions ('$diretorios')" ;;
-esac
-case ":$diretorios:" in
-    *wayland*) falha "60-tabula.conf: sessions-directory ainda lista sessões Wayland" ;;
-    "::") falha "60-tabula.conf: sem sessions-directory" ;;
-esac
+step "6. a sessão Wayland do Xfce sai da lista"
+wayland=/usr/share/wayland-sessions/xfce-wayland.desktop
+install -d /usr/share/wayland-sessions
+printf '[Desktop Entry]\nName=Xfce Session (Wayland)\nExec=startxfce4 --wayland\n' > "$wayland"
+sh "$ROOT/packages/tabula-base/debian/preinst" install || falha "preinst install"
+if ls /usr/share/wayland-sessions/*.desktop >/dev/null 2>&1; then falha "ainda há sessões Wayland: $(ls /usr/share/wayland-sessions)"; fi
+grep -q tabula-base <<<"$(dpkg-divert --list "$wayland")" || falha "desvio da sessão Wayland não registrado"
+sh "$ROOT/packages/tabula-base/debian/postrm" remove || falha "postrm remove"
+[ -f "$wayland" ] || falha "postrm não devolveu a sessão Wayland"
+[ -z "$(dpkg-divert --list "$wayland")" ] || falha "o desvio da sessão Wayland continua registrado"
 
 [ "$falhou" -eq 0 ] && echo "sessao: ok"
 exit "$falhou"
