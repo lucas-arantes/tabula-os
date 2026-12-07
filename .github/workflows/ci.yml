@@ -106,6 +106,8 @@ jobs:
             options: ""
           - test: tests/conteudo/conteudo.sh
             options: ""
+          - test: tests/firefox/travas.sh
+            options: ""
     container:
       image: debian:trixie
       options: ${{ matrix.options }}

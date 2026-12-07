@@ -35,12 +35,23 @@ PROBE = BASE / "usr/libexec/tabula-base/autoteste-firefox.py"
 
 PREF_LINE = re.compile(r'^pref\("([^"\\]+)", ("[^"\\]*"|-?\d+|true|false)\);$')
 INICIO_URL = re.compile(r"^file:///usr/share/tabula/inicio/([a-z0-9-]+)\.html$")
-SHARED_LOCKS = (
-    "general.aboutConfig.enable",
-    "devtools.chrome.enabled",
-    "devtools.debugger.remote-enabled",
-    "browser.newtabpage.activity-stream.feeds.topsites",
-)
+SHARED_LOCKS = {
+    "general.aboutConfig.enable": False,
+    "devtools.chrome.enabled": False,
+    "devtools.debugger.remote-enabled": False,
+    "browser.newtabpage.activity-stream.feeds.topsites": False,
+    # No add-ons (also none from Sync), no Firefox VPN and no proxy of their
+    # own: each would get past the site filter. The proxy prefs keep
+    # Firefox's Linux defaults (the system's settings).
+    "xpinstall.enabled": False,
+    "services.sync.engine.addons": False,
+    "browser.ipProtection.enabled": False,
+    "network.proxy.type": 5,
+    "network.proxy.http": "",
+    "network.proxy.ssl": "",
+    "network.proxy.socks": "",
+    "network.proxy.autoconfig_url": "",
+}
 HOMEPAGE = "browser.startup.homepage"
 # Every account, outside the shared-account branch: pages follow GTK's
 # HighContrast theme (0), while staying a user choice (a default, not locked).
@@ -52,6 +63,9 @@ NEVER_IN_POLICIES = (
     "PrivateBrowsingModeAvailability",
     "DisableDeveloperTools",
     "StartDownloadsInTempDirectory",
+    # These would block add-ons and the proxy for the adult too.
+    "InstallAddonsPermission",
+    "Proxy",
 )
 
 needs_node = pytest.mark.skipif(shutil.which("node") is None, reason="node is not installed")
@@ -145,7 +159,7 @@ def strip_comments(text: str) -> str:
 def test_cfg_format():
     data = assert_plain_text(CFG)
     assert data.startswith(b"// "), "line 1 must be a // comment: Firefox skips it"
-    assert len(data) <= 2048, f"tabula.cfg is {len(data)} bytes; keep it under 2 KiB"
+    assert len(data) <= 3072, f"tabula.cfg is {len(data)} bytes; keep it under 3 KiB"
     code = strip_comments(data.decode("ascii"))
     found = re.findall(r"\b(Services|Components|ChromeUtils|Cc|Ci|Cu)\b", code)
     assert not found, f"tabula.cfg uses privileged names outside comments: {found}"
@@ -251,7 +265,7 @@ def test_shared_account(conta, inicio):
     out = run_ok({"USER": conta, "HOME": f"/home/{conta}"})
     assert out["threw"] is None
     assert out["errors"] == []
-    expected = dict.fromkeys(SHARED_LOCKS, False)
+    expected = dict(SHARED_LOCKS)
     if inicio:
         expected[HOMEPAGE] = inicio
     assert out["locked"] == expected

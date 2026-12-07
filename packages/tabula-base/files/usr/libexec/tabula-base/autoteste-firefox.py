@@ -42,6 +42,14 @@ TRAVAVEIS = [
     "devtools.chrome.enabled",
     "devtools.debugger.remote-enabled",
     "browser.newtabpage.activity-stream.feeds.topsites",
+    "xpinstall.enabled",
+    "services.sync.engine.addons",
+    "browser.ipProtection.enabled",
+    "network.proxy.type",
+    "network.proxy.http",
+    "network.proxy.ssl",
+    "network.proxy.socks",
+    "network.proxy.autoconfig_url",
     "browser.startup.homepage",
 ]
 SCRIPT = """

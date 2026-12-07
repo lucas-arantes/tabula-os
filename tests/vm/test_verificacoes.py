@@ -453,7 +453,9 @@ def test_live_report_mutation_fails(old, new):
 
 TRAVADAS = (
     "general.aboutConfig.enable,devtools.chrome.enabled,devtools.debugger.remote-enabled,"
-    "browser.newtabpage.activity-stream.feeds.topsites"
+    "browser.newtabpage.activity-stream.feeds.topsites,xpinstall.enabled,services.sync.engine.addons,"
+    "browser.ipProtection.enabled,network.proxy.type,network.proxy.http,network.proxy.ssl,network.proxy.socks,"
+    "network.proxy.autoconfig_url"
 )
 INICIO = "file:///usr/share/tabula/inicio"
 HOMEPAGE = "browser.startup.homepage"
@@ -498,6 +500,14 @@ def test_firefox_report_passes():
             "firefox conta=criancas",
             "firefox conta=criancas inicio=padrao travadas=general.aboutConfig.enable"
             " about-config=nao politicas=ativas privativa=sim" + VLIBRAS,
+        ),
+        (
+            # Add-ons and the proxy left open: the 0.2 locks only.
+            "firefox conta=alunos-fundamental",
+            f"firefox conta=alunos-fundamental inicio={INICIO}/fundamental.html travadas="
+            + TRAVADAS.split(",xpinstall.enabled")[0]
+            + f",{HOMEPAGE} about-config=nao politicas=ativas privativa=sim"
+            + VLIBRAS,
         ),
         (
             "firefox conta=criancas",
