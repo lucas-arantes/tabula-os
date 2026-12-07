@@ -1,0 +1,13 @@
+<!DOCTYPE Menu PUBLIC "-//freedesktop//DTD Menu 1.0//EN"
+  "http://www.freedesktop.org/standards/menu-spec/1.0/menu.dtd">
+<!-- tabula-extras-ciencias: its apps in the Fundamental account's menu, which
+     lists only what is named (tabula-fundamental's xfce-applications.menu
+     merges this folder). -->
+<Menu>
+  <Name>Xfce</Name>
+  <Include>
+    <Filename>org.kde.kbruch.desktop</Filename>
+    <Filename>org.kde.kalzium.desktop</Filename>
+    <Filename>org.kde.step.desktop</Filename>
+  </Include>
+</Menu>

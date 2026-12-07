@@ -1,0 +1,58 @@
+Source: tabula-extras
+Section: metapackages
+Priority: optional
+Maintainer: Projeto Tabula <lucas-arantes@users.noreply.github.com>
+Build-Depends: debhelper-compat (= 13)
+Standards-Version: 4.7.2
+Rules-Requires-Root: no
+Homepage: https://github.com/lucas-arantes/tabula-os
+Vcs-Browser: https://github.com/lucas-arantes/tabula-os
+Vcs-Git: https://github.com/lucas-arantes/tabula-os.git
+
+Package: tabula-extras-escola
+Architecture: all
+Depends: libreoffice-help-pt-br,
+         xournalpp,
+         ${misc:Depends}
+Description: Tabula extras for the teacher
+ Tabula is a Debian Pure Blend for Brazilian schools and families.
+ .
+ Optional programs for the adult in charge: LibreOffice's help in Brazilian
+ Portuguese, which works without internet, and Xournal++ to write by hand on
+ PDFs and slides. Installed on request from the Central da Escola.
+
+Package: tabula-extras-criar
+Architecture: all
+Depends: audacity,
+         drawing,
+         musescore3,
+         ${misc:Depends}
+Description: Tabula extras for creating: sound, drawing and music
+ Tabula is a Debian Pure Blend for Brazilian schools and families.
+ .
+ Optional programs for teenagers and adults: Audacity to record and edit
+ sound, Drawing to draw, and MuseScore to write sheet music. Installed on
+ request from the Central da Escola.
+
+Package: tabula-extras-programar
+Architecture: all
+Depends: geany,
+         ${misc:Depends}
+Description: Tabula extras for programming
+ Tabula is a Debian Pure Blend for Brazilian schools and families.
+ .
+ Geany, a simple code editor for many languages, next to Thonny. Installed
+ on request from the Central da Escola.
+
+Package: tabula-extras-ciencias
+Architecture: all
+Depends: kalzium,
+         kbruch,
+         step,
+         ${misc:Depends}
+Description: Tabula extras for science and mathematics
+ Tabula is a Debian Pure Blend for Brazilian schools and families.
+ .
+ KBruch to practise fractions, Kalzium with the periodic table, and Step to
+ simulate physics. They also show in the Fundamental account's menu.
+ Installed on request from the Central da Escola.

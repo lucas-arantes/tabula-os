@@ -15,6 +15,8 @@
     <Filename>org.xfce.ristretto.desktop</Filename>
     <Filename>vlc.desktop</Filename>
     <Filename>galculator.desktop</Filename>
+    <!-- Offline Wikipédia (tabula-conteudo), shown once installed (TryExec). -->
+    <Filename>tabula-conteudo-wikipedia.desktop</Filename>
     <!-- Accessibility (tabula-acessibilidade), shown when installed. -->
     <Filename>tabula-leitor-de-tela.desktop</Filename>
     <Filename>tabula-teclado-virtual.desktop</Filename>
@@ -22,6 +24,9 @@
     <Filename>tabula-acessibilidade-texto-grande.desktop</Filename>
     <Filename>tabula-acessibilidade-dislexia.desktop</Filename>
   </Include>
+  <!-- Optional programs installed from the Central da Escola add their apps
+       here (tabula-extras-*). -->
+  <MergeDir>/usr/share/tabula/menus/fundamental.d</MergeDir>
   <Layout>
     <Merge type="files"/>
   </Layout>
