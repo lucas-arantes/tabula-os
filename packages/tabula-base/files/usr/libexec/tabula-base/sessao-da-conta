@@ -1,0 +1,26 @@
+#!/bin/sh
+# Prints the session a shared account must start (SESSAO in its profile,
+# /usr/share/tabula/perfis/*.conf), as three lines: the session's name, its
+# Exec command and its DesktopNames joined with ":". Prints nothing for any
+# other account (the adult's), and exits 1 when the account has a profile but
+# its session file is missing.
+#
+# The login screen lets anyone pick another session for an account, and
+# LightDM starts whatever was picked: the Xsession.d scripts 25tabula-sessao
+# and 98tabula-sessao use this to start the account's own session instead.
+set -u
+usuario=${1:-$(id -un)}
+sessao=
+for perfil in /usr/share/tabula/perfis/*.conf; do
+    [ -f "$perfil" ] || continue
+    if grep -qx "USUARIO=$usuario" "$perfil"; then
+        sessao=$(sed -n 's/^SESSAO=//p' "$perfil" | head -n 1)
+        break
+    fi
+done
+[ -n "$sessao" ] || exit 0
+arquivo=/usr/share/xsessions/$sessao.desktop
+comando=$(sed -n 's/^Exec=//p' "$arquivo" 2>/dev/null | head -n 1)
+[ -n "$comando" ] || exit 1
+nomes=$(sed -n 's/^DesktopNames=//p' "$arquivo" | head -n 1 | sed 's/;*$//; s/;/:/g')
+printf '%s\n%s\n%s\n' "$sessao" "$comando" "$nomes"

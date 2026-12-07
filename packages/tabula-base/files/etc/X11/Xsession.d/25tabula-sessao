@@ -1,0 +1,39 @@
+# Tabula: a shared account (children and students) always starts its own
+# session, SESSAO in its profile. The login screen lets anyone pick another
+# session for an account, and LightDM starts whatever was picked: without
+# this, a child could choose "Sessão do Xfce" on the Infantil account and get
+# the full desktop. 20x11-common_process-args has set STARTUP to the picked
+# session's command; this sets it back, with the environment LightDM gives
+# that session. The adult's account is left alone.
+#
+# These accounts also skip ~/.xsessionrc, which 40x11-common_xsessionrc would
+# source later in this same shell: it could set STARTUP again.
+# shellcheck disable=SC2034 # STARTUP and USERXSESSIONRC are read by /etc/X11/Xsession
+tabula_sessao=$(/usr/libexec/tabula-base/sessao-da-conta)
+tabula_status=$?
+if [ "$tabula_status" -ne 0 ]; then
+    # A profile account whose session is missing: start nothing.
+    logger -t tabula-base "25tabula-sessao: $(id -un) has a profile but its session is missing" 2>/dev/null || true
+    STARTUP=false
+    USERXSESSIONRC=/dev/null/tabula
+elif [ -n "$tabula_sessao" ]; then
+    tabula_nome=$(printf '%s\n' "$tabula_sessao" | sed -n 1p)
+    tabula_comando=$(printf '%s\n' "$tabula_sessao" | sed -n 2p)
+    tabula_nomes=$(printf '%s\n' "$tabula_sessao" | sed -n 3p)
+    if [ "${DESKTOP_SESSION:-}" != "$tabula_nome" ]; then
+        logger -t tabula-base "25tabula-sessao: $(id -un) chose \"${DESKTOP_SESSION:-}\", starting \"$tabula_nome\"" 2>/dev/null || true
+    fi
+    STARTUP=$tabula_comando
+    DESKTOP_SESSION=$tabula_nome
+    GDMSESSION=$tabula_nome
+    XDG_SESSION_DESKTOP=$tabula_nome
+    XDG_CURRENT_DESKTOP=$tabula_nomes
+    export DESKTOP_SESSION GDMSESSION XDG_SESSION_DESKTOP XDG_CURRENT_DESKTOP
+    if [ -n "${DBUS_SESSION_BUS_ADDRESS:-}" ] && command -v dbus-update-activation-environment >/dev/null 2>&1; then
+        dbus-update-activation-environment --systemd DESKTOP_SESSION GDMSESSION XDG_SESSION_DESKTOP \
+            XDG_CURRENT_DESKTOP >/dev/null 2>&1 || true
+    fi
+    USERXSESSIONRC=/dev/null/tabula
+    unset tabula_nome tabula_comando tabula_nomes
+fi
+unset tabula_sessao tabula_status

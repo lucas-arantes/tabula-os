@@ -102,6 +102,8 @@ jobs:
             options: ""
           - test: tests/tema/plymouth.sh
             options: ""
+          - test: tests/base/sessao.sh
+            options: ""
     container:
       image: debian:trixie
       options: ${{ matrix.options }}
