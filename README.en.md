@@ -30,4 +30,6 @@ Issues and pull requests in English are welcome. All user-facing text is in Braz
 - Code: [GPL-3.0-or-later](LICENSE).
 - Documentation, lesson plans and artwork: [CC BY-SA 4.0](LICENSES/CC-BY-SA-4.0.txt).
 
-Third-party software included in Tabula keeps its own license. Tabula is an independent project, not affiliated with the Debian Project or Microsoft.
+Third-party software included in Tabula keeps its own license. Almost all of it is free software. The exceptions are hardware firmware, the Brazilian Portuguese screen reader voice (Letícia, from Debian's non-free section) and the 3D avatar in VLibras. The accessibility guide [lists them and explains why](docs/acessibilidade.md#o-que-no-tabula-não-é-software-livre) (in Portuguese).
+
+Tabula is an independent project, not affiliated with the Debian Project or Microsoft.

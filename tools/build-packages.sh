@@ -29,7 +29,7 @@ if ! command -v dpkg-buildpackage >/dev/null 2>&1 && [ -z "${TABULA_IN_CONTAINER
             echo "warning: TABULA_VLIBRAS_CACHE is not a folder ($TABULA_VLIBRAS_CACHE); VLibras will be downloaded" >&2
         fi
     fi
-    exec "$engine" run --rm -v "$ROOT:/src:z" -w /src -e TABULA_IN_CONTAINER=1 "${cache[@]}" \
+    exec "$engine" run --rm -v "$ROOT:/src:z" -w /src -e TABULA_IN_CONTAINER=1 ${cache[@]+"${cache[@]}"} \
         "$IMAGE" /src/tools/build-packages.sh "$@"
 fi
 
