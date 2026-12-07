@@ -439,6 +439,9 @@ def main(argv: list[str]) -> int:
         if os.geteuid() != 0:
             print("tabula-conteudo: precisa rodar como administrador", file=sys.stderr)
             return 1
+        # pkexec passes the adult's umask on: files under /var/lib/tabula must not
+        # be group-writable.
+        os.umask(0o022)
         with travar():
             if acao == "instalar":
                 instalar(resto[0], de)

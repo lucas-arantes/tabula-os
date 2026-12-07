@@ -18,7 +18,9 @@ PrivateTmp=yes
 PrivateDevices=yes
 NoNewPrivileges=yes
 ReadOnlyPaths=/var/lib/tabula/conteudo
-RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+# kiwix-serve lists the network addresses (getifaddrs, over netlink) to check
+# --address; without AF_NETLINK it refuses to start.
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
 Restart=on-failure
 
 [Install]

@@ -59,10 +59,13 @@ export TABULA_CONTEUDO_CATALOGO=/tmp/catalogo.json TABULA_CONTEUDO_KIWIX=http://
 for _ in $(seq 20); do curl -fs -o /dev/null http://127.0.0.1:8098/ && break; sleep 0.5; done
 
 step "1. instalar"
-"$PKG/usr/sbin/tabula-conteudo" instalar wikipedia > /tmp/progresso || falha "instalar"
+(umask 002 && "$PKG/usr/sbin/tabula-conteudo" instalar wikipedia > /tmp/progresso) || falha "instalar"
 tail -n 1 /tmp/progresso | grep -q '"pronto"' || falha "o progresso não termina em pronto"
 [ -f /var/lib/tabula/conteudo/zim/wikipedia.zim ] || falha "o arquivo não ficou em zim/"
 [ -s /var/lib/tabula/conteudo/biblioteca.xml ] || falha "biblioteca.xml vazia"
+# Run with the loose umask pkexec can pass on: nothing may be group-writable.
+gravaveis=$(find /var/lib/tabula/conteudo -perm -g+w)
+[ -z "$gravaveis" ] || falha "arquivos gravaveis pelo grupo: $gravaveis"
 abridor=/var/lib/tabula/conteudo/abrir/wikipedia
 [ -x "$abridor" ] || falha "o abridor do menu não foi criado"
 grep -q "xdg-open http://127.0.0.1:8099/content/wikipedia\$" "$abridor" || falha "o abridor aponta para outro endereço"
@@ -71,6 +74,10 @@ grep -qx "TryExec=$abridor" "$PKG/usr/share/applications/tabula-conteudo-wikiped
     falha "o TryExec da entrada do menu não é o abridor"
 
 step "2. kiwix-serve com a linha do serviço"
+# This test runs kiwix-serve outside systemd's sandbox: the unit must still let
+# it list the network addresses it checks --address against.
+grep -qx 'RestrictAddressFamilies=.*AF_NETLINK.*' "$PKG/usr/lib/systemd/system/tabula-conteudo.service" ||
+    falha "o serviço não permite AF_NETLINK, e o kiwix-serve não começa"
 comando=$(sed -n 's/^ExecStart=//p' "$PKG/usr/lib/systemd/system/tabula-conteudo.service")
 useradd -r kiwixteste
 # shellcheck disable=SC2086 # the service's command line, word by word
