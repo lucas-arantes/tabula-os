@@ -1,0 +1,231 @@
+"""tabula-conteudo, against a local HTTP server that stands in for Kiwix's."""
+
+from __future__ import annotations
+
+import configparser
+import hashlib
+import http.server
+import importlib.machinery
+import importlib.util
+import json
+import re
+import sys
+import threading
+from pathlib import Path
+
+import pytest
+
+PACOTE = Path(__file__).resolve().parents[1]
+FERRAMENTA = PACOTE / "files/usr/sbin/tabula-conteudo"
+CATALOGO = PACOTE / "files/usr/share/tabula/conteudo/catalogo.json"
+APLICACOES = PACOTE / "files/usr/share/applications"
+
+
+def carregar():
+    # No __pycache__ next to the tool: it would end up in the package.
+    sys.dont_write_bytecode = True
+    carregador = importlib.machinery.SourceFileLoader("tabula_conteudo", str(FERRAMENTA))
+    spec = importlib.util.spec_from_loader("tabula_conteudo", carregador)
+    modulo = importlib.util.module_from_spec(spec)
+    carregador.exec_module(modulo)
+    return modulo
+
+
+class Servidor(http.server.SimpleHTTPRequestHandler):
+    """Serves a folder, with HEAD, byte ranges and a log of what was asked."""
+
+    pedidos: list[tuple[str, str, str]] = []
+
+    def log_message(self, *args):
+        pass
+
+    def do_HEAD(self):
+        Servidor.pedidos.append(("HEAD", self.path, ""))
+        super().do_HEAD()
+
+    def do_GET(self):
+        faixa = self.headers.get("Range", "")
+        Servidor.pedidos.append(("GET", self.path, faixa))
+        caminho = Path(self.translate_path(self.path))
+        m = re.fullmatch(r"bytes=(\d+)-", faixa)
+        if m and caminho.is_file():
+            dados = caminho.read_bytes()
+            inicio = int(m.group(1))
+            if inicio >= len(dados):
+                self.send_response(416)
+                self.end_headers()
+                return
+            self.send_response(206)
+            self.send_header("Content-Length", str(len(dados) - inicio))
+            self.send_header("Content-Range", f"bytes {inicio}-{len(dados) - 1}/{len(dados)}")
+            self.end_headers()
+            self.wfile.write(dados[inicio:])
+            return
+        super().do_GET()
+
+
+@pytest.fixture
+def kiwix(tmp_path):
+    pasta = tmp_path / "kiwix"
+    (pasta / "wikipedia").mkdir(parents=True)
+    Servidor.pedidos = []
+
+    def handler(*args, **kwargs):
+        return Servidor(*args, directory=str(pasta), **kwargs)
+
+    servidor = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    threading.Thread(target=servidor.serve_forever, daemon=True).start()
+    yield pasta, f"http://127.0.0.1:{servidor.server_address[1]}"
+    servidor.shutdown()
+
+
+@pytest.fixture
+def tc(tmp_path, kiwix, monkeypatch):
+    pasta, url = kiwix
+    modulo = carregar()
+    monkeypatch.setattr(modulo, "RAIZ", tmp_path / "raiz")
+    monkeypatch.setattr(modulo, "KIWIX", url)
+    monkeypatch.setattr(modulo, "LOG", tmp_path / "conteudo.log")
+    monkeypatch.setattr(modulo, "TRAVA", tmp_path / "trava")
+    monkeypatch.setattr(modulo, "TENTATIVAS", 2)
+    monkeypatch.setattr(modulo.time, "sleep", lambda _s: None)
+    monkeypatch.setattr(modulo, "atualizar_biblioteca", lambda: None)
+    modulo.pasta_kiwix = pasta
+    return modulo
+
+
+def item_zim(conteudo: bytes, arquivo="teste_pt_top_mini_2026-10.zim", **extra):
+    return {
+        "id": "teste",
+        "tipo": "zim",
+        "nome": "Teste",
+        "familia": "teste_pt_top_mini",
+        "pasta": "wikipedia",
+        "arquivo": arquivo,
+        "sha256": hashlib.sha256(conteudo).hexdigest(),
+        "tamanho": len(conteudo),
+        **extra,
+    }
+
+
+def test_catalogo_valido():
+    modulo = carregar()
+    modulo.CATALOGO = CATALOGO
+    itens = modulo.catalogo()
+    ids = [i["id"] for i in itens]
+    assert len(ids) == len(set(ids))
+    assert "wikipedia" in ids
+    for i in itens:
+        assert set(i["perfis"]) <= {"infantil", "fundamental", "medio", "adulto"}
+        assert "infantil" not in i["perfis"], "nothing here is for the Infantil launcher"
+        assert i["tamanho"] > 0 and i["nome"] and i["descricao"]
+
+
+def test_cada_zim_tem_entrada_no_menu():
+    """Each zim item has a menu entry that shows only once its opener exists."""
+    modulo = carregar()
+    modulo.CATALOGO = CATALOGO
+    for i in modulo.catalogo():
+        if i["tipo"] != "zim":
+            continue
+        entrada = APLICACOES / f"tabula-conteudo-{i['id']}.desktop"
+        c = configparser.RawConfigParser(interpolation=None)
+        c.optionxform = str
+        c.read(entrada, encoding="utf-8")
+        e = c["Desktop Entry"]
+        assert e["TryExec"] == e["Exec"] == f"/var/lib/tabula/conteudo/abrir/{i['id']}"
+
+
+def test_instalar_baixa_confere_e_registra(tc, monkeypatch, capsys):
+    dados = b"zim de teste " * 1000
+    (tc.pasta_kiwix / "wikipedia/teste_pt_top_mini_2026-10.zim").write_bytes(dados)
+    monkeypatch.setattr(tc, "item", lambda _id: item_zim(dados))
+    tc.instalar("teste", None)
+    assert tc.zim("teste").read_bytes() == dados
+    abridor = tc.abridor("teste").read_text()
+    assert abridor.endswith("xdg-open http://127.0.0.1:8099/content/teste\n")
+    assert tc.estado()["teste"]["origem"] == "catálogo do Tabula"
+    linhas = [json.loads(linha) for linha in capsys.readouterr().out.splitlines()]
+    assert linhas[-1]["etapa"] == "pronto"
+    assert any(linha["etapa"] == "baixando" for linha in linhas)
+
+
+def test_edicao_antiga_sumiu_usa_a_mais_nova_com_a_soma_do_kiwix(tc, monkeypatch):
+    """Kiwix keeps only its latest editions: a pin that 404s falls back to the newest one."""
+    novo = b"edicao nova" * 500
+    pasta = tc.pasta_kiwix / "wikipedia"
+    (pasta / "teste_pt_top_mini_2026-11.zim").write_bytes(b"velha")
+    (pasta / "teste_pt_top_mini_2027-01.zim").write_bytes(novo)
+    (pasta / "teste_pt_top_mini_2027-01.zim.sha256").write_text(
+        hashlib.sha256(novo).hexdigest() + "  teste_pt_top_mini_2027-01.zim\n"
+    )
+    # Another title whose name starts the same must not be taken.
+    (pasta / "teste_pt_top_mini_extra_2028-01.zim").write_bytes(b"outro")
+    monkeypatch.setattr(tc, "item", lambda _id: item_zim(b"catalogo", arquivo="teste_pt_top_mini_2026-10.zim"))
+    tc.instalar("teste", None)
+    assert tc.zim("teste").read_bytes() == novo
+    assert tc.estado()["teste"] == {**tc.estado()["teste"], "arquivo": "teste_pt_top_mini_2027-01.zim"}
+    assert tc.estado()["teste"]["origem"] == "soma publicada pelo Kiwix"
+
+
+def test_soma_errada_apaga_e_recusa(tc, monkeypatch):
+    (tc.pasta_kiwix / "wikipedia/teste_pt_top_mini_2026-10.zim").write_bytes(b"adulterado")
+    monkeypatch.setattr(tc, "item", lambda _id: item_zim(b"original"))
+    with pytest.raises(tc.Recusado, match="diferente do esperado"):
+        tc.instalar("teste", None)
+    assert not tc.zim("teste").exists()
+    assert not (tc.RAIZ / "baixando/teste.zim").exists()
+    assert not tc.abridor("teste").exists()
+
+
+def test_continua_um_download_interrompido(tc, monkeypatch):
+    dados = bytes(range(256)) * 400
+    (tc.pasta_kiwix / "wikipedia/teste_pt_top_mini_2026-10.zim").write_bytes(dados)
+    parcial = tc.RAIZ / "baixando/teste.zim"
+    parcial.parent.mkdir(parents=True)
+    parcial.write_bytes(dados[:1000])
+    monkeypatch.setattr(tc, "item", lambda _id: item_zim(dados))
+    tc.instalar("teste", None)
+    assert tc.zim("teste").read_bytes() == dados
+    assert ("GET", "/wikipedia/teste_pt_top_mini_2026-10.zim", "bytes=1000-") in Servidor.pedidos
+
+
+def test_do_pendrive_com_a_soma_ao_lado(tc, monkeypatch, tmp_path):
+    novo = b"zim no pendrive" * 100
+    arquivo = tmp_path / "pendrive/teste_pt_top_mini_2027-03.zim"
+    arquivo.parent.mkdir()
+    arquivo.write_bytes(novo)
+    monkeypatch.setattr(tc, "item", lambda _id: item_zim(b"catalogo"))
+    with pytest.raises(tc.Recusado, match="diferente do esperado"):
+        tc.instalar("teste", arquivo)
+    arquivo.with_name(arquivo.name + ".sha256").write_text(hashlib.sha256(novo).hexdigest() + "  x\n")
+    tc.instalar("teste", arquivo)
+    assert tc.zim("teste").read_bytes() == novo
+    assert not Servidor.pedidos, "a file from a USB stick needs no internet"
+
+
+def test_sem_espaco_recusa_antes_de_baixar(tc, monkeypatch):
+    (tc.pasta_kiwix / "wikipedia/teste_pt_top_mini_2026-10.zim").write_bytes(b"x" * 1000)
+    monkeypatch.setattr(tc, "item", lambda _id: item_zim(b"x" * 1000))
+    monkeypatch.setattr(tc, "espaco_livre", lambda _p: 1024)
+    with pytest.raises(tc.Recusado, match="Falta espaço"):
+        tc.instalar("teste", None)
+    assert not any(p[0] == "GET" for p in Servidor.pedidos)
+
+
+def test_remover_apaga_tudo(tc, monkeypatch):
+    dados = b"zim" * 100
+    (tc.pasta_kiwix / "wikipedia/teste_pt_top_mini_2026-10.zim").write_bytes(dados)
+    monkeypatch.setattr(tc, "item", lambda _id: item_zim(dados))
+    tc.instalar("teste", None)
+    tc.remover("teste")
+    assert not tc.zim("teste").exists() and not tc.abridor("teste").exists()
+    assert "teste" not in tc.estado()
+
+
+def test_argumentos(tc, capsys):
+    assert tc.main([]) == 1
+    assert tc.main(["instalar", "../etc"]) == 1
+    assert tc.main(["instalar", "wikipedia", "--de"]) == 1
+    assert tc.main(["apagar", "wikipedia"]) == 1
+    capsys.readouterr()

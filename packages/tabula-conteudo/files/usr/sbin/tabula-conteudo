@@ -1,0 +1,449 @@
+#!/usr/bin/python3
+"""Installs and removes Tabula's optional content and programs.
+
+    tabula-conteudo listar [--json]
+    tabula-conteudo instalar ID [--de ARQUIVO]
+    tabula-conteudo remover ID
+
+The items are in /usr/share/tabula/conteudo/catalogo.json:
+
+- "zim" items are offline reading (Wikipédia) from Kiwix's servers. They are
+  checked against the sha256 in the catalog, kept in /var/lib/tabula/conteudo
+  (outside the home folders, so the lab reset keeps them) and served by
+  kiwix-serve on 127.0.0.1:8099 (tabula-conteudo.service). Each account opens
+  them in Firefox, with its own filter and settings. Kiwix keeps only its two
+  latest editions, so when the catalog's file is gone the newest one of the same
+  title is used, checked against the sha256 Kiwix publishes next to it.
+  "--de ARQUIVO" installs from a file (a USB stick) instead of the internet.
+- "pacote" items are tabula-extras-* metapackages from Tabula's repository.
+
+The Central da Escola runs this through its helper (pkexec). Progress goes to
+stdout as JSON lines, {"etapa": ..., "feito": n, "total": n}. Exit code 3 means
+nothing changed and the last line on stderr says why, for the adult.
+"""
+
+from __future__ import annotations
+
+import fcntl
+import hashlib
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import time
+import urllib.error
+import urllib.request
+from datetime import datetime
+from pathlib import Path
+
+CATALOGO = Path(os.environ.get("TABULA_CONTEUDO_CATALOGO", "/usr/share/tabula/conteudo/catalogo.json"))
+RAIZ = Path(os.environ.get("TABULA_CONTEUDO_RAIZ", "/var/lib/tabula/conteudo"))
+KIWIX = os.environ.get("TABULA_CONTEUDO_KIWIX", "https://download.kiwix.org/zim").rstrip("/")
+LOG = Path(os.environ.get("TABULA_CONTEUDO_LOG", "/var/log/tabula/conteudo.log"))
+TRAVA = Path(os.environ.get("TABULA_CONTEUDO_TRAVA", "/run/lock/tabula-conteudo"))
+SERVICO = "tabula-conteudo.service"
+ENDERECO = "http://127.0.0.1:8099"
+# Room left on the disk after a download, besides the download itself.
+MARGEM = 200 * 1024 * 1024
+TENTATIVAS = 5
+ID_VALIDO = re.compile(r"^[a-z0-9][a-z0-9-]{0,40}$")
+FAMILIA_VALIDA = re.compile(r"^[a-z0-9_-]+$")
+SHA256_VALIDO = re.compile(r"^[0-9a-f]{64}$")
+
+
+class Recusado(Exception):
+    """Nothing changed; the message is for the adult (exit code 3)."""
+
+
+# Catalog and state
+
+
+def catalogo() -> list[dict]:
+    itens = json.loads(CATALOGO.read_text(encoding="utf-8"))["itens"]
+    for item in itens:
+        if not ID_VALIDO.match(item["id"]) or item["tipo"] not in ("zim", "pacote"):
+            raise ValueError(f"catálogo: item inválido {item.get('id')!r}")
+        if item["tipo"] == "zim" and not (
+            FAMILIA_VALIDA.match(item["familia"])
+            and FAMILIA_VALIDA.match(item["pasta"])
+            and item["arquivo"].startswith(item["familia"] + "_")
+            and SHA256_VALIDO.match(item["sha256"])
+        ):
+            raise ValueError(f"catálogo: item zim inválido {item['id']!r}")
+        if item["tipo"] == "pacote" and not re.match(r"^tabula-extras-[a-z0-9-]+$", item["pacote"]):
+            raise ValueError(f"catálogo: pacote inválido {item['id']!r}")
+    return itens
+
+
+def item(id_: str) -> dict:
+    for i in catalogo():
+        if i["id"] == id_:
+            return i
+    raise Recusado(f"Não há nada chamado {id_!r} na lista de conteúdos.")
+
+
+def zim(id_: str) -> Path:
+    # kiwix-serve names a title after its file: /content/<id> whatever the edition.
+    return RAIZ / "zim" / f"{id_}.zim"
+
+
+def abridor(id_: str) -> Path:
+    return RAIZ / "abrir" / id_
+
+
+def estado() -> dict:
+    try:
+        return json.loads((RAIZ / "estado.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+def gravar_estado(dados: dict) -> None:
+    RAIZ.mkdir(parents=True, exist_ok=True)
+    temp = RAIZ / "estado.json.novo"
+    temp.write_text(json.dumps(dados, ensure_ascii=False, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+    temp.replace(RAIZ / "estado.json")
+
+
+def pacote_instalado(pacote: str) -> bool:
+    r = subprocess.run(["dpkg-query", "-W", "-f", "${Status}", pacote], capture_output=True, text=True, check=False)
+    return r.returncode == 0 and r.stdout.strip() == "install ok installed"
+
+
+def instalado(i: dict) -> bool:
+    if i["tipo"] == "zim":
+        return zim(i["id"]).is_file()
+    return pacote_instalado(i["pacote"])
+
+
+# Output
+
+
+def registrar(mensagem: str) -> None:
+    try:
+        LOG.parent.mkdir(parents=True, exist_ok=True)
+        with LOG.open("a", encoding="utf-8") as f:
+            f.write(f"{datetime.now().isoformat(timespec='seconds')} {mensagem}\n")
+    except OSError:
+        pass
+
+
+def progresso(etapa: str, feito: int = 0, total: int = 0) -> None:
+    print(json.dumps({"etapa": etapa, "feito": feito, "total": total}), flush=True)
+
+
+def espaco_livre(pasta: Path) -> int:
+    while not pasta.exists():
+        pasta = pasta.parent
+    return shutil.disk_usage(pasta).free
+
+
+def conferir_espaco(precisa: int) -> None:
+    livre = espaco_livre(RAIZ)
+    if livre < precisa + MARGEM:
+        falta = (precisa + MARGEM - livre + 1024 * 1024 - 1) // (1024 * 1024)
+        raise Recusado(f"Falta espaço no disco: libere mais {falta} MB e tente de novo.")
+
+
+# Downloads
+
+
+def abrir_url(url: str, inicio: int = 0, prazo: int = 60, metodo: str = "GET"):
+    pedido = urllib.request.Request(url, headers={"User-Agent": "tabula-conteudo"}, method=metodo)
+    if inicio:
+        pedido.add_header("Range", f"bytes={inicio}-")
+    return urllib.request.urlopen(pedido, timeout=prazo)
+
+
+def ler_texto(url: str) -> str:
+    with abrir_url(url, prazo=30) as r:
+        return r.read(4 * 1024 * 1024).decode("utf-8", "replace")
+
+
+def existe(url: str) -> bool:
+    try:
+        with abrir_url(url, prazo=30, metodo="HEAD") as r:
+            return r.status in (200, 206)
+    except urllib.error.HTTPError as e:
+        if e.code == 404:
+            return False
+        raise
+
+
+def edicao_atual(i: dict) -> tuple[str, str, str]:
+    """The file to download, its sha256 and where the checksum came from.
+
+    The catalog's file if Kiwix still has it; otherwise Kiwix's newest edition of
+    the same title, with the sha256 Kiwix publishes next to it."""
+    pasta = f"{KIWIX}/{i['pasta']}"
+    if existe(f"{pasta}/{i['arquivo']}"):
+        return i["arquivo"], i["sha256"], "catálogo do Tabula"
+    nomes = sorted(set(re.findall(re.escape(i["familia"]) + r"_\d{4}-\d{2}\.zim(?![.\w])", ler_texto(pasta + "/"))))
+    if not nomes:
+        raise Recusado("O servidor do Kiwix não tem mais este conteúdo. Tente de novo mais tarde.")
+    arquivo = nomes[-1]
+    soma = ler_texto(f"{pasta}/{arquivo}.sha256").split()
+    if not soma or not SHA256_VALIDO.match(soma[0]):
+        raise Recusado("O servidor do Kiwix não informou a soma de verificação do arquivo.")
+    return arquivo, soma[0], "soma publicada pelo Kiwix"
+
+
+def baixar(url: str, destino: Path, tamanho: int) -> None:
+    """Downloads url into destino, resuming what is already there."""
+    for tentativa in range(1, TENTATIVAS + 1):
+        feito = destino.stat().st_size if destino.exists() else 0
+        try:
+            with abrir_url(url, feito) as r:
+                if feito and r.status != 206:
+                    feito = 0  # the server ignored the range: start over
+                total = feito + int(r.headers.get("Content-Length") or 0) or tamanho
+                with destino.open("ab" if feito else "wb") as f:
+                    ultimo = 0.0
+                    while bloco := r.read(1024 * 1024):
+                        f.write(bloco)
+                        feito += len(bloco)
+                        if time.monotonic() - ultimo > 0.5:
+                            progresso("baixando", feito, total)
+                            ultimo = time.monotonic()
+            progresso("baixando", feito, feito)
+            return
+        except (urllib.error.URLError, OSError, TimeoutError) as e:
+            registrar(f"download interrompido ({tentativa}/{TENTATIVAS}): {e}")
+            if isinstance(e, urllib.error.HTTPError) and e.code == 416:
+                return  # already complete
+            if tentativa == TENTATIVAS:
+                raise Recusado(
+                    "Não foi possível baixar: a internet caiu ou está lenta demais. "
+                    "O que já foi baixado fica guardado; tente de novo para continuar."
+                ) from e
+            time.sleep(min(30, 2**tentativa))
+
+
+def sha256(caminho: Path) -> str:
+    h = hashlib.sha256()
+    total = caminho.stat().st_size
+    feito = 0
+    with caminho.open("rb") as f:
+        while bloco := f.read(4 * 1024 * 1024):
+            h.update(bloco)
+            feito += len(bloco)
+            progresso("conferindo", feito, total)
+    return h.hexdigest()
+
+
+# kiwix-serve
+
+
+def atualizar_biblioteca() -> None:
+    """Rebuilds the library from the ZIM files present, and starts or stops the service."""
+    pasta = RAIZ / "zim"
+    biblioteca = RAIZ / "biblioteca.xml"
+    arquivos = sorted(pasta.glob("*.zim")) if pasta.is_dir() else []
+    nova = RAIZ / "biblioteca.xml.novo"
+    nova.unlink(missing_ok=True)
+    for arquivo in arquivos:
+        subprocess.run(["kiwix-manage", str(nova), "add", str(arquivo)], check=True, capture_output=True)
+    if arquivos:
+        os.chmod(nova, 0o644)
+        nova.replace(biblioteca)
+    else:
+        biblioteca.unlink(missing_ok=True)
+    if Path("/run/systemd/system").is_dir():
+        acao = ["enable", "--now"] if arquivos else ["disable", "--now"]
+        subprocess.run(["systemctl", *acao, "--quiet", SERVICO], check=False)
+        if arquivos:
+            # --monitorLibrary reloads a changed library, but a service that was
+            # already running with an empty one gets the new titles at once.
+            subprocess.run(["systemctl", "try-restart", "--quiet", SERVICO], check=False)
+
+
+def escrever_abridor(i: dict) -> None:
+    caminho = abridor(i["id"])
+    caminho.parent.mkdir(parents=True, exist_ok=True)
+    caminho.write_text(
+        "#!/bin/sh\n"
+        f"# Opens {i['nome']} (tabula-conteudo): kiwix-serve, in the account's browser.\n"
+        f"exec xdg-open {ENDERECO}/content/{i['id']}\n",
+        encoding="utf-8",
+    )
+    os.chmod(caminho, 0o755)
+
+
+# Actions
+
+
+def instalar_zim(i: dict, de: Path | None) -> None:
+    for pasta in ("zim", "baixando", "abrir"):
+        (RAIZ / pasta).mkdir(parents=True, exist_ok=True)
+    os.chmod(RAIZ, 0o755)
+    temp = RAIZ / "baixando" / f"{i['id']}.zim"
+    if de is not None:
+        if not de.is_file():
+            raise Recusado(f"Arquivo não encontrado: {de}")
+        esperado = {i["sha256"]}
+        vizinho = de.with_name(de.name + ".sha256")
+        if vizinho.is_file():
+            partes = vizinho.read_text(encoding="utf-8", errors="replace").split()
+            if partes and SHA256_VALIDO.match(partes[0]):
+                esperado.add(partes[0])
+        conferir_espaco(de.stat().st_size)
+        progresso("copiando", 0, de.stat().st_size)
+        shutil.copyfile(de, temp)
+        arquivo, origem = de.name, f"arquivo {de}"
+    else:
+        arquivo, soma, origem = edicao_atual(i)
+        esperado = {soma}
+        ja = temp.stat().st_size if temp.exists() else 0
+        conferir_espaco(max(i["tamanho"] - ja, 0))
+        registrar(f"{i['id']}: baixando {arquivo} ({origem})")
+        baixar(f"{KIWIX}/{i['pasta']}/{arquivo}", temp, i["tamanho"])
+    if sha256(temp) not in esperado:
+        temp.unlink(missing_ok=True)
+        raise Recusado("O arquivo baixado veio diferente do esperado e foi apagado. Tente de novo.")
+    os.chmod(temp, 0o644)
+    temp.replace(zim(i["id"]))
+    progresso("instalando")
+    atualizar_biblioteca()
+    escrever_abridor(i)
+    dados = estado()
+    dados[i["id"]] = {"arquivo": arquivo, "origem": origem, "data": datetime.now().isoformat(timespec="seconds")}
+    gravar_estado(dados)
+    registrar(f"{i['id']}: instalado ({arquivo}, {origem})")
+
+
+def apt(argumentos: list[str]) -> None:
+    """Runs apt-get, turning its status lines into progress lines."""
+    leitura, escrita = os.pipe()
+    ambiente = dict(os.environ, DEBIAN_FRONTEND="noninteractive")
+    processo = subprocess.Popen(
+        ["apt-get", "-y", "-o", f"APT::Status-Fd={escrita}", "-o", "Dpkg::Use-Pty=0", *argumentos],
+        pass_fds=(escrita,),
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.PIPE,
+        env=ambiente,
+    )
+    os.close(escrita)
+    with os.fdopen(leitura, encoding="utf-8", errors="replace") as status:
+        for linha in status:
+            partes = linha.split(":", 3)
+            if len(partes) >= 3 and partes[0] in ("dlstatus", "pmstatus"):
+                try:
+                    porcento = float(partes[2])
+                except ValueError:
+                    continue
+                etapa = "baixando" if partes[0] == "dlstatus" else "instalando"
+                progresso(etapa, int(porcento * 10), 1000)
+    erro = processo.stderr.read().decode("utf-8", "replace") if processo.stderr else ""
+    if processo.wait() != 0:
+        registrar(f"apt-get {' '.join(argumentos)} falhou: {erro.strip()[-2000:]}")
+        raise Recusado(
+            "A instalação não terminou. Confira a internet e tente de novo; "
+            "o registro está em /var/log/tabula/conteudo.log."
+        )
+
+
+def instalar_pacote(i: dict) -> None:
+    progresso("preparando")
+    try:
+        apt(["update"])
+    except Recusado as e:
+        raise Recusado("Não foi possível consultar a lista de programas. Confira a internet e tente de novo.") from e
+    simulacao = subprocess.run(
+        ["apt-get", "-s", "-o", "Debug::NoLocking=1", "install", "--no-install-recommends", i["pacote"]],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    conferir_espaco(len(re.findall(r"^Inst ", simulacao.stdout, re.M)) * 2 * 1024 * 1024 + i["tamanho"])
+    apt(["install", "--no-install-recommends", i["pacote"]])
+    registrar(f"{i['id']}: instalado ({i['pacote']})")
+
+
+def instalar(id_: str, de: Path | None) -> None:
+    i = item(id_)
+    if instalado(i):
+        progresso("pronto")
+        return
+    if i["tipo"] == "zim":
+        instalar_zim(i, de)
+    else:
+        if de is not None:
+            raise Recusado("Programas só podem ser instalados pela internet.")
+        instalar_pacote(i)
+    progresso("pronto")
+
+
+def remover(id_: str) -> None:
+    i = item(id_)
+    if i["tipo"] == "zim":
+        zim(i["id"]).unlink(missing_ok=True)
+        abridor(i["id"]).unlink(missing_ok=True)
+        (RAIZ / "baixando" / f"{i['id']}.zim").unlink(missing_ok=True)
+        atualizar_biblioteca()
+        dados = estado()
+        dados.pop(i["id"], None)
+        gravar_estado(dados)
+    elif pacote_instalado(i["pacote"]):
+        apt(["remove", "--auto-remove", i["pacote"]])
+    registrar(f"{i['id']}: removido")
+    progresso("pronto")
+
+
+def listar(como_json: bool) -> None:
+    itens = [dict(i, instalado=instalado(i)) for i in catalogo()]
+    if como_json:
+        print(json.dumps(itens, ensure_ascii=False, indent=1))
+        return
+    for i in itens:
+        marca = "instalado" if i["instalado"] else "-"
+        print(f"{i['id']}\t{i['tipo']}\t{i['tamanho'] // (1024 * 1024)} MB\t{marca}\t{i['nome']}")
+
+
+def travar():
+    TRAVA.parent.mkdir(parents=True, exist_ok=True)
+    f = TRAVA.open("w")
+    try:
+        fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError as e:
+        raise Recusado("Outra instalação de conteúdo já está em andamento. Espere ela terminar.") from e
+    return f
+
+
+def main(argv: list[str]) -> int:
+    uso = "uso: tabula-conteudo listar [--json] | instalar ID [--de ARQUIVO] | remover ID"
+    if not argv:
+        print(uso, file=sys.stderr)
+        return 1
+    acao, *resto = argv
+    try:
+        if acao == "listar" and resto in ([], ["--json"]):
+            listar(resto == ["--json"])
+            return 0
+        if acao not in ("instalar", "remover") or not resto or not ID_VALIDO.match(resto[0]):
+            print(uso, file=sys.stderr)
+            return 1
+        de = None
+        if acao == "instalar" and len(resto) == 3 and resto[1] == "--de":
+            de = Path(resto[2])
+        elif len(resto) != 1:
+            print(uso, file=sys.stderr)
+            return 1
+        if os.geteuid() != 0:
+            print("tabula-conteudo: precisa rodar como administrador", file=sys.stderr)
+            return 1
+        with travar():
+            if acao == "instalar":
+                instalar(resto[0], de)
+            else:
+                remover(resto[0])
+        return 0
+    except Recusado as e:
+        registrar(f"recusado: {e}")
+        print(str(e), file=sys.stderr)
+        return 3
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

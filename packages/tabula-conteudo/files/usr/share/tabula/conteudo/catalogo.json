@@ -1,0 +1,54 @@
+{
+ "comentario": "Tabula's optional content and programs (tabula-conteudo). zim: Kiwix file pinned with its sha256 from download.kiwix.org; when Kiwix drops it, tabula-conteudo takes the newest edition of the same familia with Kiwix's own sha256. Refresh with tools/atualizar-conteudo.py. pacote: a tabula-extras-* metapackage. tamanho: bytes (download for zim, estimate of the installed size for pacote). perfis: who sees it in the menu.",
+ "itens": [
+  {
+   "id": "wikipedia",
+   "tipo": "zim",
+   "nome": "Wikipédia (sem internet)",
+   "descricao": "Os artigos mais lidos da Wikipédia em português, em versão resumida e com imagens pequenas.",
+   "familia": "wikipedia_pt_top_mini",
+   "pasta": "wikipedia",
+   "arquivo": "wikipedia_pt_top_mini_2026-10.zim",
+   "sha256": "63fef8a1584c5729580ea13e1c3ae7f6b2f7cbb8421fe3fa80f0e9e9f9cb855c",
+   "tamanho": 152962448,
+   "licenca": "CC BY-SA 4.0 (Wikipédia), empacotada pelo Kiwix",
+   "perfis": ["fundamental", "medio", "adulto"]
+  },
+  {
+   "id": "programas-escola",
+   "tipo": "pacote",
+   "pacote": "tabula-extras-escola",
+   "nome": "Para o professor",
+   "descricao": "Ajuda do LibreOffice em português, que funciona sem internet, e o Xournal++ para escrever à mão em PDFs e apresentações.",
+   "tamanho": 47185920,
+   "perfis": ["adulto"]
+  },
+  {
+   "id": "programas-criar",
+   "tipo": "pacote",
+   "pacote": "tabula-extras-criar",
+   "nome": "Criar",
+   "descricao": "Audacity para gravar e editar áudio, Drawing para desenhar e MuseScore para escrever partituras.",
+   "tamanho": 62914560,
+   "perfis": ["medio", "adulto"]
+  },
+  {
+   "id": "programas-programar",
+   "tipo": "pacote",
+   "pacote": "tabula-extras-programar",
+   "nome": "Programar",
+   "descricao": "Geany, um editor de código simples para várias linguagens. Complementa o Thonny, que já vem no Tabula.",
+   "tamanho": 5242880,
+   "perfis": ["medio", "adulto"]
+  },
+  {
+   "id": "programas-ciencias",
+   "tipo": "pacote",
+   "pacote": "tabula-extras-ciencias",
+   "nome": "Ciências e matemática",
+   "descricao": "KBruch para praticar frações, Kalzium com a tabela periódica e Step para simular física.",
+   "tamanho": 26214400,
+   "perfis": ["fundamental", "medio", "adulto"]
+  }
+ ]
+}

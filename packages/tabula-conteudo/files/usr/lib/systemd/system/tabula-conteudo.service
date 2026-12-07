@@ -1,0 +1,25 @@
+[Unit]
+Description=Tabula offline content (kiwix-serve on 127.0.0.1:8099)
+Documentation=man:kiwix-serve(1)
+# tabula-conteudo enables this once a title is installed and disables it when
+# the last one is removed.
+ConditionPathExists=/var/lib/tabula/conteudo/biblioteca.xml
+After=network.target
+
+[Service]
+# Titles are /content/<id> (tabula-conteudo names each file after its catalog
+# id), whatever the edition. --monitorLibrary: titles added or removed show up
+# without a restart. Only this computer can reach it.
+ExecStart=/usr/bin/kiwix-serve --library --monitorLibrary --address 127.0.0.1 --port 8099 /var/lib/tabula/conteudo/biblioteca.xml
+DynamicUser=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+NoNewPrivileges=yes
+ReadOnlyPaths=/var/lib/tabula/conteudo
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target

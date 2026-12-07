@@ -1,0 +1,31 @@
+Source: tabula-conteudo
+Section: education
+Priority: optional
+Maintainer: Projeto Tabula <lucas-arantes@users.noreply.github.com>
+Build-Depends: debhelper-compat (= 13),
+               python3 <!nocheck>,
+               python3-pytest <!nocheck>
+Standards-Version: 4.7.2
+Rules-Requires-Root: no
+Homepage: https://github.com/lucas-arantes/tabula-os
+Vcs-Browser: https://github.com/lucas-arantes/tabula-os
+Vcs-Git: https://github.com/lucas-arantes/tabula-os.git
+
+Package: tabula-conteudo
+Architecture: all
+Depends: ca-certificates,
+         kiwix-tools,
+         python3,
+         xdg-utils,
+         ${misc:Depends}
+Description: Tabula's optional offline content and programs
+ Tabula is a Debian Pure Blend for Brazilian schools and families.
+ .
+ tabula-conteudo installs, on request, what does not fit in the Tabula
+ image: an offline Wikipédia in Portuguese, downloaded from Kiwix and checked
+ against a known checksum, and groups of extra programs (tabula-extras-*)
+ from Tabula's repository. The adult chooses them in the Central da Escola.
+ .
+ Offline titles are served by kiwix-serve on this computer only and open in
+ each account's browser, so the account's website filter and settings apply.
+ They can also be installed from a file on a USB stick.
