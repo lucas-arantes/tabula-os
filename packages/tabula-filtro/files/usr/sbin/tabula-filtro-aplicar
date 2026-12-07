@@ -17,9 +17,15 @@
 # (/etc/tabula/filtro/desligado exists), applying it turns it off instead, in
 # both modes, so it stays off after a restart.
 #
+# The table is inet, so the same rules cover IPv4 and IPv6. nftables.service
+# flushes the whole ruleset when it starts, reloads, restarts or stops (its
+# package does that on every upgrade, if the service is running); a drop-in
+# for it runs --repor afterwards to put the table back.
+#
 # Usage:
 #   tabula-filtro-aplicar                         apply (boot, account or mode changes)
 #   tabula-filtro-aplicar --desligar              remove the rules until the next apply
+#   tabula-filtro-aplicar --repor                 apply, if tabula-filtro.service is running
 #   tabula-filtro-aplicar --estado                one line: who is filtered, list sizes
 #   tabula-filtro-aplicar --contas                each shared account and its filter state
 #   tabula-filtro-aplicar --conta USUARIO ligar|desligar
@@ -126,8 +132,9 @@ table inet $TABELA {
     }
     chain bloqueio {
         type filter hook output priority 0; policy accept;
-        # DNS over TLS would go around the filter.
+        # DNS over TLS (TCP) and DNS over QUIC (UDP) would go around the filter.
         meta skuid { $lista } tcp dport 853 reject
+        meta skuid { $lista } udp dport 853 reject
     }
 }
 NFT
@@ -222,6 +229,14 @@ case "${1:-}" in
         exigir_root
         travar
         desligar
+        ;;
+    --repor)
+        [ $# -eq 1 ] || uso
+        exigir_root
+        # Stopped (by hand, or before nftables.service at shutdown): stay off.
+        systemctl --quiet is-active tabula-filtro.service || exit 0
+        travar
+        aplicar
         ;;
     --conta)
         [ $# -eq 3 ] || uso

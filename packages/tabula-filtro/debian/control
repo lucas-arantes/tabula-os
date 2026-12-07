@@ -26,8 +26,9 @@ Description: Tabula web filter for children's and students' accounts
  .
  A local DNS relay (dnsmasq on 127.0.0.1:535) forwards only to AdGuard,
  and nftables rules send the filtered accounts' DNS queries to it by user
- ID. Encrypted DNS (DNS over TLS) is blocked for those accounts so it
- cannot be used to get around the filter.
+ ID, over IPv4 and IPv6. Encrypted DNS (DNS over TLS and DNS over QUIC)
+ is blocked for those accounts so it cannot be used to get around the
+ filter. The rules come back when nftables.service flushes the ruleset.
  .
  The administrator can block websites, and allow websites that AdGuard
  blocks, for all filtered accounts on the computer. In home mode, the

@@ -9,7 +9,9 @@
 # 5. the lock cannot be held by a user;
 # 6. the relay (dnsmasq, run with the unit's own arguments) answers from the lists;
 # 7. tabula-filtro-aplicar --contas and its refusals, in every mode;
-# 8. the nft rules, --estado, --sondar and the ajudante's pass-through;
+# 8. the nft rules (IPv4 and IPv6, DNS over TLS and QUIC), --estado, --sondar,
+#    the rules coming back after nftables.service flushes the ruleset, and the
+#    ajudante's pass-through;
 # 9. the Central's estado.py sees the same accounts as --contas.
 set -uo pipefail
 
@@ -330,7 +332,9 @@ confere "injeção com espaço" 3 "" "${M[caractere]}"
 server=/a.com/
 server=/exemplo.com.br/
 server=/escola.exemplo.org/94.140.14.140
-server=/escola.exemplo.org/94.140.14.141" ] || falhou "listas.conf após injeção: $(cat "$G")"
+server=/escola.exemplo.org/94.140.14.141
+server=/escola.exemplo.org/2a10:50c0::1:ff
+server=/escola.exemplo.org/2a10:50c0::2:ff" ] || falhou "listas.conf após injeção: $(cat "$G")"
 
 step "4. gerar"
 escrever "$B" "$CAB_B" exemplo.com.br a.com
@@ -342,7 +346,9 @@ rodar "$L" gerar
 server=/a.com/
 server=/exemplo.com.br/
 server=/escola.exemplo.org/94.140.14.140
-server=/escola.exemplo.org/94.140.14.141" ] || falhou "conteúdo de listas.conf: $(cat "$G")"
+server=/escola.exemplo.org/94.140.14.141
+server=/escola.exemplo.org/2a10:50c0::1:ff
+server=/escola.exemplo.org/2a10:50c0::2:ff" ] || falhou "conteúdo de listas.conf: $(cat "$G")"
 [ "$(stat -c '%a %U' "$G")" = "644 root" ] || falhou "modo de listas.conf"
 runuser -u nobody -- cat "$G" >/dev/null || falhou "nobody não lê listas.conf"
 find /run/tabula-filtro-dns -mindepth 1 ! -name listas.conf | grep -q . && falhou "gerar deixou arquivos temporários"
@@ -407,18 +413,40 @@ done
 consulta escola.exemplo.org A >/dev/null
 consulta outro.exemplo.org A >/dev/null
 sleep 0.5
-grep -qF "forwarded escola.exemplo.org to 94.140.14.140" "$work/dnsmasq.log" ||
-    falhou "liberado não foi para 94.140.14.140: $(grep escola "$work/dnsmasq.log")"
-grep -qE "forwarded escola\.exemplo\.org to 94\.140\.1(4\.15|5\.16)$" "$work/dnsmasq.log" &&
+# dnsmasq picks among its servers (IPv4 and IPv6), so any of each group will do.
+SEM_FILTRO_RE='(94\.140\.14\.14[01]|2a10:50c0::[12]:ff)$'
+FAMILIA_RE='(94\.140\.14\.15|94\.140\.15\.16|2a10:50c0::bad[12]:ff)$'
+grep -qE "forwarded escola\.exemplo\.org to $SEM_FILTRO_RE" "$work/dnsmasq.log" ||
+    falhou "liberado não foi para o AdGuard sem filtro: $(grep escola "$work/dnsmasq.log")"
+grep -qE "forwarded escola\.exemplo\.org to $FAMILIA_RE" "$work/dnsmasq.log" &&
     falhou "liberado foi para o AdGuard Family"
-grep -qE "forwarded outro\.exemplo\.org to 94\.140\.1(4\.15|5\.16)$" "$work/dnsmasq.log" ||
-    falhou "um site fora das listas não foi para o AdGuard Family"
+grep -qE "forwarded outro\.exemplo\.org to $FAMILIA_RE" "$work/dnsmasq.log" ||
+    falhou "um site fora das listas não foi para o AdGuard Family: $(grep outro "$work/dnsmasq.log")"
 "$L" bloquear novo-bloqueio.com.br >/dev/null || falhou "bloquear novo-bloqueio"
 "$L" gerar || falhou "gerar após bloquear"
 kill -HUP "$dnsmasq_pid"
 sleep 0.5
 [ "$(status_dns novo-bloqueio.com.br A)" = NXDOMAIN ] || falhou "bloqueio novo não vale após HUP"
 "$L" remover novo-bloqueio.com.br >/dev/null
+# A network with only IPv6: the IPv4 servers cannot be reached, so the relay
+# must forward to AdGuard's IPv6 ones. These are routed to lo, where the
+# queries are dropped: only where dnsmasq sends them is checked.
+if ip route add unreachable 94.140.0.0/16 2>/dev/null; then
+    ip -6 route replace 2a10:50c0::/32 dev lo || falhou "rota IPv6 para o AdGuard"
+    consulta so-ipv6.exemplo.org A >/dev/null
+    consulta sub.escola.exemplo.org A >/dev/null
+    sleep 0.5
+    grep -qE "forwarded so-ipv6\.exemplo\.org to 2a10:50c0::bad[12]:ff$" "$work/dnsmasq.log" ||
+        falhou "só IPv6: não foi para o AdGuard Family por IPv6: $(grep so-ipv6 "$work/dnsmasq.log")"
+    grep -qE "forwarded sub\.escola\.exemplo\.org to 2a10:50c0::[12]:ff$" "$work/dnsmasq.log" ||
+        falhou "só IPv6: liberado não foi para o AdGuard sem filtro por IPv6: $(grep sub.escola "$work/dnsmasq.log")"
+    ip -6 route del 2a10:50c0::/32 dev lo
+    ip route del unreachable 94.140.0.0/16
+elif [ "${CI:-}" = true ]; then
+    falhou "não deu para mudar as rotas (o contêiner precisa de --cap-add=NET_ADMIN)"
+else
+    echo "SKIP só IPv6"
+fi
 
 step "7. accounts (--contas) and 9. parity"
 paridade_pulada=
@@ -513,7 +541,7 @@ rodar "$A" --conta 'Ab!' ligar
 confere "--conta nome inválido" 3 "" 'O nome de conta "Ab!" não é válido.'
 rodar "$A" --conta 'a\cb\n' ligar
 confere "--conta nome com barra invertida" 3 "" 'O nome de conta "a\cb\n" não é válido.'
-for args in "--conta criancas talvez" "--conta criancas" "--conta" "--contas x" "--estado x" "--outra"; do
+for args in "--conta criancas talvez" "--conta criancas" "--conta" "--contas x" "--estado x" "--repor x" "--outra"; do
     # shellcheck disable=SC2086
     rodar "$A" $args
     [ "$status" = 2 ] || falhou "tabula-filtro-aplicar $args: status $status"
@@ -526,7 +554,7 @@ regras() { nft list table inet tabula_filtro 2>/dev/null; }
 # The UIDs in the rules' skuid sets, one per line.
 # nft prints a one-element set without braces.
 uids_regras() {
-    regras | sed -n -e 's/.*meta skuid { \([0-9, ]*\) } udp.*/\1/p' -e 's/.*meta skuid \([0-9]*\) udp.*/\1/p' |
+    regras | sed -n -e 's/.*meta skuid { \([0-9, ]*\) } udp dport 53 .*/\1/p' -e 's/.*meta skuid \([0-9]*\) udp dport 53 .*/\1/p' |
         tr -d ' ' | tr ',' '\n' | sort -n
 }
 uids_de() { for u in "$@"; do uid "$u"; done | sort -n; }
@@ -538,6 +566,7 @@ if nft list ruleset >/dev/null 2>&1; then
     [ "$(uids_regras)" = "$(uids_de criancas alunos-fundamental alunos-medio)" ] ||
         falhou "nft escola: $(uids_regras | paste -sd,)"
     regras | grep -q "tcp dport 853 reject" || falhou "nft: falta o bloqueio de DNS over TLS"
+    regras | grep -q "udp dport 853 reject" || falhou "nft: falta o bloqueio de DNS over QUIC"
     rodar "$A" --estado
     confere "--estado escola com escolha guardada" 0 "Filtro ligado para as contas: criancas alunos-fundamental alunos-medio. Escolha do modo casa guardada: alunos-medio.$sites" ""
 
@@ -546,7 +575,7 @@ if nft list ruleset >/dev/null 2>&1; then
     [ "$(uids_regras)" = "$(uids_de criancas alunos-fundamental)" ] || falhou "nft casa: $(uids_regras | paste -sd,)"
     rodar "$A" --estado
     confere "--estado casa" 0 "Filtro ligado para as contas: criancas alunos-fundamental. Sem filtro (modo casa): alunos-medio.$sites" ""
-    [ "$(regras | grep -c 'meta skuid')" = 3 ] || falhou "nft: regras repetidas após reaplicar"
+    [ "$(regras | grep -c 'meta skuid')" = 4 ] || falhou "nft: regras repetidas após reaplicar"
 
     rodar "$A" --conta criancas desligar
     confere "--conta desligar no modo casa" 0 "Filtro desligado para criancas." ""
@@ -595,6 +624,83 @@ O filtro de sites está desligado neste computador. A escolha passa a valer quan
     "$A" || falhou "aplicar antes da sonda"
     rodar "$A" --sondar
     confere "--sondar" 0 "criancas=filtrado alunos-fundamental=filtrado alunos-medio=livre root=livre" ""
+
+    # IPv6: a query to an IPv6 name server reaches the relay too, whether the
+    # server is ::1 or on the network (an IPv6-only network's own server,
+    # reached from this computer's global address; the route ends in lo,
+    # where unredirected queries are dropped).
+    ip -6 addr add 2001:db8:6::2/128 dev lo || falhou "endereço IPv6 de teste"
+    ip -6 route replace 2001:db8:6::/64 dev lo src 2001:db8:6::2 || falhou "rota IPv6 de teste"
+    for ns in ::1 2001:db8:6::53; do
+        for u in criancas alunos-medio root; do
+            r=$(runuser -u "$u" -- dig +short +time=2 +tries=1 @"$ns" sonda.tabula.test A 2>/dev/null)
+            if [ "$u" = criancas ]; then
+                [ "$r" = 198.51.100.53 ] || falhou "IPv6: a consulta de $u a $ns não foi para o relay: [$r]"
+            else
+                [ "$r" = 198.51.100.53 ] && falhou "IPv6: a consulta de $u a $ns foi para o relay"
+            fi
+        done
+    done
+    ip -6 route del 2001:db8:6::/64 dev lo
+    ip -6 addr del 2001:db8:6::2/128 dev lo
+
+    # Port 853, TCP (DNS over TLS) and UDP (DNS over QUIC), over IPv4 and IPv6:
+    # refused for a filtered account, open for the others.
+    cat >"$work/porta853.py" <<'PY'
+import select, socket, sys
+
+def familia(a):
+    return socket.AF_INET6 if ":" in a else socket.AF_INET
+
+if sys.argv[1] == "servir":
+    socks = []
+    for a in ("127.0.0.1", "::1"):
+        t = socket.socket(familia(a), socket.SOCK_STREAM)
+        t.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        t.bind((a, 853))
+        t.listen(16)
+        u = socket.socket(familia(a), socket.SOCK_DGRAM)
+        u.bind((a, 853))
+        socks += [t, u]
+    print("pronto", flush=True)
+    while True:
+        for s in select.select(socks, [], [])[0]:
+            if s.type == socket.SOCK_STREAM:
+                s.accept()[0].close()
+            else:
+                d, de = s.recvfrom(512)
+                s.sendto(d, de)
+else:
+    proto, a = sys.argv[1], sys.argv[2]
+    s = socket.socket(familia(a), socket.SOCK_STREAM if proto == "tcp" else socket.SOCK_DGRAM)
+    s.settimeout(2)
+    try:
+        s.connect((a, 853))
+        if proto == "udp":
+            s.send(b"x")
+            s.recv(16)
+    except OSError:
+        sys.exit(1)
+PY
+    chmod 644 "$work/porta853.py"
+    python3 -I "$work/porta853.py" servir >"$work/porta853.out" 2>&1 &
+    servidor853=$!
+    for _ in $(seq 50); do grep -q pronto "$work/porta853.out" && break; sleep 0.1; done
+    for u in criancas alunos-medio root; do
+        for proto in tcp udp; do
+            for ip in 127.0.0.1 ::1; do
+                runuser -u "$u" -- python3 -I "$work/porta853.py" "$proto" "$ip"
+                abriu=$?
+                if [ "$u" = criancas ]; then
+                    [ "$abriu" != 0 ] || falhou "porta 853: $u chegou em $ip por $proto"
+                else
+                    [ "$abriu" = 0 ] || falhou "porta 853: $u não chegou em $ip por $proto"
+                fi
+            done
+        done
+    done
+    kill "$servidor853" 2>/dev/null
+    wait "$servidor853" 2>/dev/null
     parar_relay
     : >"$work/vazio.conf"
     chmod 644 "$work/vazio.conf"
@@ -605,6 +711,56 @@ O filtro de sites está desligado neste computador. A escolha passa a valer quan
     parar_relay
     rodar "$A" --sondar
     confere "--sondar sem o relay" 0 "criancas=livre alunos-fundamental=livre alunos-medio=livre root=livre" ""
+
+    step "8. nftables.service flushes the ruleset"
+    # Runs nftables.service's commands and the drop-in's, in the order systemd
+    # runs them, with a systemctl that says whether tabula-filtro.service is
+    # running (no systemd in here).
+    nftables_unit=/usr/lib/systemd/system/nftables.service
+    dropin=/usr/lib/systemd/system/nftables.service.d/tabula-filtro.conf
+    if [ ! -f "$nftables_unit" ] || [ ! -f "$dropin" ]; then falhou "falta $nftables_unit ou $dropin"; fi
+    mkdir -p "$work/bin"
+    cat >"$work/bin/systemctl" <<'SH'
+#!/bin/sh
+[ "$*" = "--quiet is-active tabula-filtro.service" ] || exit 9
+[ "$FILTRO_ATIVO" = 1 ]
+SH
+    chmod 755 "$work/bin/systemctl"
+    nftables() { # start|reload|stop|restart
+        local chaves chave linha
+        case "$1" in
+            start) chaves="ExecStart ExecStartPost" ;;
+            reload) chaves="ExecReload" ;;
+            stop) chaves="ExecStop ExecStopPost" ;;
+            restart) nftables stop; nftables start; return ;;
+        esac
+        for chave in $chaves; do
+            while IFS= read -r linha; do
+                PATH="$work/bin:$PATH" sh -c "${linha#-}" || [ "${linha#-}" != "$linha" ] ||
+                    falhou "nftables.service $1: $linha"
+            done < <(sed -n "s/^$chave=//p" "$nftables_unit" "$dropin")
+        done
+    }
+    grep -q '^flush ruleset' /etc/nftables.conf || falhou "o nftables.conf do Debian não limpa as regras"
+    "$A" || falhou "aplicar antes do nftables.service"
+    nft flush ruleset
+    regras >/dev/null && falhou "flush ruleset não tirou a tabela"
+    export FILTRO_ATIVO=1
+    for acao in start reload restart stop start; do
+        nftables "$acao"
+        [ "$(uids_regras)" = "$(uids_de criancas alunos-fundamental)" ] ||
+            falhou "regras após nftables.service $acao: [$(uids_regras | paste -sd,)]"
+    done
+    touch /etc/tabula/filtro/desligado
+    nftables reload
+    regras >/dev/null && falhou "o filtro desligado voltou após nftables.service reload"
+    rm -f /etc/tabula/filtro/desligado
+    FILTRO_ATIVO=0
+    nftables restart
+    regras >/dev/null && falhou "regras voltaram com tabula-filtro.service parado"
+    rodar runuser -u alunos-medio -- "$A" --repor
+    [ "$status" = 1 ] || falhou "--repor sem root: status $status"
+    unset FILTRO_ATIVO
     "$A" --desligar
 elif [ "${CI:-}" = true ]; then
     falhou "nft não funciona aqui (o contêiner precisa de --cap-add=NET_ADMIN)"

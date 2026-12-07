@@ -29,7 +29,8 @@ PSL=/usr/share/publicsuffix/public_suffix_list.dat
 # Root-only directory: a lock in the world-writable /run/lock could be held by anyone.
 TRAVA=/run/tabula-filtro-listas.lock
 # AdGuard DNS non-filtering servers: allowed websites skip the Family filter.
-SEM_FILTRO_IPS="94.140.14.140 94.140.14.141"
+# IPv4 and IPv6, like the Family servers in dnsmasq.conf.
+SEM_FILTRO_IPS="94.140.14.140 94.140.14.141 2a10:50c0::1:ff 2a10:50c0::2:ff"
 # Always blocked, so the self-test can tell the list file was loaded.
 SONDA_BLOQUEADA=bloqueado.sonda.tabula.test
 LIMITE=1000

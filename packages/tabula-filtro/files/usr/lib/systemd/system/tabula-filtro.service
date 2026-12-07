@@ -1,6 +1,9 @@
 [Unit]
 Description=Tabula filter: send filtered accounts' DNS to the relay
 Wants=tabula-filtro-dns.service
+# After nftables.service, whose start flushes the ruleset. Its later starts,
+# reloads, restarts and stops flush it too: the drop-in
+# nftables.service.d/tabula-filtro.conf puts the rules back.
 After=tabula-filtro-dns.service nftables.service
 
 [Service]
