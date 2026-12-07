@@ -1,7 +1,7 @@
 Source: tabula-repositorio
 Section: misc
 Priority: optional
-Maintainer: Projeto Tabula <lucas-arantes@users.noreply.github.com>
+Maintainer: Projeto Tabula <contato@pospor.com>
 Build-Depends: debhelper-compat (= 13)
 Standards-Version: 4.7.2
 Rules-Requires-Root: no

@@ -1275,14 +1275,16 @@ class CentralWindow(Gtk.ApplicationWindow):
         linha.pack_start(botao, False, False, 0)
         caixa.pack_start(linha, False, False, 0)
 
-        contato = estado.contato(self._raiz)
-        if contato:
-            depois = _("Then send the file to {email}, saying what happened.").format(email=contato)
-        elif estado.modo(self._raiz) == "casa":
+        if estado.modo(self._raiz) == "casa":
             depois = _("Then give the file to whoever helps you with this computer, saying what happened.")
         else:
             depois = _("Then give the file to whoever looks after the school's computers.")
         caixa.pack_start(_rotulo(depois, "detalhe"), False, False, 0)
+        contato = estado.contato(self._raiz)
+        if contato:
+            # Whoever looks after the computer comes first; the project is for problems in Tabula itself.
+            projeto = _("To tell the Tabula project about a problem, send the file to {email}.")
+            caixa.pack_start(_rotulo(projeto.format(email=contato), "detalhe"), False, False, 0)
 
         def salvar(_b: Gtk.Button) -> None:
             pasta = escolha.get_active_id()

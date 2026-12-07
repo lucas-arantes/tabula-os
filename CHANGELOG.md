@@ -6,6 +6,7 @@ O Tabula segue o [Versionamento Semântico 2.0.0](https://semver.org/lang/pt-BR/
 
 ### Novidades
 
+- O projeto tem um endereço de contato, contato@pospor.com, para quem não usa o GitHub. A página **Relatar um problema** da Central da Escola mostra esse endereço abaixo de quem cuida do computador, e falhas de segurança têm instruções próprias em [SECURITY.md](SECURITY.md).
 - Guia [Se algo der errado](docs/se-algo-der-errado.md), com o que fazer quando o computador fica sem internet, um site não abre, a senha do adulto foi esquecida, a tela fica preta ou uma atualização é interrompida.
 - Página Extras na Central da Escola, com leituras e programas que não vêm no Tabula: a Wikipédia em português sem internet (cerca de 150 MB, servida pelo próprio computador e aberta no Firefox) e grupos de programas para o professor, para criar, para programar e para ciências. Nada é instalado sem o adulto escolher. Na primeira entrada do adulto com internet, uma janela mostra essa lista uma vez. A Wikipédia também pode ser instalada a partir de um arquivo num pendrive.
 - A Central da Escola reúne numa janela as tarefas do adulto: modo escola ou casa, criar contas, guardar o modelo do laboratório, ligar e desligar o filtro de sites, acompanhar as atualizações e salvar um relatório para quem ajuda com os computadores. Ela fica no menu da conta do adulto e pede a senha só para mudanças.

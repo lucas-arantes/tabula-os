@@ -495,8 +495,8 @@ msgid "Save report"
 msgstr "Salvar relatório"
 
 #, python-brace-format
-msgid "Then send the file to {email}, saying what happened."
-msgstr "Depois, envie o arquivo para {email} e conte o que aconteceu."
+msgid "To tell the Tabula project about a problem, send the file to {email}."
+msgstr "Para avisar o projeto Tabula sobre um problema, envie o arquivo para {email}."
 
 msgid "Then give the file to whoever looks after the school's computers."
 msgstr "Depois, entregue o arquivo a quem cuida dos computadores da escola."

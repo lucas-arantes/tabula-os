@@ -474,7 +474,9 @@ def test_report_page_names_who_helps_in_each_mode(app, registro, tmp_path: Path)
     j.destroy()
     escrever(tmp_path, estado.CONTATO, "# endereço\najuda@exemplo.org\n")
     j = janela(app, tmp_path)
-    assert "Then send the file to ajuda@exemplo.org, saying what happened." in Pagina(j, "relatorio").textos
+    textos = Pagina(j, "relatorio").textos
+    assert "Then give the file to whoever looks after the school's computers." in textos, "local help comes first"
+    assert "To tell the Tabula project about a problem, send the file to ajuda@exemplo.org." in textos
     j.destroy()
 
 

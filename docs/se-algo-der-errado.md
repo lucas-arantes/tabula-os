@@ -72,4 +72,4 @@ sudo apt -f install
 
 ## Pedir ajuda
 
-Na conta do adulto, abra a Central da Escola e vá em **Relatar um problema**. A Central monta um arquivo com a versão do Tabula, as peças do computador e os serviços com erro, sem documentos, sites visitados nem senhas. Salve o arquivo num pendrive e entregue a quem cuida dos computadores, contando o que aconteceu e o que você já tentou. Para relatar o problema ao projeto Tabula, veja [Relatar um problema](../CONTRIBUTING.md#relatar-um-problema).
+Na conta do adulto, abra a Central da Escola e vá em **Relatar um problema**. A Central monta um arquivo com a versão do Tabula, as peças do computador e os serviços com erro, sem documentos, sites visitados nem senhas. Salve o arquivo num pendrive e entregue a quem cuida dos computadores, contando o que aconteceu e o que você já tentou. Para avisar o projeto Tabula, mande o arquivo para **contato@pospor.com**, ou abra uma issue como explica [Relatar um problema](../CONTRIBUTING.md#relatar-um-problema).

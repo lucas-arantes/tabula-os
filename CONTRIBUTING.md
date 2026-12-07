@@ -25,6 +25,10 @@ Abra uma issue contando:
 
 Não precisa saber termos técnicos: descreva do seu jeito.
 
+Quem não tem conta no GitHub pode mandar as mesmas informações para **contato@pospor.com**. O relatório que a Central da Escola salva em **Relatar um problema** já traz a versão e as peças do computador: mande o arquivo junto.
+
+Falhas de segurança não vão em issue pública. Veja [SECURITY.md](SECURITY.md).
+
 ## O que guia as decisões
 
 Primeiro procuramos um programa que já existe para escolher, configurar e documentar. Só escrevemos código novo quando não há alternativa.
@@ -72,6 +76,8 @@ Trate todos com respeito e paciência. Quem contribui pode ser professor e nunca
 
 Assédio, discriminação e ataques pessoais não são aceitos. O mantenedor pode remover comentários e bloquear quem desrespeitar essas regras.
 
+Para avisar sobre um comportamento desrespeitoso sem expor ninguém, escreva para contato@pospor.com.
+
 ## In English
 
-Issues and pull requests in English are welcome, and the guidelines above apply to them. In short: reuse existing software before writing new code, keep one app per task, keep everything working offline, add no telemetry, keep accessibility working, and never require a terminal for everyday use. All user-facing text must be in Brazilian Portuguese. If you are not comfortable writing it, say so in your pull request and someone will help. By contributing, you agree to license code under GPL-3.0-or-later and documentation, lesson plans and artwork under CC BY-SA 4.0.
+Issues and pull requests in English are welcome, and the guidelines above apply to them. In short: reuse existing software before writing new code, keep one app per task, keep everything working offline, add no telemetry, keep accessibility working, and never require a terminal for everyday use. All user-facing text must be in Brazilian Portuguese. If you are not comfortable writing it, say so in your pull request and someone will help. You can also write to contato@pospor.com, and security issues go there instead of a public issue (see [SECURITY.md](SECURITY.md)). By contributing, you agree to license code under GPL-3.0-or-later and documentation, lesson plans and artwork under CC BY-SA 4.0.

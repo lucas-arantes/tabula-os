@@ -1,7 +1,7 @@
 Source: tabula-tema
 Section: x11
 Priority: optional
-Maintainer: Projeto Tabula <lucas-arantes@users.noreply.github.com>
+Maintainer: Projeto Tabula <contato@pospor.com>
 Build-Depends: ca-certificates,
                curl,
                debhelper-compat (= 13),

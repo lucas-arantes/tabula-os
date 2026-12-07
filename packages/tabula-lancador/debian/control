@@ -1,7 +1,7 @@
 Source: tabula-lancador
 Section: x11
 Priority: optional
-Maintainer: Projeto Tabula <lucas-arantes@users.noreply.github.com>
+Maintainer: Projeto Tabula <contato@pospor.com>
 Build-Depends: debhelper-compat (= 13),
                dh-python,
                gettext,

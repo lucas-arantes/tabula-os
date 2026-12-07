@@ -110,6 +110,8 @@ Esta página monta um arquivo de texto curto sobre o computador: a versão e as 
 
 Escolha onde salvar (um pendrive ou a área de trabalho), clique em **Salvar relatório** e entregue o arquivo a quem cuida dos computadores, contando o que aconteceu.
 
+Para avisar o projeto Tabula de um problema no próprio sistema, mande o arquivo para contato@pospor.com.
+
 ## Pelo terminal
 
 As mesmas tarefas funcionam no terminal, com a senha do adulto. Elas servem quando a Central não abre ou para quem prefere comandos.
