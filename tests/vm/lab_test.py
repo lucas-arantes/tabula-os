@@ -186,6 +186,11 @@ def run_until_exit(cmd: list[str], serial: Path, timeout: int) -> bool:
         return False
 
 
+def nome_pc(modo: str) -> str:
+    """The first computer's name from a stick made without --prefixo."""
+    return "tabula-lab-01" if modo == "escola" else "tabula-casa-01"
+
+
 def checks(report: list[str], session: str, modo: str) -> dict[str, bool]:
     """What the installed system's self-test must show, by check name."""
     # The kid session runs the launcher; the others run the Xfce panel.
@@ -197,7 +202,8 @@ def checks(report: list[str], session: str, modo: str) -> dict[str, bool]:
     salvo = f"criancas:{'+'.join(acessibilidade)}" if acessibilidade else "nenhuma"
     result = {
         f"{session} session started": any(r.startswith(f"sessao-ok alvo={target}") for r in report),
-        "named tabula-lab-01": "nome tabula-lab-01" in report,
+        # Home sticks name the computers tabula-casa-NN, school sticks tabula-lab-NN.
+        f"named {nome_pc(modo)}": f"nome {nome_pc(modo)}" in report,
         # The installer copies the image as it is, so this catches a build
         # that leaves the system in C.UTF-8 (English everywhere).
         f"system and session in {boot_test.LOCALE}": not boot_test.check_locale(report),

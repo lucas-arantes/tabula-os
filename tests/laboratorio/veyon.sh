@@ -18,7 +18,9 @@
 # 8. the package's postinst turns Veyon off on a home computer only;
 # 9. tabula-preparar-pendrive: a home-mode stick carries no key and no Veyon
 #    instructions, --chave-veyon is refused in home mode, and a home computer
-#    cannot be the teacher's.
+#    cannot be the teacher's. Home sticks name the computers tabula-casa-NN
+#    and their LEIA-ME speaks to a family; school sticks keep tabula-lab-NN;
+#    --prefixo wins in both.
 # "A && B || falha" reports when either check fails, which is what is meant.
 # shellcheck disable=SC2015
 set -uo pipefail
@@ -245,11 +247,12 @@ arquivos() { # imagem -> files on its TABULALAB partition
     inicio=$(sfdisk -d "$1" | sed -n 's/.*start= *\([0-9]*\).*type=c.*/\1/p')
     mdir -b -i "$1@@$((inicio * 512))" ::/ | sed 's|.*/||'
 }
-leia_me() {
+ler() { # imagem arquivo -> its text on the TABULALAB partition
     local inicio
     inicio=$(sfdisk -d "$1" | sed -n 's/.*start= *\([0-9]*\).*type=c.*/\1/p')
-    mtype -i "$1@@$((inicio * 512))" ::/LEIA-ME.txt
+    mtype -i "$1@@$((inicio * 512))" "::/$2"
 }
+leia_me() { ler "$1" LEIA-ME.txt; }
 modo escola
 pendrive /tmp/casa.img --modo casa --chave-veyon /tmp/tabula.pem
 [ "$codigo" -eq 3 ] || falha "9: --chave-veyon no modo casa saiu com $codigo"
@@ -260,6 +263,14 @@ pendrive /tmp/casa.img --modo casa
 [ "$codigo" -eq 0 ] || falha "9: modo casa saiu com $codigo ($erro)"
 arquivos /tmp/casa.img | grep -qix tabula-veyon.pem && falha "9: o pendrive do modo casa leva a chave"
 leia_me /tmp/casa.img | grep -q Veyon && falha "9: o LEIA-ME do modo casa fala do Veyon"
+leia_me /tmp/casa.img | grep -qi "professor\|Pendrive de laboratório\|computador do laboratório" &&
+    falha "9: o LEIA-ME do modo casa fala de escola"
+leia_me /tmp/casa.img | grep -q "tabula-casa-01, tabula-casa-02" || falha "9: o LEIA-ME do modo casa não diz os nomes"
+ler /tmp/casa.img tabula-lab.conf | grep -qx PREFIXO=tabula-casa || falha "9: o pendrive do modo casa não usa o prefixo tabula-casa"
+pendrive /tmp/casa.img --modo casa --prefixo familia
+[ "$codigo" -eq 0 ] || falha "9: --prefixo no modo casa saiu com $codigo ($erro)"
+ler /tmp/casa.img tabula-lab.conf | grep -qx PREFIXO=familia || falha "9: --prefixo no modo casa não foi usado"
+leia_me /tmp/casa.img | grep -q "familia-01, familia-02" || falha "9: o LEIA-ME do modo casa ignora --prefixo"
 # --sem-veyon wins over --chave-veyon, as in school mode.
 pendrive /tmp/casa.img --modo casa --sem-veyon --chave-veyon /tmp/tabula.pem
 [ "$codigo" -eq 0 ] || falha "9: --sem-veyon --chave-veyon no modo casa saiu com $codigo ($erro)"
@@ -268,6 +279,13 @@ pendrive /tmp/escola.img --modo escola --chave-veyon /tmp/tabula.pem
 [ "$codigo" -eq 0 ] || falha "9: modo escola saiu com $codigo ($erro)"
 arquivos /tmp/escola.img | grep -qix tabula-veyon.pem || falha "9: o pendrive do modo escola não leva a chave"
 leia_me /tmp/escola.img | grep -q "sudo tabula-veyon turma adicionar" || falha "9: o LEIA-ME do modo escola não fala do Veyon"
+leia_me /tmp/escola.img | grep -q "^Pendrive de laboratório do Tabula" || falha "9: o LEIA-ME do modo escola mudou"
+leia_me /tmp/escola.img | grep -q "tabula-lab-01, tabula-lab-02" || falha "9: o LEIA-ME do modo escola não diz os nomes"
+ler /tmp/escola.img tabula-lab.conf | grep -qx PREFIXO=tabula-lab || falha "9: o pendrive do modo escola não usa o prefixo tabula-lab"
+pendrive /tmp/escola.img --modo escola --sem-veyon --prefixo sala3
+[ "$codigo" -eq 0 ] || falha "9: --prefixo no modo escola saiu com $codigo ($erro)"
+ler /tmp/escola.img tabula-lab.conf | grep -qx PREFIXO=sala3 || falha "9: --prefixo no modo escola não foi usado"
+leia_me /tmp/escola.img | grep -q "sala3-01, sala3-02" || falha "9: o LEIA-ME do modo escola ignora --prefixo"
 # A home computer cannot be the teacher's, even with a tabula.pem kept from
 # its school-mode days.
 modo casa

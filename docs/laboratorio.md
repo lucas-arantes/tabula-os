@@ -1,6 +1,6 @@
 # Pendrive de laboratório
 
-Com um pendrive de laboratório, você instala o Tabula em todos os computadores de uma sala sem responder perguntas em cada um. Os computadores recebem os nomes `tabula-lab-01`, `tabula-lab-02` e assim por diante, já com as contas, o modo laboratório, o filtro de sites e, no modo escola, o Veyon prontos.
+Com um pendrive de laboratório, você instala o Tabula em todos os computadores de uma sala sem responder perguntas em cada um. Os computadores recebem os nomes `tabula-lab-01`, `tabula-lab-02` e assim por diante (em casa, `tabula-casa-01`, `tabula-casa-02`), já com as contas, o modo laboratório, o filtro de sites e, no modo escola, o Veyon prontos.
 
 **Atenção:** a instalação de laboratório apaga todo o disco de cada computador.
 

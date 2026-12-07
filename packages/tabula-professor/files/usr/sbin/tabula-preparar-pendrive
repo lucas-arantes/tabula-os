@@ -3,7 +3,8 @@
 # whole lab without questions. It writes the Tabula ISO and adds a small
 # partition (TABULALAB) with the lab settings and, in school mode, the
 # teacher's Veyon key. In home mode Veyon stays off: --modo casa implies
-# --sem-veyon, and --chave-veyon is refused.
+# --sem-veyon, and --chave-veyon is refused. The computers are named
+# tabula-lab-NN at school and tabula-casa-NN at home, unless --prefixo says.
 # On each lab computer, boot the stick and choose "Instalar no laboratório".
 #
 # Usage:
@@ -12,7 +13,7 @@
 #
 # Options (instead of answering the questions):
 #   --modo escola|casa  --contas infantil,fundamental  --admin professor
-#   --senha-hash HASH   --prefixo tabula-lab  --contagem 15
+#   --senha-hash HASH   --prefixo tabula-lab|tabula-casa  --contagem 15
 #   --ao-terminar reiniciar|desligar  --sem-veyon  --chave-veyon ARQUIVO.pem
 #   --extra-cmdline "..."  --depurar (log every step on the stick)
 set -euo pipefail
@@ -32,7 +33,7 @@ recusar() {
 }
 
 uso() {
-    sed -n '9,17p' "$0" | sed 's/^# \{0,1\}//'
+    sed -n '10,18p' "$0" | sed 's/^# \{0,1\}//'
     exit 2
 }
 
@@ -40,7 +41,7 @@ modo=
 contas=
 admin=
 senha_hash=
-prefixo=tabula-lab
+prefixo=
 contagem=15
 ao_terminar=reiniciar
 veyon=sim
@@ -110,6 +111,10 @@ elif [ "$veyon" != nao ] && [ -z "$chave" ] &&
     # its students may no longer exist, and this one cannot be their teacher.
     recusar "Este computador está no modo casa e não pode ser o computador do professor: use --chave-veyon com o arquivo tabula.pem do computador do professor, ou --sem-veyon."
 fi
+# Computer names: a family's computers are not a lab.
+if [ -z "$prefixo" ]; then
+    if [ "$modo" = casa ]; then prefixo=tabula-casa; else prefixo=tabula-lab; fi
+fi
 
 [ -n "$contas" ] || contas=$(pergunta "Contas (infantil, fundamental, medio, separadas por vírgula)" infantil)
 [ -n "$admin" ] || admin=$(pergunta "Nome da conta de administrador" professor)
@@ -158,15 +163,29 @@ EXTRA_CMDLINE=$extra
 DEPURAR=$depurar
 CONF
 echo 1 > "$trabalho/proximo-numero"
-cat > "$trabalho/LEIA-ME.txt" <<'TXT'
+# The boot menu entry keeps its name in both modes, so the text quotes it.
+if [ "$modo" = casa ]; then
+    cat > "$trabalho/LEIA-ME.txt" <<TXT
+Pendrive de instalação do Tabula para a família.
+
+Em cada computador da casa, ligue pelo pendrive e escolha
+"Instalar no laboratório (apaga o disco)". Tudo o que está no disco do
+computador será apagado. Os computadores recebem os nomes
+$prefixo-01, $prefixo-02 e assim por diante.
+
+O arquivo instalados.txt lista os computadores já instalados.
+TXT
+else
+    cat > "$trabalho/LEIA-ME.txt" <<TXT
 Pendrive de laboratório do Tabula.
 
 Em cada computador do laboratório, ligue pelo pendrive e escolha
 "Instalar no laboratório (apaga o disco)". Os computadores recebem os nomes
-tabula-lab-01, tabula-lab-02 e assim por diante.
+$prefixo-01, $prefixo-02 e assim por diante.
 
 O arquivo instalados.txt lista os computadores já instalados.
 TXT
+fi
 # Only a stick with the teacher's key sets up Veyon on the computers.
 if [ -n "$chave" ]; then
     cat >> "$trabalho/LEIA-ME.txt" <<'TXT'

@@ -95,7 +95,7 @@ def casa_report() -> list[str]:
         "processo rss-kb=40000 nome=timekprc",
         *acessibilidade_lines("nenhum", "nenhum", VISUAL_XFCE),
         "bloqueio-tela nenhum",
-        "nome tabula-lab-01",
+        "nome tabula-casa-01",
         "modo casa contas infantil,",
         "laboratorio nenhum",
         "filtro Filtro ligado para as contas: criancas. Sites bloqueados: 0. Sites liberados: 0.",
@@ -130,10 +130,14 @@ def common_mutations(modo: str) -> list[tuple[str, str | None, str | None]]:
     central = central_line(modo)
     # The Veyon role the other mode expects: a home computer that is still a student PC, or the reverse.
     veyon, outro = ("veyon=aluno", "veyon=desligado") if modo == "escola" else ("veyon=desligado", "veyon=aluno")
+    lab_test = _modules()[1]
+    nome, outro_nome = lab_test.nome_pc(modo), lab_test.nome_pc("casa" if modo == "escola" else "escola")
     return [
         ("infantil session started", "sessao-ok", None),
         ("infantil session started", "sessao-ok", "sessao-ok alvo=xfce4-panel segundos=35"),
-        ("named tabula-lab-01", "nome ", "nome tabula"),
+        (f"named {nome}", "nome ", "nome tabula"),
+        # The other mode's name: a home stick that still names a lab, or the reverse.
+        (f"named {nome}", "nome ", f"nome {outro_nome}"),
         # What a lab install showed while live-build's own hook reset the image to C.UTF-8.
         ("system and session in pt_BR.UTF-8", "locale ", "locale LANG=C.UTF-8 sessao=C.UTF-8"),
         ("system and session in pt_BR.UTF-8", "locale ", "locale LANG=C.UTF-8 sessao=pt_BR.UTF-8"),
