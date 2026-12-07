@@ -20,10 +20,14 @@ For the stylesheet:
   - the text and background pairs the site uses reach WCAG AA contrast;
   - url() references exist;
   - the download switch hides exactly one of the two states.
+
+And the teacher pages (primeira-aula.html, plano-*.html) match what
+tools/gerar-site-professores.py builds from docs/professores/.
 """
 
 from __future__ import annotations
 
+import importlib.util
 import re
 import sys
 from html.parser import HTMLParser
@@ -248,6 +252,26 @@ def check_css() -> list[str]:
     return errors
 
 
+def check_teacher_pages() -> list[str]:
+    script = ROOT / "tools" / "gerar-site-professores.py"
+    spec = importlib.util.spec_from_file_location("gerar_site_professores", script)
+    assert spec and spec.loader
+    gerador = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(gerador)
+    modelo = gerador.MODELO.read_text(encoding="utf-8")
+    errors = []
+    for fonte, destino in gerador.PAGINAS.items():
+        try:
+            novo = gerador.pagina(fonte, modelo)
+        except gerador.ErroMarkdown as erro:
+            errors.append(f"docs/professores/{fonte}: {erro}")
+            continue
+        alvo = SITE / destino
+        if not alvo.is_file() or alvo.read_text(encoding="utf-8") != novo:
+            errors.append(f"site/{destino} differs from docs/professores/{fonte}; run tools/gerar-site-professores.py")
+    return errors
+
+
 def main() -> int:
     paths = sorted(p.resolve() for p in SITE.rglob("*.html"))
     pages: dict[Path, Page] = {}
@@ -263,6 +287,9 @@ def main() -> int:
             failed = True
     for error in check_css():
         print(f"{CSS.relative_to(ROOT)}: {error}")
+        failed = True
+    for error in check_teacher_pages():
+        print(error)
         failed = True
     if not failed:
         print(f"{len(paths)} pages and the stylesheet ok")

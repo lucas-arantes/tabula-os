@@ -986,6 +986,26 @@ thead th {
   margin-bottom: 0;
 }
 
+/* Teacher guides (generated from docs/professores/) */
+.guia {
+  padding: 3rem 0 4rem;
+}
+
+.guia-rodape {
+  margin-top: 3rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--borda);
+}
+
+.guia-rodape ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 2rem;
+}
+
 /* Footer */
 .rodape {
   padding: 3rem 0 2rem;
@@ -1047,13 +1067,26 @@ thead th {
 }
 
 @media print {
+  body,
+  .topo {
+    background: #FFFFFF;
+    color: #000000;
+  }
   .topo .menu,
+  .topo .ajustes,
   .heroi-traco,
-  .pular {
+  .pular,
+  .rodape,
+  .guia-rodape {
     display: none;
   }
-  .escuro {
+  .escuro,
+  .cabeca-pagina p {
     background: none;
     color: #000000;
+  }
+  .cabeca-pagina,
+  .guia {
+    padding: 1rem 0;
   }
 }

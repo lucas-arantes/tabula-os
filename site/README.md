@@ -5,6 +5,7 @@ Páginas estáticas em HTML e CSS, sem etapa de build. O único JavaScript é o 
 - `index.html`: página principal, em português.
 - `documentacao.html`: instalação, laboratório, Central da Escola, atualizações e como o Tabula é feito.
 - `en.html`: resumo em inglês.
+- `primeira-aula.html` e `plano-*.html`: o guia "Primeira aula com o Tabula" e os três planos de aula. Não edite essas páginas: elas são geradas a partir de `docs/professores/` (veja abaixo).
 - `assets/css/site.css`: o único estilo. As cores vêm de `design/tokens.yaml`.
 - `assets/js/tema.js`: o botão de tema no topo. O site abre no tema claro; quem escolhe o escuro tem a escolha guardada no próprio navegador (`localStorage`), sem enviar nada a lugar nenhum.
 - `assets/fonts/`: Inter (regular, seminegrito e negrito), só com os caracteres latinos, sob a [SIL Open Font License 1.1](assets/fonts/OFL.txt).
@@ -22,6 +23,16 @@ Enquanto não há arquivo para baixar, as páginas mostram "Acompanhe o lançame
 ```
 
 Os botões e textos de download das três páginas aparecem juntos, todos apontando para <https://sourceforge.net/projects/tabula-os/files/>.
+
+## Guia e planos de aula do professor
+
+O texto fica só em `docs/professores/`. Depois de mudar um guia ou um plano, gere as páginas de novo:
+
+```bash
+python3 tools/gerar-site-professores.py
+```
+
+As páginas usam o mesmo topo e o mesmo rodapé de `documentacao.html`. Links para outro guia do professor continuam no site; os outros links relativos apontam para o arquivo no GitHub. A verificação abaixo falha se uma página ficar diferente do guia.
 
 ## Verificar
 
