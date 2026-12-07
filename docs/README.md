@@ -8,5 +8,6 @@ Estes guias são para quem instala e cuida dos computadores: professores, coorde
 - [Primeira aula com o Tabula](professores/primeira-aula.md): para o professor, com três planos de aula ligados à BNCC.
 - [Central da Escola](administrar.md): contas, modo laboratório, filtro de sites e listas de sites bloqueados e liberados, tempo de tela no modo casa, acessibilidade de cada conta, atualizações e relatório de problemas, numa janela só.
 - [Acessibilidade](acessibilidade.md): leitor de tela com voz em português, teclado virtual, alto contraste, texto maior e letra para dislexia; como ligar e como deixar ligado.
+- [Se algo der errado](se-algo-der-errado.md): sem internet, site que não abre, senha do adulto esquecida, tela preta e atualização interrompida.
 
 O Tabula está em versão de testes (alfa).

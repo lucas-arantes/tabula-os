@@ -6,6 +6,7 @@ O Tabula segue o [Versionamento Semântico 2.0.0](https://semver.org/lang/pt-BR/
 
 ### Novidades
 
+- Guia [Se algo der errado](docs/se-algo-der-errado.md), com o que fazer quando o computador fica sem internet, um site não abre, a senha do adulto foi esquecida, a tela fica preta ou uma atualização é interrompida.
 - Página Extras na Central da Escola, com leituras e programas que não vêm no Tabula: a Wikipédia em português sem internet (cerca de 150 MB, servida pelo próprio computador e aberta no Firefox) e grupos de programas para o professor, para criar, para programar e para ciências. Nada é instalado sem o adulto escolher. Na primeira entrada do adulto com internet, uma janela mostra essa lista uma vez. A Wikipédia também pode ser instalada a partir de um arquivo num pendrive.
 - A Central da Escola reúne numa janela as tarefas do adulto: modo escola ou casa, criar contas, guardar o modelo do laboratório, ligar e desligar o filtro de sites, acompanhar as atualizações e salvar um relatório para quem ajuda com os computadores. Ela fica no menu da conta do adulto e pede a senha só para mudanças.
 - Guia "Primeira aula com o Tabula" para professores, com três planos de aula para a Educação Infantil e o 1º ano: contar com o GCompris, desenhar no Tux Paint e programar o caminho do Tux. Cada plano indica os objetivos da BNCC e da BNCC Computação que trabalha.
@@ -45,6 +46,7 @@ O Tabula segue o [Versionamento Semântico 2.0.0](https://semver.org/lang/pt-BR/
 
 ### Correções
 
+- Dois relatórios salvos no mesmo minuto pela Central da Escola tinham o mesmo nome, e o segundo apagava o primeiro. Agora o segundo ganha um número no fim do nome. A Central também termina de gravar o arquivo antes de dizer que salvou, então dá para tirar o pendrive logo em seguida.
 - O Veyon tinha cerca de um quarto dos textos em inglês e algumas traduções erradas, como "1% dias" no lugar do número de dias. O Tabula agora traz uma tradução completa em português do Brasil para a versão do Veyon que vem no Debian.
 - Na tela de entrada, dava para escolher outra sessão para uma conta compartilhada. Uma criança podia escolher "Sessão do Xfce" na conta das crianças pequenas e entrar na área de trabalho completa, fora do modo Infantil. Agora cada conta compartilhada abre sempre a sua própria sessão, e a tela de entrada não oferece mais a sessão Wayland experimental do Xfce.
 - A instalação pelo pendrive de laboratório às vezes não começava e ficava parada na tela de abertura do Tabula. Agora ela começa sempre.
@@ -75,6 +77,24 @@ O Tabula segue o [Versionamento Semântico 2.0.0](https://semver.org/lang/pt-BR/
 - Extensões de proxy ou VPN do Firefox passam por fora do filtro de sites.
 - As travas do Firefox nas contas compartilhadas evitam mudanças por engano, mas quem conhece endereços internos do Firefox ou usa o terminal consegue contorná-las.
 - O instalador gráfico ainda não é lido pelo leitor de tela.
+- A opção de instalar ao lado de outro sistema falhou no notebook de testes. Apagar o disco e instalar só o Tabula funcionou.
+- No notebook Dell Latitude 5590, o computador não volta da suspensão: a tela fica preta e é preciso desligar no botão. Nesse modelo, prefira desligar em vez de suspender.
+- O LibreOffice, ao salvar um arquivo .docx, tira o link de endereços que levam a uma parte da página (os que têm # no fim, como site.com.br/pagina#parte). O texto continua lá, mas sem o link.
+
+### Testado
+
+- Num notebook Dell Latitude 5590: instalação pelo instalador gráfico apagando o disco, as quatro contas, tela, Wi-Fi, som e tela de carregamento do Tabula.
+- Em máquinas virtuais: instalação pelo instalador gráfico e pelo pendrive de laboratório, a Wikipédia sem internet (baixada, aberta pelo menu e intacta depois de cortar a energia logo após a instalação) e a troca da senha do adulto pelo pendrive.
+- Na conta do Fundamental, com o filtro de sites, abrem as páginas de entrada do Google Classroom e do Google Docs, do Microsoft 365, do WhatsApp Web, do gov.br, da Secretaria da Educação do Paraná, da Sala do Futuro de São Paulo, da Khan Academy e do YouTube (em modo restrito).
+- 44 arquivos .docx feitos no Word, abertos e salvos de novo no LibreOffice do Tabula: todos mantêm o número de páginas, e comentários, alterações marcadas, notas de rodapé, equações e tabelas com células mescladas continuam no arquivo.
+
+### Ainda não testado
+
+- O uso dos sites depois de entrar numa conta de aluno (Google, Microsoft, gov.br e plataformas estaduais). O Redação Paraná não respondeu durante os testes, feitos fora do Brasil.
+- Como o Word mostra um arquivo salvo pelo LibreOffice.
+- A instalação dos grupos de programas da página Extras, que chegam ao repositório do Tabula junto com esta versão.
+- O Veyon entre dois computadores reais.
+- Computadores antigos de escola e computadores com 4 GB de memória e disco rígido.
 
 ## [0.2.0-alpha.1] - 2026-12-04
 
