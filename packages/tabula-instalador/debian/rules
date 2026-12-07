@@ -7,6 +7,8 @@
 #    verificar-overrides.py fails the build if any correction lost the merge);
 #  - tz_pt_BR: time zone names with their accents;
 #  - kb_pt_BR: keyboard names, from xkeyboard-config's own translation.
+# The Resumo page (branding/tabula/summaryq.qml) gets the same keyboard names
+# from teclados.js.
 QT6BIN := /usr/lib/qt6/bin
 L := debian/lang
 
@@ -21,6 +23,8 @@ override_dh_auto_build:
 	$(QT6BIN)/lrelease -silent lang/tz_pt_BR.ts -qm $(L)/tz_pt_BR.qm
 	python3 -I tools/gerar-kb-ts.py pt_BR /usr/share/locale/pt_BR/LC_MESSAGES/xkeyboard-config.mo $(L)/kb_pt_BR.ts
 	$(QT6BIN)/lrelease -silent $(L)/kb_pt_BR.ts -qm $(L)/kb_pt_BR.qm
+	mkdir -p debian/branding
+	python3 -I tools/gerar-teclados-js.py pt_BR /usr/share/X11/xkb/rules/evdev.xml /usr/share/locale/pt_BR/LC_MESSAGES/xkeyboard-config.mo debian/branding/teclados.js
 
 override_dh_auto_clean:
-	rm -rf $(L)
+	rm -rf $(L) debian/branding

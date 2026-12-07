@@ -119,8 +119,40 @@ if not ok:
     print(f"gerar-kb-ts.py: expected {want} in four contexts, got {got}", file=sys.stderr)
 sys.exit(0 if ok else 1)
 PY
+    # teclados.js for the Resumo page: layout and layout(variant) codes, with
+    # the catalog's names and gerar-kb-ts.py's fixes, untranslated names kept.
+    cat > "$tmp/regras.xml" <<'XML'
+<?xml version="1.0" encoding="UTF-8"?>
+<xkbConfigRegistry version="1.1">
+  <layoutList>
+    <layout>
+      <configItem><name>br</name><description>Portuguese (Brazil)</description></configItem>
+      <variantList>
+        <variant><configItem><name>dvorak</name><description>Portuguese (Brazil, Dvorak)</description></configItem></variant>
+      </variantList>
+    </layout>
+    <layout>
+      <configItem><name>xx</name><description>Untranslated</description></configItem>
+    </layout>
+  </layoutList>
+</xkbConfigRegistry>
+XML
+    python3 -I "$pasta/tools/gerar-teclados-js.py" pt_BR "$tmp/regras.xml" "$tmp/kb.mo" "$tmp/teclados.js"
+    python3 -I - "$tmp/teclados.js" <<'PY' || falha=1
+import json
+import sys
+
+text = open(sys.argv[1], encoding="utf-8").read()
+head, _, body = text.partition("var nomes = ")
+got = json.loads(body.rstrip().rstrip(";"))
+want = {"br": "Português (Brasil)", "br(dvorak)": "Português (Brasil, Dvorak)", "xx": "Untranslated"}
+ok = head.startswith(".pragma library\n") and got == want
+if not ok:
+    print(f"gerar-teclados-js.py: expected {want}, got {got}", file=sys.stderr)
+sys.exit(0 if ok else 1)
+PY
 else
-    echo "(msgfmt not installed: keyboard name generator not checked)"
+    echo "(msgfmt not installed: keyboard name generators not checked)"
 fi
 
 lconvert=/usr/lib/qt6/bin/lconvert

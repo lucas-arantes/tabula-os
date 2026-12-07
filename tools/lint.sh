@@ -74,6 +74,22 @@ assert f"greeter-session={greeters[0][:-8]}" in conf.split("\n"), "displaymanage
 users = yaml.safe_load(open("packages/tabula-instalador/calamares/modules/users.conf", encoding="utf-8"))
 assert users.get("allowWeakPasswords") is False, "users.conf: weak passwords turn the empty check into a warning"
 assert users.get("passwordRequirements", {}).get("minLength", 0) >= 1, "users.conf: empty adult password allowed"
+# The Resumo page is Tabula's QML (summaryq): the widget summary says nothing
+# about Uso, Contas or Usuários. It repeats the account names of the profiles.
+import re
+inst = "packages/tabula-instalador/calamares/"
+settings = yaml.safe_load(open(inst + "settings.conf", encoding="utf-8"))
+shown = [m for step in settings["sequence"] for m in step.get("show", [])]
+assert "summaryq" in shown and "summary" not in shown, "settings.conf: the Resumo must be summaryq"
+assert yaml.safe_load(open(inst + "modules/summaryq.conf", encoding="utf-8")).get("qmlSearch") == "branding", \
+    "summaryq.conf: qmlSearch must be branding"
+qml = open(inst + "branding/tabula/summaryq.qml", encoding="utf-8").read()
+for perfil in ("infantil", "fundamental", "medio"):
+    conf = open(f"packages/tabula-{perfil}/files/usr/share/tabula/perfis/{perfil}.conf", encoding="utf-8").read()
+    nomes = {k: re.search(rf'^{k}="?([^"\n]*)"?$', conf, re.M).group(1) for k in ("NOME_ESCOLA", "NOME_CASA")}
+    linha = re.search(rf'^\s*"{perfil}": \{{ "escola": "([^"]*)", "casa": "([^"]*)"', qml, re.M)
+    assert linha and linha.groups() == (nomes["NOME_ESCOLA"], nomes["NOME_CASA"]), \
+        f"summaryq.qml: account names for {perfil} differ from {perfil}.conf {nomes}"
 PY
 
 step "firefox (autoconfig)"

@@ -10,3 +10,4 @@ data/tabula-instalar-lab usr/sbin
 data/tabula-instalar-lab.service usr/lib/systemd/system
 data/tabula-instalar-lab-splash.service usr/lib/systemd/system
 debian/lang/*.qm usr/share/calamares/lang
+debian/branding/teclados.js etc/calamares/branding/tabula
