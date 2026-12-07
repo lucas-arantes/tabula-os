@@ -85,13 +85,13 @@ Nas contas do Fundamental e do Médio, o Firefox abre numa página do Tabula com
 
 Nessas três contas, o Firefox também não instala extensões e não deixa mudar o proxy nas configurações de conexão. Uma extensão de proxy ou VPN, ou um proxy configurado no Firefox, passaria por fora do filtro de sites. Pelo mesmo motivo, a VPN do próprio Firefox fica desligada, e a sincronização com uma conta Mozilla não traz extensões. Quem tenta instalar uma extensão vê o aviso de que a instalação foi desativada pelo administrador. Extensões que já estavam instaladas nessas contas continuam lá: para tirar, entre na conta e remova em Extensões e temas (about:addons).
 
-Se a escola precisa de um proxy para chegar à internet, configure-o na política Proxy do arquivo de políticas do Firefox (/etc/firefox-esr/policies/policies.json). Ela vale para todas as contas, e as contas das crianças e dos alunos não conseguem mudá-la.
+Se a escola precisa de um proxy para chegar à internet, configure-o na política Proxy do arquivo de políticas do Firefox (/etc/firefox-esr/policies/policies.json). Ela vale para todas as contas, e as contas das crianças e dos alunos não conseguem mudá-la. Um proxy que alguém tenha configurado antes no Firefox dessas contas deixou de valer: se a rede só chega à internet por ele, essas contas ficam sem internet no Firefox até você passar o proxy para a política Proxy.
 
 A conta do adulto usa o Firefox sem essas travas. Em todas as contas, a nova aba não mostra notícias nem conteúdo patrocinado.
 
 Em todas as contas, o Firefox tem o botão do VLibras na barra de ferramentas, inclusive nas contas que não instalam extensões, porque quem instala o VLibras é o próprio Tabula. Quem não quiser pode desativar a extensão em Extensões e temas (about:addons); nas contas do modo laboratório ela volta na próxima entrada. Se você mudou o arquivo de políticas do Firefox (/etc/firefox-esr/policies/policies.json), a atualização automática mantém o seu arquivo e o VLibras não aparece: compare com a versão nova (policies.json.dpkg-dist).
 
-Essas travas evitam mudanças por engano e fecham os caminhos mais conhecidos para fugir do filtro dentro do Firefox, mas não seguram quem sabe contorná-las pelo terminal ou por endereços internos do Firefox. O filtro de sites vale para a conta inteira, em qualquer programa, mas programas de VPN passam por fora dele.
+Essas travas evitam mudanças por engano e fecham os caminhos mais conhecidos para fugir do filtro dentro do Firefox, mas não seguram quem sabe contorná-las pelo terminal, por endereços internos do Firefox ou mexendo nos arquivos da conta. O filtro de sites vale para a conta inteira, em qualquer programa, mas programas de VPN passam por fora dele.
 
 ## Atualizações
 

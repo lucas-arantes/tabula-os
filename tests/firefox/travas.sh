@@ -16,7 +16,9 @@
 #    also on a second start of the same profile (the policy installs it again
 #    from the file at every start, as after an upgrade);
 # 4. the adult account (professor) gets none of these locks: the changes
-#    hold, the install starts, and VLibras is there too.
+#    hold, the install starts, and VLibras is there too;
+# 5. a school proxy set in the Proxy policy, as docs/administrar.md says,
+#    still applies to a shared account, which cannot change it.
 #
 # The VLibras add-on is the one pinned in tabula-vlibras's vlibras.lock,
 # checked against its sha256. Set TABULA_VLIBRAS_CACHE to a folder that holds
@@ -74,7 +76,7 @@ install -D -m 0644 "$xpi" /opt/teste/outra.xpi
 for conta in criancas alunos-fundamental alunos-medio professor; do useradd -m "$conta"; done
 
 python3 -I - "$BASE/usr/libexec/tabula-base/autoteste-firefox.py" "$versao" <<'PY'
-import importlib.util, socket, subprocess, sys, time
+import importlib.util, json, socket, subprocess, sys, time
 
 # The Marionette client and the VLibras script of the VM probe.
 spec = importlib.util.spec_from_file_location("autoteste_firefox", sys.argv[1])
@@ -156,9 +158,9 @@ return (async () => {
 """
 
 
-def firefox(conta: str) -> dict:
-    """Starts Firefox as `conta` on its own profile and reads its locks, proxy, install answer and VLibras."""
-    perfil = f"/home/{conta}/perfil"
+def firefox(conta: str, perfil: str = "perfil") -> dict:
+    """Starts Firefox as `conta` on the profile `perfil` and reads its locks, proxy, install answer and VLibras."""
+    perfil = f"/home/{conta}/{perfil}"
     subprocess.run(["runuser", "-u", conta, "--", "mkdir", "-p", perfil], check=True)
     cmd = ["runuser", "-u", conta, "--", "env", "-i", f"USER={conta}", f"LOGNAME={conta}", f"HOME=/home/{conta}",
            "PATH=/usr/bin:/bin", "LANG=C.UTF-8", "MOZ_HEADLESS=1", "/usr/lib/firefox-esr/firefox-esr",
@@ -221,6 +223,22 @@ for conta in [*COMPARTILHADAS, ADULTO, "alunos-medio"]:
         confere(conta, "aviso", r["aviso"], "nenhum")
         if "addon-install-started" not in r["topicos"] or "addon-install-disabled" in r["topicos"]:
             falhas.append(f"{conta}: a instalação não começou: {r['topicos']}")
+
+# A school proxy in the Proxy policy, not locked there: the policy replaces
+# tabula.cfg's locked values and keeps them locked, so the proxy applies to
+# the shared account and the account still cannot change it.
+POLITICAS = "/etc/firefox/policies/policies.json"
+with open(POLITICAS, encoding="utf-8") as f:
+    politicas = json.load(f)
+politicas["policies"]["Proxy"] = {"Mode": "manual", "HTTPProxy": "10.8.8.8:3128", "UseHTTPProxyForAllProtocols": True}
+with open(POLITICAS, "w", encoding="utf-8") as f:
+    json.dump(politicas, f)
+print("==> criancas, com a política Proxy", flush=True)
+r = firefox("criancas", "perfil-proxy")
+print(f"    {r}", flush=True)
+confere("criancas+Proxy", "travadas", r["travadas"], list(TRAVAS))
+confere("criancas+Proxy", "valores", r["vale"],
+        TRAVAS | {"network.proxy.type": 1, "network.proxy.http": "10.8.8.8", "network.proxy.ssl": "10.8.8.8"})
 
 for f in falhas:
     print(f"FALHOU: {f}")
