@@ -1,0 +1,32 @@
+#!/bin/sh
+# Puts Firefox on the desktop, once per account, marked as trusted so Xfce
+# opens it with one click and asks nothing. An account that deletes the icon
+# does not get it back: the marker below stays. Accounts in lab mode go back
+# to their template at every login, so they get it again each time, as the
+# template had it.
+#
+# Runs at login in the Xfce sessions (adult, Médio, Fundamental, the USB
+# stick's), from /etc/xdg/autostart. The Infantil session has no desktop.
+set -u
+marcador=${XDG_CONFIG_HOME:-$HOME/.config}/tabula/icones-area-de-trabalho
+[ -e "$marcador" ] && exit 0
+
+xdg-user-dirs-update >/dev/null 2>&1 || true
+pasta=$(xdg-user-dir DESKTOP)
+[ -n "$pasta" ] && [ "$pasta" != "$HOME" ] || exit 0
+mkdir -p "$pasta"
+
+for nome in firefox-esr; do
+    origem=/usr/share/applications/$nome.desktop
+    destino=$pasta/$nome.desktop
+    [ -f "$origem" ] || continue
+    [ -e "$destino" ] && continue
+    cp "$origem" "$destino"
+    chmod +x "$destino"
+    gio set --type=string "$destino" metadata::trusted true 2>/dev/null || true
+    gio set --type=string "$destino" metadata::xfce-exe-checksum \
+        "$(sha256sum "$destino" | cut -d' ' -f1)" 2>/dev/null || true
+done
+
+mkdir -p "$(dirname "$marcador")"
+echo "Ícones da área de trabalho já colocados nesta conta." > "$marcador"

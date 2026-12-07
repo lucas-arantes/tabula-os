@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Tabula desktop icons
+Name[pt_BR]=Ícones da área de trabalho do Tabula
+Comment=Puts Firefox on the desktop once per account
+Comment[pt_BR]=Coloca o Firefox na área de trabalho, uma vez em cada conta
+Exec=/usr/libexec/tabula-base/icones-area-de-trabalho
+NoDisplay=true
+OnlyShowIn=XFCE;

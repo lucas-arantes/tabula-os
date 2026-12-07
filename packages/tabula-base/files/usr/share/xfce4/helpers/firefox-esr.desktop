@@ -1,0 +1,13 @@
+[Desktop Entry]
+# Tabula: Xfce's helper for Firefox ESR, the browser Tabula ships. Xfce's own
+# firefox.desktop looks for a "firefox" program, which Debian's firefox-esr
+# does not install.
+Version=1.0
+Icon=firefox-esr
+Type=X-XFCE-Helper
+Name=Firefox ESR
+StartupNotify=false
+X-XFCE-Binaries=firefox-esr;
+X-XFCE-Category=WebBrowser
+X-XFCE-Commands=%B;
+X-XFCE-CommandsWithParameter=%B "%s";

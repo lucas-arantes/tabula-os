@@ -1,0 +1,11 @@
+#
+# Tabula: Xfce's preferred applications. Debian's defaults
+# (debian-sensible-browser, debian-x-terminal-emulator) open Firefox and Xfce's
+# terminal anyway, but show as "Navegador do Debian" and "Emulador de terminal
+# do Debian". firefox-esr is Tabula's helper (/usr/share/xfce4/helpers): Xfce's
+# own Firefox helper does not know the firefox-esr program.
+#
+WebBrowser=firefox-esr
+MailReader=thunderbird
+TerminalEmulator=xfce4-terminal
+FileManager=thunar

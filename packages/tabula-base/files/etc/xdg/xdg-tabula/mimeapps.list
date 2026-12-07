@@ -1,0 +1,20 @@
+# Tabula: which program opens each kind of file, for every account. Without
+# this, Firefox (which lists a few image types) opened pictures and LibreOffice
+# Writer opened plain text. A choice made in "Abrir com" still wins: it goes to
+# the account's own ~/.config/mimeapps.list.
+[Default Applications]
+image/png=org.xfce.ristretto.desktop
+image/jpeg=org.xfce.ristretto.desktop
+image/gif=org.xfce.ristretto.desktop
+image/bmp=org.xfce.ristretto.desktop
+image/tiff=org.xfce.ristretto.desktop
+image/webp=org.xfce.ristretto.desktop
+image/svg+xml=org.xfce.ristretto.desktop
+image/x-pixmap=org.xfce.ristretto.desktop
+image/x-xpixmap=org.xfce.ristretto.desktop
+text/plain=org.xfce.mousepad.desktop
+text/html=firefox-esr.desktop
+application/xhtml+xml=firefox-esr.desktop
+x-scheme-handler/http=firefox-esr.desktop
+x-scheme-handler/https=firefox-esr.desktop
+application/pdf=atril.desktop

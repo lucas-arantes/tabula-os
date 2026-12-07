@@ -20,6 +20,8 @@ O Tabula segue o [Versionamento Semântico 2.0.0](https://semver.org/lang/pt-BR/
 
 ### Mudanças
 
+- O Firefox aparece na área de trabalho das contas, menos na das crianças pequenas, que não tem área de trabalho. Quem apagar o ícone não recebe outro.
+- Imagens abrem no Ristretto e textos simples no Mousepad. Em Aplicativos padrão, o navegador aparece como Firefox ESR e o terminal como o do Xfce. Antes, imagens abriam no Firefox, textos no LibreOffice Writer, e os aplicativos padrão apareciam como "Navegador do Debian" e "Emulador de terminal do Debian".
 - Na tela de entrada, cada conta mostra um ícone na cor da sua faixa de idade: uma estrela para as crianças pequenas, um lápis para o Fundamental, um livro para o Médio e o traço do Tabula para o adulto. Antes, algumas contas mostravam o logotipo do Xfce e outras só um círculo branco.
 - A tecla Windows abre o menu Iniciar, como no Windows. Os atalhos com ela, como Super+Alt+S para o leitor de tela, continuam funcionando.
 - O terminal agora é o do Xfce, com as cores do Tabula, e aparece no menu como "Terminal". Antes, o menu tinha dois itens, "Emulador de terminal" e "Zutty", que abriam o mesmo programa simples.
