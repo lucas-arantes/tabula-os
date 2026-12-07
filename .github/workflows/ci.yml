@@ -104,6 +104,12 @@ jobs:
             options: ""
           - test: tests/base/sessao.sh
             options: ""
+          - test: tests/base/postinst.sh
+            options: ""
+          - test: tests/base/contas-compartilhadas.sh
+            options: ""
+          - test: tests/base/tipos-de-arquivo.sh
+            options: ""
           - test: tests/conteudo/conteudo.sh
             options: ""
           - test: tests/firefox/travas.sh

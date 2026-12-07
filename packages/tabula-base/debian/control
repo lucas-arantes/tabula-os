@@ -2,7 +2,9 @@ Source: tabula-base
 Section: misc
 Priority: optional
 Maintainer: Projeto Tabula <contato@pospor.com>
-Build-Depends: debhelper-compat (= 13)
+Build-Depends: debhelper-compat (= 13),
+               python3:any,
+               shared-mime-info
 Standards-Version: 4.7.2
 Rules-Requires-Root: no
 Homepage: https://github.com/lucas-arantes/tabula-os

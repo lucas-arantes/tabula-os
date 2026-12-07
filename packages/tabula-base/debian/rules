@@ -1,10 +1,23 @@
 #!/usr/bin/make -f
 
+# shared-mime-info tags its Brazilian Portuguese file type descriptions
+# "pt-BR", which GLib does not match with pt_BR: tools/tipos-pt-br.py copies
+# them under "pt_BR" (see the script), from the trixie version built against.
+TIPOS := debian/tipos
+
 %:
 	dh $@
 
+override_dh_auto_build:
+	mkdir -p $(TIPOS)
+	python3 -I tools/tipos-pt-br.py /usr/share/mime/packages/freedesktop.org.xml $(TIPOS)/tabula-pt-br.xml
+
 override_dh_auto_install:
 	cp -a files/. debian/tabula-base/
+	install -D -m 644 $(TIPOS)/tabula-pt-br.xml debian/tabula-base/usr/share/mime/packages/tabula-pt-br.xml
+
+override_dh_auto_clean:
+	rm -rf $(TIPOS)
 
 # dh_fixperms makes everything under usr/libexec executable; this one is a
 # script that autoteste runs with python3, so it has no shebang.
