@@ -46,8 +46,10 @@ done < <(find packages design iso site -path '*/build' -prune -o \( -name '*.xml
 
 step "desktop files"
 if command -v desktop-file-validate >/dev/null; then
-    # Session files use DesktopNames, which the validator does not know.
-    find packages -path '*/build' -prune -o -name '*.desktop' -not -path '*/xsessions/*' -print0 |
+    # Session files use DesktopNames, and Xfce helpers the X-XFCE-Helper type,
+    # which the validator does not know.
+    find packages -path '*/build' -prune -o -name '*.desktop' -not -path '*/xsessions/*' \
+        -not -path '*/xfce4/helpers/*' -print0 |
         xargs -0 desktop-file-validate --no-hints || fail desktop-file-validate
 fi
 

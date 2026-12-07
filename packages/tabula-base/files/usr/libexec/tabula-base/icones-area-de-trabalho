@@ -16,17 +16,15 @@ pasta=$(xdg-user-dir DESKTOP)
 [ -n "$pasta" ] && [ "$pasta" != "$HOME" ] || exit 0
 mkdir -p "$pasta"
 
-for nome in firefox-esr; do
-    origem=/usr/share/applications/$nome.desktop
-    destino=$pasta/$nome.desktop
-    [ -f "$origem" ] || continue
-    [ -e "$destino" ] && continue
+origem=/usr/share/applications/firefox-esr.desktop
+destino=$pasta/firefox-esr.desktop
+if [ -f "$origem" ] && [ ! -e "$destino" ]; then
     cp "$origem" "$destino"
     chmod +x "$destino"
     gio set --type=string "$destino" metadata::trusted true 2>/dev/null || true
     gio set --type=string "$destino" metadata::xfce-exe-checksum \
         "$(sha256sum "$destino" | cut -d' ' -f1)" 2>/dev/null || true
-done
+fi
 
 mkdir -p "$(dirname "$marcador")"
 echo "Ícones da área de trabalho já colocados nesta conta." > "$marcador"
