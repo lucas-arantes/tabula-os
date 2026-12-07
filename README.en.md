@@ -15,7 +15,7 @@ Tabula is based on Debian 13 "Trixie" stable and runs Xfce on X11. It supports 6
 
 It follows the Debian Pure Blend approach used by Debian Edu: every customization is a Debian package (`tabula-base`, `tabula-infantil`, `tabula-professor`, …) served from Tabula's own APT repository.
 
-We select, configure and document existing software wherever we can. Original code (Python + GTK) is limited to a full-screen kid launcher, a first-run assistant, an admin panel and the glue for lab mode.
+We select, configure and document existing software wherever we can. Original code (Python + GTK and shell) covers the full-screen kid launcher, the admin panel (Central da Escola), lab mode and the lab USB stick, the web filter, screen time and per-account accessibility.
 
 One ISO serves schools and homes: the installer asks where the computer will be used and which age groups use it. Each age group gets a shared account with its own session (Infantil, Fundamental, Médio), next to the adult's account. In school mode, student accounts reset to a clean state at every login (keeping "Meus Trabalhos"), children's and students' accounts go through a DNS filter (AdGuard DNS Family), and teachers can follow the lab with Veyon. A "lab USB stick" installs a whole room without questions. The installer is a hybrid live ISO built with live-build, using Calamares. Versions follow Semantic Versioning 2.0.0.
 

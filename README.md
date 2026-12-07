@@ -20,7 +20,7 @@ O Tabula é um sistema gratuito para computadores de escolas e famílias brasile
 - As contas das crianças e dos alunos têm filtro de sites, e o professor acompanha a turma pelo Veyon.
 - Quem não enxerga ou enxerga pouco usa o computador desde a tela de entrada: leitor de tela com voz em português, teclado virtual, alto contraste e texto maior.
 - Menu, barra de tarefas e janelas funcionam do jeito que professores e alunos já conhecem.
-- O Tabula não coleta dados sobre você nem sobre o uso do computador.
+- O Tabula não coleta dados sobre você nem sobre o uso do computador. Nas contas com filtro, os endereços dos sites passam pelo AdGuard DNS Família, o serviço que faz o bloqueio.
 
 ## Na escola ou em casa
 
@@ -42,15 +42,15 @@ Na escola, as contas dos alunos voltam ao estado original a cada entrada. Em cas
 - 32 GB de espaço em disco.
 - Um pendrive de 8 GB para a instalação.
 
-Dá para experimentar o Tabula direto do pendrive, sem mexer no computador. Na hora de instalar, você pode apagar o disco e deixar só o Tabula, ou instalar ao lado do Windows e escolher qual sistema usar ao ligar o computador. Para um laboratório inteiro, o [pendrive de laboratório](docs/laboratorio.md) instala todos os computadores sem perguntas.
+Dá para experimentar o Tabula direto do pendrive, sem mexer no computador. Na hora de instalar, apague o disco e deixe só o Tabula. O instalador também oferece instalar ao lado do Windows, mas essa opção falhou no notebook de testes da 0.3, então copie antes os arquivos que quiser guardar. Para um laboratório inteiro, o [pendrive de laboratório](docs/laboratorio.md) instala todos os computadores sem perguntas.
 
 ## Como o Tabula é feito
 
 Para quem tem interesse técnico:
 
 - A base é o Debian 13 "Trixie" estável, com o ambiente de trabalho Xfce.
-- Cada personalização é um pacote Debian (`tabula-base`, `tabula-infantil`, `tabula-laboratorio`, …). É o modelo das *Debian Pure Blends*, o mesmo do Debian Edu. O repositório APT próprio ainda está por vir; por enquanto, os pacotes vêm dentro da ISO.
-- Sempre que possível, escolhemos e configuramos programas que já existem. Só escrevemos código novo onde não há alternativa: o lançador infantil, o assistente de primeiro uso, a Central da Escola (painel de administração) e o modo laboratório.
+- Cada personalização é um pacote Debian (`tabula-base`, `tabula-infantil`, `tabula-laboratorio`, …). É o modelo das *Debian Pure Blends*, o mesmo do Debian Edu. A partir da 0.3, os pacotes vêm de um repositório APT próprio e assinado, e o computador instalado recebe as correções da linha dele.
+- Sempre que possível, escolhemos e configuramos programas que já existem. Só escrevemos código novo onde não há alternativa: o lançador infantil, a Central da Escola (painel de administração), o modo laboratório e o pendrive de laboratório, o filtro de sites, o tempo de tela e a acessibilidade de cada conta.
 - A imagem ISO híbrida é gerada com live-build, e a instalação usa o Calamares. A cada mudança, a integração contínua gera a ISO e testa a inicialização em máquinas virtuais com 2 GB de memória, além de uma instalação completa pelo pendrive de laboratório.
 - As versões seguem o [Versionamento Semântico 2.0.0](https://semver.org/lang/pt-BR/).
 

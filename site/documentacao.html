@@ -44,7 +44,7 @@
 <div class="escuro cabeca-pagina">
   <div class="limite">
     <h1>Documentação técnica</h1>
-    <p>Para quem instala e cuida dos computadores, e para quem quer saber como o Tabula é feito. Os guias completos estão em português no repositório do projeto.</p>
+    <p>Para quem instala e cuida dos computadores, e para quem quer saber como o Tabula é feito. Esta página descreve a versão 0.3, ainda em testes. Os guias completos estão em português no repositório do projeto.</p>
   </div>
 </div>
 
@@ -78,6 +78,7 @@
         <li><a href="https://github.com/lucas-arantes/tabula-os/blob/main/docs/administrar.md">Central da Escola</a>: contas, modo laboratório, filtro de sites, acessibilidade de cada conta, atualizações e relatório de problemas.</li>
         <li><a href="https://github.com/lucas-arantes/tabula-os/blob/main/docs/acessibilidade.md">Acessibilidade</a>: leitor de tela com voz em português, teclado virtual, alto contraste, texto maior e letra para dislexia; como ligar e como deixar ligado.</li>
         <li><a href="https://github.com/lucas-arantes/tabula-os/blob/main/docs/professores/primeira-aula.md">Primeira aula com o Tabula</a>: para o professor, com três planos de aula ligados à BNCC.</li>
+        <li><a href="https://github.com/lucas-arantes/tabula-os/blob/main/docs/se-algo-der-errado.md">Se algo der errado</a>: sem internet, site bloqueado, senha do adulto esquecida, tela preta e atualização interrompida.</li>
       </ul>
     </section>
 
@@ -93,8 +94,8 @@
             <tr><th scope="row">Processador</th><td>64 bits, Intel ou AMD (x86-64)</td></tr>
             <tr><th scope="row">Memória</th><td>2 GB na conta da Educação Infantil; 4 GB recomendados</td></tr>
             <tr><th scope="row">Disco</th><td>32 GB</td></tr>
-            <tr><th scope="row">Instalação</th><td>Pendrive de 8 GB ou mais (o arquivo tem cerca de 2,7 GB)</td></tr>
-            <tr><th scope="row">Inicialização</th><td>BIOS, UEFI ou UEFI com Secure Boot</td></tr>
+            <tr><th scope="row">Instalação</th><td>Pendrive de 8 GB ou mais (o arquivo tem cerca de 2,6 GB)</td></tr>
+            <tr><th scope="row">Inicialização</th><td>BIOS, UEFI ou UEFI com Secure Boot. O sistema ao vivo é testado nos três; a instalação, só em UEFI sem Secure Boot.</td></tr>
           </tbody>
         </table>
       </div>
@@ -103,11 +104,12 @@
     <section aria-labelledby="download">
       <h2 id="download">Download</h2>
       <div class="download-fechado">
-        <p>Ainda não há arquivo para baixar. A versão de testes 0.2.0-alpha.1 está marcada no código, e a 0.3 está em desenvolvimento. Os arquivos de instalação vão ser publicados no <a href="https://sourceforge.net/projects/tabula-os/">SourceForge</a>, porque a imagem passa do limite de tamanho dos arquivos do GitHub.</p>
+        <p>Ainda não há arquivo para baixar. A única versão marcada no código é a de testes 0.2.0-alpha.1, que ainda não tem a Central da Escola nem o repositório do Tabula. A 0.3, descrita nesta página, está em testes. Os arquivos de instalação vão ser publicados no <a href="https://sourceforge.net/projects/tabula-os/">SourceForge</a>, porque a imagem passa do limite de tamanho dos arquivos do GitHub.</p>
       </div>
       <div class="download-aberto">
         <p>Os arquivos de instalação estão na <a href="https://sourceforge.net/projects/tabula-os/files/">página de arquivos do SourceForge</a>. Cada versão vem com um arquivo <code>SHA256SUMS</code>. Para conferir se o download chegou inteiro, rode na pasta dos dois arquivos:</p>
         <pre><code>sha256sum -c SHA256SUMS</code></pre>
+        <p>No Windows, abra o PowerShell na pasta do arquivo, rode <code>Get-FileHash</code> seguido do nome do arquivo e compare o resultado com a linha dele no <code>SHA256SUMS</code>.</p>
         <p>Esta ainda é uma versão de testes, para experimentar em computadores e laboratórios de teste.</p>
       </div>
       <p>O que mudou em cada versão está no <a href="https://github.com/lucas-arantes/tabula-os/blob/main/CHANGELOG.md">registro de mudanças</a>, junto com o que ainda não foi testado e os problemas conhecidos.</p>
@@ -124,15 +126,20 @@
         <li>disco: apagar e deixar só o Tabula, ou instalar ao lado do Windows;</li>
         <li>a conta do adulto que cuida do computador.</li>
       </ol>
-      <p>A instalação ao lado do Windows ainda não foi testada nesta versão. O passo a passo, com as teclas para abrir o menu de inicialização, está no <a href="https://github.com/lucas-arantes/tabula-os/blob/main/docs/instalar.md">guia de instalação</a>.</p>
+      <p>A instalação ao lado do Windows falhou no notebook de testes desta versão. Por enquanto, use a opção de apagar o disco e, antes, copie os arquivos que quiser guardar. O passo a passo, com as teclas para abrir o menu de inicialização, está no <a href="https://github.com/lucas-arantes/tabula-os/blob/main/docs/instalar.md">guia de instalação</a>.</p>
     </section>
 
     <section aria-labelledby="laboratorio">
       <h2 id="laboratorio">Pendrive de laboratório</h2>
       <p>O pendrive de laboratório instala uma sala inteira sem perguntas. Os computadores recebem os nomes <code>tabula-lab-01</code>, <code>tabula-lab-02</code> e assim por diante, já com as contas, o modo laboratório, o filtro de sites e, no modo escola, o Veyon prontos. A instalação apaga todo o disco de cada computador.</p>
       <p>O pendrive é preparado uma vez, no computador do professor, que já precisa ter o Tabula:</p>
-      <pre><code>sudo tabula-preparar-pendrive tabula-0.2.0-alpha.1-amd64.hybrid.iso /dev/sdb</code></pre>
-      <p>O programa pergunta o modo, as faixas de idade e a conta de adulto de cada computador, e só aceita gravar em pendrives. Veja o <a href="https://github.com/lucas-arantes/tabula-os/blob/main/docs/laboratorio.md">guia do pendrive de laboratório</a>.</p>
+      <pre><code>sudo tabula-preparar-pendrive tabula.iso /dev/sdb</code></pre>
+      <p>Troque <code>tabula.iso</code> pelo nome do arquivo baixado e <code>/dev/sdb</code> pelo pendrive. O programa pergunta o modo, as faixas de idade e a conta de adulto de cada computador. Ele só aceita discos ligados pela USB e pede que você digite <code>APAGAR</code> antes de gravar. Confira o nome do disco: um HD externo também é ligado pela USB.</p>
+      <ul>
+        <li>Todos os computadores recebem a mesma senha de adulto. O pendrive guarda essa senha cifrada, mas uma senha fraca pode ser descoberta por quem pegar o pendrive. Use uma senha forte e guarde o pendrive em lugar seguro.</li>
+        <li>Cada pendrive numera os computadores a partir de 01. Para usar dois pendrives, ou para dois laboratórios na mesma escola, dê a cada pendrive um começo de nome diferente com <code>--prefixo</code>, por exemplo <code>--prefixo tabula-sala2</code>. Senão, dois computadores podem ficar com o mesmo nome, e o Veyon se confunde.</li>
+      </ul>
+      <p>Veja o <a href="https://github.com/lucas-arantes/tabula-os/blob/main/docs/laboratorio.md">guia do pendrive de laboratório</a>.</p>
     </section>
 
     <section aria-labelledby="central">
@@ -148,13 +155,22 @@
       <h3>O que ela faz</h3>
       <ul>
         <li>Contas e modo: modo escola ou casa, e criação das contas sem senha de cada faixa de idade. A Central cria contas, mas não apaga nenhuma.</li>
-        <li>Laboratório: guarda a arrumação atual de uma conta de aluno como o modelo que ela recupera a cada entrada.</li>
+        <li>Laboratório: guarda a arrumação atual de uma conta de aluno como o modelo que ela recupera a cada entrada. A pasta "Meus Trabalhos" de cada conta é a mesma para todas as turmas que usam aquela conta no computador: uma turma vê e pode apagar os trabalhos da outra.</li>
         <li>Filtro de sites: liga e desliga o AdGuard DNS Família para todas as contas compartilhadas. Desligado, continua desligado depois de reiniciar.</li>
         <li>Acessibilidade: o que cada conta liga sozinha ao entrar (leitor de tela, teclado virtual, alto contraste, texto maior e letra para dislexia), inclusive no modo laboratório.</li>
         <li>Atualizações: versão, linha de correções, data da última atualização automática e aviso de reinício.</li>
         <li>Sala de aula: só aparece no modo escola. Mostra se o computador é do professor, de aluno, ou se o Veyon está desligado.</li>
         <li>Relatar um problema: salva um arquivo de texto com a versão, as configurações, as peças do computador e os serviços com erro. O texto aparece inteiro antes de salvar.</li>
       </ul>
+      <h3>O que o filtro pega e o que não pega</h3>
+      <p>O filtro funciona pelo DNS: nas contas com filtro, o computador só pergunta os endereços dos sites ao AdGuard DNS Família. Por isso:</p>
+      <ul>
+        <li>a rede precisa deixar o computador falar direto com o AdGuard DNS, na porta 53 (UDP e TCP). Se a rede desviar essas consultas para outro servidor, o filtro pode parar de funcionar sem avisar. Se o AdGuard não responder, as contas com filtro ficam sem internet;</li>
+        <li>nomes que só existem na rede da escola, como servidores internos, o proxy ou a página de entrada da rede, não funcionam nas contas com filtro;</li>
+        <li>numa rede só com IPv6, as contas com filtro ficam sem acesso aos sites;</li>
+        <li>extensões de proxy ou VPN do Firefox passam por fora do filtro.</li>
+      </ul>
+      <p>Nenhum filtro pega tudo. O guia da Central explica como liberar e bloquear sites.</p>
       <h3>Pelo terminal</h3>
       <p>As mesmas tarefas funcionam no terminal, com a senha do adulto:</p>
       <pre><code>sudo tabula-configurar --listar
@@ -163,19 +179,20 @@ sudo tabula-configurar --modo casa
 sudo tabula-laboratorio-restaurar --salvar-modelo alunos-fundamental
 sudo tabula-filtro-aplicar --estado
 tabula-central --relatorio &gt; relatorio.txt</code></pre>
-      <p>Os nomes das contas são <code>criancas</code>, <code>alunos-fundamental</code> e <code>alunos-medio</code>. Mais detalhes no <a href="https://github.com/lucas-arantes/tabula-os/blob/main/docs/administrar.md">guia da Central da Escola</a>.</p>
+      <p>Os nomes das contas são <code>criancas</code> (Educação Infantil), <code>alunos-fundamental</code> e <code>alunos-medio</code>. Mais detalhes no <a href="https://github.com/lucas-arantes/tabula-os/blob/main/docs/administrar.md">guia da Central da Escola</a>.</p>
     </section>
 
     <section aria-labelledby="veyon">
       <h2 id="veyon">Sala de aula com o Veyon</h2>
-      <p>Com o Veyon, o professor vê as telas dos alunos, mostra a própria tela para a turma e trava os computadores. Os computadores precisam estar na mesma rede. O Veyon só funciona no modo escola: no modo casa, ele fica desligado e não aparece no menu.</p>
+      <p>Com o Veyon, o professor vê as telas dos alunos, mostra a própria tela para a turma e trava os computadores. Os computadores precisam estar na mesma rede. O Veyon só funciona no modo escola: no modo casa, ele fica desligado e não aparece no menu. Ele ainda não foi testado entre dois computadores de verdade.</p>
       <p>O pendrive de laboratório já configura o computador do professor e os dos alunos. Em computadores instalados de outro jeito, o professor cria a chave com <code>sudo tabula-veyon professor</code> e copia a parte pública para cada aluno, que roda <code>sudo tabula-veyon aluno tabula.pem</code>. O <a href="https://github.com/lucas-arantes/tabula-os/blob/main/docs/veyon.md">guia do Veyon</a> explica o passo a passo.</p>
     </section>
 
     <section aria-labelledby="atualizacoes">
       <h2 id="atualizacoes">Atualizações e repositório</h2>
       <p>Todo dia, quando há internet, o computador instala sozinho as atualizações de segurança do Debian e as correções do Tabula.</p>
-      <p>Os pacotes do Tabula vêm de um repositório APT próprio e assinado. Cada versão tem a sua linha de correções (0.3, 0.4 e assim por diante): um computador na 0.3 recebe as correções da 0.3 e só passa para a 0.4 quando alguém decide atualizar. As versões novas chegam nas férias de janeiro.</p>
+      <p>Os pacotes do Tabula vêm de um repositório APT próprio e assinado. Cada versão tem a sua linha de correções (0.3, 0.4 e assim por diante): um computador na 0.3 recebe as correções da 0.3 e não passa sozinho para a 0.4. A troca de uma linha para a outra ainda não está pronta. Quando o Tabula sair da fase de testes, as versões novas vão chegar só nas férias de janeiro.</p>
+      <p>A versão 0.2 não tem o repositório do Tabula: os computadores instalados com ela recebem só as atualizações do Debian. Para ter a 0.3, é preciso instalar de novo.</p>
       <p>Se o repositório do Tabula sair do ar, os computadores continuam recebendo as atualizações de segurança do Debian.</p>
     </section>
 
@@ -184,9 +201,9 @@ tabula-central --relatorio &gt; relatorio.txt</code></pre>
       <ul>
         <li>A base é o Debian 13 "Trixie" estável, com o ambiente de trabalho Xfce no X11. Só para computadores x86 de 64 bits.</li>
         <li>Cada personalização é um pacote Debian (<code>tabula-base</code>, <code>tabula-infantil</code>, <code>tabula-laboratorio</code> e outros), no modelo das Debian Pure Blends, o mesmo do Debian Edu.</li>
-        <li>Sempre que possível, o Tabula escolhe e configura programas que já existem. O código próprio, em Python com GTK, se limita ao lançador do modo Infantil, ao assistente de primeiro uso, à Central da Escola e ao modo laboratório.</li>
+        <li>Sempre que possível, o Tabula escolhe e configura programas que já existem. O código próprio, em Python com GTK e em shell, cobre o lançador do modo Infantil, a Central da Escola, o modo laboratório e o pendrive de laboratório, o filtro de sites, o tempo de tela e a acessibilidade de cada conta.</li>
         <li>A imagem ISO híbrida é gerada com o live-build, e a instalação usa o Calamares.</li>
-        <li>A cada mudança, a integração contínua gera a ISO e testa a inicialização em máquinas virtuais com 2 GB de memória (BIOS, UEFI e UEFI com Secure Boot), além de uma instalação completa pelo pendrive de laboratório.</li>
+        <li>A cada mudança, a integração contínua gera a ISO e testa a inicialização do sistema ao vivo em máquinas virtuais com 2 GB de memória (BIOS, UEFI e UEFI com Secure Boot), além de uma instalação completa pelo pendrive de laboratório, em UEFI. Em computador de verdade, a 0.3 foi testada num notebook Dell Latitude 5590. Computadores antigos de escola ainda não foram testados.</li>
         <li>As versões seguem o <a href="https://semver.org/lang/pt-BR/">Versionamento Semântico 2.0.0</a>.</li>
         <li>Quase tudo é software livre. As exceções são alguns firmwares, a voz Letícia do leitor de tela e o avatar 3D do VLibras, explicadas no <a href="https://github.com/lucas-arantes/tabula-os/blob/main/docs/acessibilidade.md">guia de acessibilidade</a>.</li>
       </ul>
@@ -196,12 +213,12 @@ tabula-central --relatorio &gt; relatorio.txt</code></pre>
       <h2 id="privacidade">Privacidade</h2>
       <p>O Tabula não coleta dados sobre quem usa o computador nem sobre o uso dele, e este site não usa cookies, rastreadores nem contadores de visitas. Se você escolher o tema escuro, a escolha fica guardada só no seu navegador.</p>
       <p>Nas contas com filtro, as consultas de endereço dos sites passam pelo AdGuard DNS Família, que bloqueia os sites adultos e liga a busca segura. A conta do adulto não usa esse serviço.</p>
-      <p>O VLibras, a extensão de Libras do Firefox, só se comunica com o serviço VLibras do governo federal quando alguém pede uma tradução, e manda apenas o texto escolhido. A extensão não manda estatísticas de uso.</p>
+      <p>O VLibras, a extensão de Libras do Firefox, só se comunica com o serviço VLibras do governo federal quando alguém pede uma tradução, e manda só o texto escolhido. Se você avaliar uma tradução, o texto e a tradução também vão para lá. A extensão não manda estatísticas de uso.</p>
     </section>
 
     <section aria-labelledby="contribuir">
       <h2 id="contribuir">Como ajudar</h2>
-      <p>Testar em computadores reais, contar como foi a aula, revisar textos, desenhar e programar são formas de ajudar. O <a href="https://github.com/lucas-arantes/tabula-os/blob/main/CONTRIBUTING.md">guia de contribuição</a> explica como, e os problemas podem ser relatados nas <a href="https://github.com/lucas-arantes/tabula-os/issues">issues do GitHub</a>.</p>
+      <p>Testar em computadores reais, contar como foi a aula, revisar textos, desenhar e programar são formas de ajudar. O <a href="https://github.com/lucas-arantes/tabula-os/blob/main/CONTRIBUTING.md">guia de contribuição</a> explica como, e os problemas podem ser relatados nas <a href="https://github.com/lucas-arantes/tabula-os/issues">issues do GitHub</a>. Para falar com o projeto, escreva para <a href="mailto:contato@pospor.com">contato@pospor.com</a>. Hoje o projeto tem um único mantenedor.</p>
       <p>Código sob a <a href="https://github.com/lucas-arantes/tabula-os/blob/main/LICENSE">GNU GPL 3.0 ou posterior</a>. Documentação, planos de aula e arte sob a <a href="https://github.com/lucas-arantes/tabula-os/blob/main/LICENSES/CC-BY-SA-4.0.txt">CC BY-SA 4.0</a>. Os programas de terceiros incluídos no Tabula mantêm as próprias licenças. A fonte Inter deste site está sob a <a href="assets/fonts/OFL.txt">SIL Open Font License 1.1</a>.</p>
     </section>
 
@@ -230,6 +247,7 @@ tabula-central --relatorio &gt; relatorio.txt</code></pre>
       <ul>
         <li><a href="https://github.com/lucas-arantes/tabula-os">Código no GitHub</a></li>
         <li><a href="https://sourceforge.net/projects/tabula-os/">Projeto no SourceForge</a></li>
+        <li><a href="mailto:contato@pospor.com">contato@pospor.com</a></li>
       </ul>
     </div>
     <div class="letras-miudas">

@@ -14,15 +14,20 @@ Conecte o pendrive, abra o Terminal e descubra o nome dele:
 lsblk -o NAME,SIZE,MODEL,TRAN
 ```
 
-O pendrive é o que tem `usb` na última coluna, por exemplo `sdb`. Depois rode, trocando o nome do arquivo e do pendrive:
+O pendrive é o que tem `usb` na última coluna, por exemplo `sdb`. Depois rode, trocando `tabula.iso` pelo nome do arquivo baixado e `/dev/sdb` pelo pendrive:
 
 ```bash
-sudo tabula-preparar-pendrive tabula-0.2.0-alpha.1-amd64.hybrid.iso /dev/sdb
+sudo tabula-preparar-pendrive tabula.iso /dev/sdb
 ```
 
 O programa pergunta se o uso é na escola ou em casa, quais faixas de idade vão ter conta (por exemplo `infantil,fundamental`) e o nome e a senha da conta de adulto que cada computador vai ter.
 
-Para não apagar o disco errado, ele só aceita pendrives e pede que você digite `APAGAR` antes de gravar. No modo escola, o pendrive também leva a chave do Veyon deste computador, para que o professor possa acompanhar a turma. No modo casa, o pendrive vai sem a chave e o Veyon fica desligado.
+Para não apagar o disco errado, ele só aceita discos ligados pela USB e pede que você digite `APAGAR` antes de gravar. Confira o nome do disco: um HD externo também é ligado pela USB e seria aceito. No modo escola, o pendrive também leva a chave do Veyon deste computador, para que o professor possa acompanhar a turma. No modo casa, o pendrive vai sem a chave e o Veyon fica desligado.
+
+Antes de preparar o pendrive, saiba que:
+
+- Todos os computadores recebem a mesma senha de adulto. O pendrive guarda essa senha cifrada, numa parte que qualquer computador consegue ler, e uma senha fraca pode ser descoberta por quem pegar o pendrive. Use uma senha forte, guarde o pendrive em lugar seguro e apague-o quando terminar o laboratório.
+- Cada pendrive numera os computadores a partir de 01 (`tabula-lab-01`, `tabula-lab-02`…). Para usar dois pendrives, ou para dois laboratórios na mesma escola, dê a cada pendrive um começo de nome diferente com a opção `--prefixo`, por exemplo `--prefixo tabula-sala2`. Senão, dois computadores podem ficar com o mesmo nome, e o Veyon se confunde.
 
 ## 2. Instalar cada computador
 
