@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Tabula (tabula-base): keyboard shortcuts. These are defaults: xfconf
+     takes them property by property, and Xfce copies the defaults into a new
+     account's shortcuts at its first login.
+
+     The Windows key alone opens the Iniciar menu, as on Windows. Xfce runs a
+     shortcut made of one modifier only when that key is let go with nothing
+     pressed alongside it, so Super+Alt+S and the other combinations below
+     still work. The Infantil session runs no settings daemon, so neither
+     this nor any other of these shortcuts reaches it.
+
+     Accessibility (tabula-acessibilidade): Super+Alt+S is the login screen's
+     key; Ctrl+Super+Enter and Ctrl+Super+O are Windows' Narrator and
+     on-screen keyboard keys. Xfce's own Super+Alt+S only starts Orca and
+     cannot stop it, so it is replaced here. Without tabula-acessibilidade
+     these keys do nothing. -->
+<channel name="xfce4-keyboard-shortcuts" version="1.0">
+  <property name="commands" type="empty">
+    <property name="default" type="empty">
+      <property name="Super_L" type="string" value="xfce4-popup-whiskermenu"/>
+      <property name="&lt;Alt&gt;&lt;Super&gt;s" type="string" value="tabula-acessibilidade alternar leitor"/>
+      <property name="&lt;Primary&gt;&lt;Super&gt;Return" type="string" value="tabula-acessibilidade alternar leitor"/>
+      <property name="&lt;Primary&gt;&lt;Super&gt;o" type="string" value="tabula-acessibilidade alternar teclado"/>
+      <property name="&lt;Alt&gt;&lt;Super&gt;c" type="string" value="tabula-acessibilidade alternar contraste"/>
+      <property name="&lt;Alt&gt;&lt;Super&gt;t" type="string" value="tabula-acessibilidade alternar texto-grande"/>
+    </property>
+  </property>
+</channel>

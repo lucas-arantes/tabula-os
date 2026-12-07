@@ -43,7 +43,11 @@ Depends: fonts-crosextra-caladea,
 Conflicts: light-locker
 # An older tabula-laboratorio ships a lightdm.conf.d file that sorts after
 # 60-tabula.conf and replaces session-setup-script, skipping preparar-sessao.d.
-Breaks: tabula-laboratorio (<< ${binary:Version})
+# An older tabula-acessibilidade ships the keyboard shortcuts file
+# (xfce4-keyboard-shortcuts.xml), which tabula-base now owns.
+Breaks: tabula-acessibilidade (<< ${binary:Version}),
+        tabula-laboratorio (<< ${binary:Version})
+Replaces: tabula-acessibilidade (<< ${binary:Version})
 Recommends: atril,
             blueman,
             cups,

@@ -26,7 +26,7 @@ RECURSOS = ("leitor", "teclado", "contraste", "texto-grande", "dislexia")
 
 DESPACHANTE = ARQUIVOS / "usr/bin/tabula-acessibilidade"
 APLICAR = ARQUIVOS / "usr/sbin/tabula-acessibilidade-aplicar"
-ATALHOS = ARQUIVOS / "etc/xdg/xdg-tabula/xfce4/xfconf/xfce-perchannel-xml/xfce4-keyboard-shortcuts.xml"
+ATALHOS = PACOTES / "tabula-base/files/etc/xdg/xdg-tabula/xfce4/xfconf/xfce-perchannel-xml/xfce4-keyboard-shortcuts.xml"
 AUTOSTART = ARQUIVOS / "etc/xdg/autostart/tabula-acessibilidade.desktop"
 MENU_FUNDAMENTAL = PACOTES / "tabula-fundamental/files/etc/xdg/xdg-tabula-fundamental/menus/xfce-applications.menu"
 AJUDANTE_CENTRAL = PACOTES / "tabula-central/data/ajudante"
@@ -113,6 +113,8 @@ def test_atalhos():
     atalhos = {p.get("name"): p.get("value") for p in padrao}
     # The login screen's key, so a blind user learns one key for both places.
     assert atalhos["<Alt><Super>s"] == "tabula-acessibilidade alternar leitor"
+    # The Windows key alone opens the Iniciar menu (tabula-base).
+    assert atalhos.pop("Super_L") == "xfce4-popup-whiskermenu"
     for tecla, comando in atalhos.items():
         m = COMANDO.fullmatch(comando)
         assert m and m.group(1) in RECURSOS, f"{tecla}: {comando}"
