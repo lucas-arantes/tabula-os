@@ -84,6 +84,9 @@ assert "splash" not in grub.get("kernel_params", []), "grubcfg.conf: splash woul
 # The install log stays on the installed system (preservefiles), just before umount.
 execs = [m for step in yaml.safe_load(open(inst_settings, encoding="utf-8"))["sequence"] for m in step.get("exec", [])]
 assert execs[-2:] == ["preservefiles", "umount"], "settings.conf: preservefiles must run right before umount"
+# Calamares does not create the destination folder: keep it in /var/log itself.
+for f in yaml.safe_load(open("packages/tabula-instalador/calamares/modules/preservefiles.conf", encoding="utf-8"))["files"]:
+    assert f["dest"].rsplit("/", 1)[0] == "/var/log", f"preservefiles.conf: {f['dest']} is in a folder that may not exist"
 # The Resumo page is Tabula's QML (summaryq): the widget summary says nothing
 # about Uso, Contas or Usuários. It repeats the account names of the profiles.
 import re
