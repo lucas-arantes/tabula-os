@@ -1,3 +1,7 @@
 # Tabula is amd64 only. This is the path of xfwm4's "not responding" dialog,
 # which tabula-base diverts (see preinst).
 tabula-base: triplet-dir-and-architecture-mismatch is for amd64 instead of all [usr/lib/x86_64-linux-gnu/]
+# preinst diverts xfce4-session's Wayland session to a name LightDM does not
+# read, so the login screen stops offering it (it would skip /etc/X11/Xsession
+# and 25tabula-sessao). Removing it is the point: nothing replaces it.
+tabula-base: diversion-for-unknown-file usr/share/wayland-sessions/xfce-wayland.desktop [preinst:*]
