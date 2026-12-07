@@ -714,16 +714,17 @@ PY
 
     step "8. nftables.service flushes the ruleset"
     # Runs nftables.service's commands and the drop-in's, in the order systemd
-    # runs them, with a systemctl that says whether tabula-filtro.service is
-    # running (no systemd in here).
+    # runs them, with a systemctl that prints tabula-filtro.service's state
+    # from FILTRO_ESTADO (no systemd in here).
     nftables_unit=/usr/lib/systemd/system/nftables.service
     dropin=/usr/lib/systemd/system/nftables.service.d/tabula-filtro.conf
     if [ ! -f "$nftables_unit" ] || [ ! -f "$dropin" ]; then falhou "falta $nftables_unit ou $dropin"; fi
     mkdir -p "$work/bin"
     cat >"$work/bin/systemctl" <<'SH'
 #!/bin/sh
-[ "$*" = "--quiet is-active tabula-filtro.service" ] || exit 9
-[ "$FILTRO_ATIVO" = 1 ]
+[ "$*" = "is-active tabula-filtro.service" ] || exit 9
+echo "$FILTRO_ESTADO"
+[ "$FILTRO_ESTADO" = active ] || exit 3
 SH
     chmod 755 "$work/bin/systemctl"
     nftables() { # start|reload|stop|restart
@@ -745,22 +746,35 @@ SH
     "$A" || falhou "aplicar antes do nftables.service"
     nft flush ruleset
     regras >/dev/null && falhou "flush ruleset não tirou a tabela"
-    export FILTRO_ATIVO=1
+    export FILTRO_ESTADO=active
     for acao in start reload restart stop start; do
         nftables "$acao"
         [ "$(uids_regras)" = "$(uids_de criancas alunos-fundamental)" ] ||
             falhou "regras após nftables.service $acao: [$(uids_regras | paste -sd,)]"
     done
+    # Still running its ExecStart, or failed at boot while tabula-configurar
+    # or the Central applied the rules directly: the rules come back too.
+    for FILTRO_ESTADO in activating reloading failed; do
+        nftables restart
+        [ "$(uids_regras)" = "$(uids_de criancas alunos-fundamental)" ] ||
+            falhou "regras após nftables.service restart com tabula-filtro.service $FILTRO_ESTADO"
+    done
+    FILTRO_ESTADO=active
     touch /etc/tabula/filtro/desligado
     nftables reload
     regras >/dev/null && falhou "o filtro desligado voltou após nftables.service reload"
     rm -f /etc/tabula/filtro/desligado
-    FILTRO_ATIVO=0
-    nftables restart
-    regras >/dev/null && falhou "regras voltaram com tabula-filtro.service parado"
+    for FILTRO_ESTADO in inactive deactivating; do
+        nftables restart
+        regras >/dev/null && falhou "regras voltaram com tabula-filtro.service $FILTRO_ESTADO"
+    done
+    # A skip leaves a line in nftables.service's journal.
+    rodar env PATH="$work/bin:$PATH" "$A" --repor
+    confere "--repor com tabula-filtro.service parado" 0 "" \
+        "tabula-filtro-aplicar: tabula-filtro.service está parado (deactivating), então as regras do filtro não foram repostas. Se o filtro deveria estar ligado, rode: sudo systemctl start tabula-filtro"
     rodar runuser -u alunos-medio -- "$A" --repor
     [ "$status" = 1 ] || falhou "--repor sem root: status $status"
-    unset FILTRO_ATIVO
+    unset FILTRO_ESTADO
     "$A" --desligar
 elif [ "${CI:-}" = true ]; then
     falhou "nft não funciona aqui (o contêiner precisa de --cap-add=NET_ADMIN)"

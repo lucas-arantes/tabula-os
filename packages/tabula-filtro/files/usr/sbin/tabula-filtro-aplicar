@@ -25,7 +25,7 @@
 # Usage:
 #   tabula-filtro-aplicar                         apply (boot, account or mode changes)
 #   tabula-filtro-aplicar --desligar              remove the rules until the next apply
-#   tabula-filtro-aplicar --repor                 apply, if tabula-filtro.service is running
+#   tabula-filtro-aplicar --repor                 apply, unless tabula-filtro.service was stopped
 #   tabula-filtro-aplicar --estado                one line: who is filtered, list sizes
 #   tabula-filtro-aplicar --contas                each shared account and its filter state
 #   tabula-filtro-aplicar --conta USUARIO ligar|desligar
@@ -233,8 +233,20 @@ case "${1:-}" in
     --repor)
         [ $# -eq 1 ] || uso
         exigir_root
-        # Stopped (by hand, or before nftables.service at shutdown): stay off.
-        systemctl --quiet is-active tabula-filtro.service || exit 0
+        # Running, starting or reloading: put the rules back. Failed too:
+        # tabula-configurar and the Central apply the rules without starting
+        # the unit, so a failed boot must not turn the filter off for good at
+        # the next flush (the off switch is still honoured by aplicar).
+        # Stopped (by hand, or before nftables.service at shutdown): stay off,
+        # and say so in nftables.service's journal.
+        unidade=$(systemctl is-active tabula-filtro.service 2>/dev/null || true)
+        case "$unidade" in
+            active | activating | reloading | failed) ;;
+            *)
+                printf 'tabula-filtro-aplicar: tabula-filtro.service está parado (%s), então as regras do filtro não foram repostas. Se o filtro deveria estar ligado, rode: sudo systemctl start tabula-filtro\n' "${unidade:-desconhecido}" >&2
+                exit 0
+                ;;
+        esac
         travar
         aplicar
         ;;
