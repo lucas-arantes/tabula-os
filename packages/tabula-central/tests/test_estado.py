@@ -189,6 +189,9 @@ def test_report_file_name_and_save(tmp_path: Path) -> None:
     destino = relatorio.salvar("texto\n", tmp_path, agora)
     assert destino == tmp_path / "tabula-relatorio-20261204-1005.txt"
     assert destino.read_text(encoding="utf-8") == "texto\n"
+    segundo = relatorio.salvar("outro\n", tmp_path, agora)
+    assert segundo == tmp_path / "tabula-relatorio-20261204-1005-2.txt"
+    assert destino.read_text(encoding="utf-8") == "texto\n", "the first report must stay"
 
 
 def test_report_destinations_desktop_last(tmp_path: Path) -> None:

@@ -185,7 +185,17 @@ def destinos(usuario: str | None = None, area_de_trabalho: Path | None = None) -
 
 
 def salvar(texto: str, pasta: Path, agora: dt.datetime | None = None) -> Path:
+    """Saves without replacing an earlier report, and flushes it: people pull the USB stick right away."""
     agora = agora or dt.datetime.now()
-    destino = pasta / nome_arquivo(agora)
-    destino.write_text(texto, encoding="utf-8")
-    return destino
+    base = pasta / nome_arquivo(agora)
+    for n in range(1, 100):
+        destino = base if n == 1 else base.with_name(f"{base.stem}-{n}{base.suffix}")
+        try:
+            with destino.open("x", encoding="utf-8") as f:
+                f.write(texto)
+                f.flush()
+                os.fsync(f.fileno())
+            return destino
+        except FileExistsError:
+            continue
+    raise FileExistsError(base)
