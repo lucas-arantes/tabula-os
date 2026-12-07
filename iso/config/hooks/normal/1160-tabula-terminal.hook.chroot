@@ -1,0 +1,12 @@
+#!/bin/sh
+# Stops the build when the image has a terminal other than Xfce's in the menu:
+# Zutty was there before (see the top of config/package-lists/tabula.list.chroot).
+set -e
+if ! dpkg-query -W -f '${Status}\n' xfce4-terminal 2>/dev/null | grep -q 'install ok installed'; then
+    echo "Tabula: xfce4-terminal is not in the image" >&2
+    exit 1
+fi
+if dpkg-query -W -f '${Status}\n' zutty 2>/dev/null | grep -q 'install ok installed'; then
+    echo "Tabula: zutty is in the image; xfce4-terminal must come first in tabula.list.chroot" >&2
+    exit 1
+fi

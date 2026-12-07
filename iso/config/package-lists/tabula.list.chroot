@@ -1,3 +1,9 @@
+# Xfce's terminal first, so apt has a terminal when it reaches xorg's "xterm |
+# x-terminal-emulator" and other packages' x-terminal-emulator recommends:
+# listed later (through tabula-base), apt had already picked Zutty for them.
+# The 1160 hook checks the result.
+xfce4-terminal
+
 # Tabula packages (built from packages/ and copied into config/packages.chroot)
 tabula-base
 tabula-repositorio
