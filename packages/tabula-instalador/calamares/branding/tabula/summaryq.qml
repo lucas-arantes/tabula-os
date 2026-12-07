@@ -31,16 +31,18 @@ Rectangle {
         "medio": { "escola": "Alunos do Médio", "casa": "Adolescentes", "idade": "adolescentes de 15 a 17 anos" }
     })
 
-    // Global storage has no change notification per key: count changes and
-    // read the values again whenever the count moves.
+    // Read the values again each time the page opens: summaryq rebuilds its
+    // model then, after every earlier page has stored its choices.
+    // Never react to Global's own changed() signal. Calamares 3.3.14 emits it
+    // while it still holds the storage lock (GlobalStorage.cpp, ~WriteLock),
+    // so reading Global from that handler deadlocks the installer.
     property int geracao: 0
     Connections {
-        target: Global
-        function onChanged() { pagina.geracao++ }
-    }
-    Connections {
         target: config.summaryModel
-        function onModelReset() { pagina.geracao++ }
+        function onModelReset() {
+            pagina.geracao++
+            rolagem.contentY = 0
+        }
     }
 
     function valor(chave) {
@@ -120,7 +122,10 @@ Rectangle {
         return i < 0 ? "" : mensagem.substring(i + 5);
     }
 
-    color: "transparent"
+    // The window color, like the widget pages around it (the QML view itself
+    // is white).
+    SystemPalette { id: paleta }
+    color: paleta.window
 
     // Inline components do not see this file's ids: Secao has its own copy
     // of the colors and reads the application font itself.

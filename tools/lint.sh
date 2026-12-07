@@ -84,6 +84,9 @@ assert "summaryq" in shown and "summary" not in shown, "settings.conf: the Resum
 assert yaml.safe_load(open(inst + "modules/summaryq.conf", encoding="utf-8")).get("qmlSearch") == "branding", \
     "summaryq.conf: qmlSearch must be branding"
 qml = open(inst + "branding/tabula/summaryq.qml", encoding="utf-8").read()
+# Calamares emits Global.changed() with the storage locked: a handler that
+# reads Global hangs the installer on the welcome page.
+assert not re.search(r"target:\s*Global\b", qml), "summaryq.qml: never connect to Global's changed() signal"
 for perfil in ("infantil", "fundamental", "medio"):
     conf = open(f"packages/tabula-{perfil}/files/usr/share/tabula/perfis/{perfil}.conf", encoding="utf-8").read()
     nomes = {k: re.search(rf'^{k}="?([^"\n]*)"?$', conf, re.M).group(1) for k in ("NOME_ESCOLA", "NOME_CASA")}
