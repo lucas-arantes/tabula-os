@@ -281,6 +281,18 @@ arquivos /tmp/escola.img | grep -qix tabula-veyon.pem && falha "9: --sem-veyon e
 pendrive /tmp/escola.img --modo escola --chave-veyon /tmp/tabula.pem
 [ "$codigo" -eq 0 ] || falha "9: --chave-veyon num computador no modo casa saiu com $codigo ($erro)"
 
+step "10. Tabula's pt_BR translation replaces Veyon's"
+traducao=/usr/share/veyon/translations/veyon_pt_BR.qm
+mkdir -p "$(dirname "$traducao")"
+echo debian > "$traducao"
+sh "$ROOT/packages/tabula-laboratorio/debian/preinst" install || falha "10: preinst install"
+[ -e "$traducao" ] && falha "10: Debian's translation is still in place"
+[ "$(cat "$traducao.debian" 2>/dev/null)" = debian ] || falha "10: Debian's translation was not kept"
+grep -q tabula-laboratorio <<<"$(dpkg-divert --list "$traducao")" || falha "10: diversion not registered"
+sh "$ROOT/packages/tabula-laboratorio/debian/postrm" remove || falha "10: postrm remove"
+[ "$(cat "$traducao" 2>/dev/null)" = debian ] || falha "10: postrm did not bring Debian's translation back"
+[ -z "$(dpkg-divert --list "$traducao")" ] || falha "10: diversion still registered"
+
 if [ "$falhou" -eq 0 ]; then
     echo "PASS: Veyon no modo casa"
 fi

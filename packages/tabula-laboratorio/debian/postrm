@@ -1,0 +1,11 @@
+#!/bin/sh
+set -e
+
+case "$1" in
+    remove|purge|abort-install|disappear)
+        dpkg-divert --quiet --package tabula-laboratorio --rename \
+            --remove /usr/share/veyon/translations/veyon_pt_BR.qm
+        ;;
+esac
+
+#DEBHELPER#

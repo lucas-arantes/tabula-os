@@ -44,6 +44,7 @@ O Tabula segue o [Versionamento Semântico 2.0.0](https://semver.org/lang/pt-BR/
 
 ### Correções
 
+- O Veyon tinha cerca de um quarto dos textos em inglês e algumas traduções erradas, como "1% dias" no lugar do número de dias. O Tabula agora traz uma tradução completa em português do Brasil para a versão do Veyon que vem no Debian.
 - Na tela de entrada, dava para escolher outra sessão para uma conta compartilhada. Uma criança podia escolher "Sessão do Xfce" na conta das crianças pequenas e entrar na área de trabalho completa, fora do modo Infantil. Agora cada conta compartilhada abre sempre a sua própria sessão, e a tela de entrada não oferece mais a sessão Wayland experimental do Xfce.
 - A instalação pelo pendrive de laboratório às vezes não começava e ficava parada na tela de abertura do Tabula. Agora ela começa sempre.
 - Um computador instalado pelo pendrive de laboratório no modo casa ficava com o Veyon ligado, e o computador do professor podia ver a tela dele. Agora o Veyon fica desligado no modo casa, também nos computadores que já estavam instalados.

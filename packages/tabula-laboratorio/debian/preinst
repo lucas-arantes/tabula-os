@@ -1,0 +1,14 @@
+#!/bin/sh
+set -e
+
+# Veyon's own pt_BR translation (libveyon-core) leaves about a quarter of
+# Veyon in English; tabula-laboratorio ships a completed one in its place.
+case "$1" in
+    install|upgrade)
+        dpkg-divert --quiet --package tabula-laboratorio \
+            --divert /usr/share/veyon/translations/veyon_pt_BR.qm.debian \
+            --rename /usr/share/veyon/translations/veyon_pt_BR.qm
+        ;;
+esac
+
+#DEBHELPER#

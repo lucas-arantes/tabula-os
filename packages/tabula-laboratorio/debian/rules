@@ -1,7 +1,26 @@
 #!/usr/bin/make -f
 
+# Veyon 4.9.5's pt_BR translation leaves about a quarter of its text in
+# English, and Debian trixie stays on 4.9.5. lang/veyon_pt_BR.tabula.ts holds
+# Tabula's translations of the missing text and fixes to broken entries;
+# lconvert keeps the last file's text when a message is in both, and
+# verificar-traducao-veyon.py fails the build if a correction lost the merge
+# or a Veyon update changed a string. preinst diverts Debian's file.
+QT6BIN := /usr/lib/qt6/bin
+L := debian/lang
+
 %:
 	dh $@
 
+override_dh_auto_build:
+	mkdir -p $(L)
+	$(QT6BIN)/lconvert -i lang/veyon_pt_BR.upstream.ts -i lang/veyon_pt_BR.tabula.ts -o $(L)/veyon_pt_BR.ts
+	python3 -I tools/verificar-traducao-veyon.py lang/veyon_pt_BR.upstream.ts lang/veyon_pt_BR.tabula.ts $(L)/veyon_pt_BR.ts
+	$(QT6BIN)/lrelease -silent $(L)/veyon_pt_BR.ts -qm $(L)/veyon_pt_BR.qm
+
 override_dh_auto_install:
 	cp -a files/. debian/tabula-laboratorio/
+	install -D -m 644 $(L)/veyon_pt_BR.qm debian/tabula-laboratorio/usr/share/veyon/translations/veyon_pt_BR.qm
+
+override_dh_auto_clean:
+	rm -rf $(L)

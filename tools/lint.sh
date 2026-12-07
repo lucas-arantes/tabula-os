@@ -178,5 +178,7 @@ python3 tools/verificar-site.py || fail website
 step "translations"
 for po in packages/*/po/*.po; do msgfmt --check -o /dev/null "$po" || fail "$po"; done
 sh packages/tabula-instalador/tests/traducao.sh || fail "tabula-instalador translation"
+python3 packages/tabula-laboratorio/tools/verificar-traducao-veyon.py packages/tabula-laboratorio/lang/veyon_pt_BR.upstream.ts \
+    packages/tabula-laboratorio/lang/veyon_pt_BR.tabula.ts || fail "Veyon pt_BR translation"
 
 exit $failed

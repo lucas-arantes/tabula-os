@@ -2,7 +2,9 @@ Source: tabula-laboratorio
 Section: misc
 Priority: optional
 Maintainer: Projeto Tabula <lucas-arantes@users.noreply.github.com>
-Build-Depends: debhelper-compat (= 13)
+Build-Depends: debhelper-compat (= 13),
+               python3,
+               qt6-l10n-tools
 Standards-Version: 4.7.2
 Rules-Requires-Root: no
 Homepage: https://github.com/lucas-arantes/tabula-os
