@@ -4,32 +4,73 @@ set -e
 # Thunar saves its custom actions in ~/.config/Thunar/uca.xml at the first
 # login, and that copy wins over /etc/xdg/xdg-tabula*/Thunar/uca.xml. Homes
 # that got thunar-data's English "Open Terminal Here" before Tabula shipped
-# its own file keep it, and in the Fundamental account it opens a terminal.
-# Remove that copy from the shared accounts' homes and their lab templates,
-# but only when it holds nothing but the stock action.
+# its own file keep it: the adult's menu stays in English, and in the
+# Fundamental account it opens a terminal. Remove that copy from every
+# person's home and from the shared accounts' lab templates, but only when it
+# holds nothing but the stock action.
 STOCK_NAME='<name>Open Terminal Here</name>'
 STOCK_COMMAND='<command>exo-open --working-directory %f --launch TerminalEmulator</command>'
 
-remove_stock_uca() { # home folder
+remove_stock_uca() { # folder [account that owns it]
     dir="$1/.config/Thunar"
     file="$dir/uca.xml"
     # Never follow links the account itself could have made.
     [ ! -L "$1/.config" ] && [ ! -L "$dir" ] && [ ! -L "$file" ] && [ -f "$file" ] || return 0
     [ "$(grep -c '<action>' "$file")" = 1 ] || return 0
     grep -qF "$STOCK_NAME" "$file" && grep -qF "$STOCK_COMMAND" "$file" || return 0
-    rm -f "$file"
+    # In a home, delete as its owner: the account could swap a folder for a
+    # link after the checks above.
+    if [ -n "${2:-}" ]; then
+        runuser -u "$2" -- rm -f -- "$file" || true
+    else
+        rm -f -- "$file"
+    fi
+}
+
+# Accounts of people (UID 1000 to 59999), as "name:home" lines.
+people() {
+    getent passwd | awk -F: '$3 >= 1000 && $3 < 60000 { print $1 ":" $6 }'
+}
+
+# The installers of 0.2 put the adult's account in the "audio" group. With it,
+# a sound program left open in that account (over ssh, or on a text console)
+# holds the sound card, and the login screen's reader and the children's
+# sessions are left with no sound. New installs no longer add it (see the
+# installer's calamares/modules/users.conf). Take it away once, on the
+# upgrade from an older version, and from the administrators only (people in
+# the sudo group); their other groups stay. It applies the next time the
+# account logs in.
+leave_audio() {
+    members=$(getent group audio | cut -d: -f4 | tr ',' ' ')
+    [ -n "$members" ] || return 0
+    people | while IFS=: read -r user _; do
+        case " $members " in *" $user "*) ;; *) continue ;; esac
+        id -nG "$user" 2>/dev/null | tr ' ' '\n' | grep -qx sudo || continue
+        if gpasswd -d "$user" audio >/dev/null 2>&1; then
+            message="a conta $user saiu do grupo audio, para que um programa de som aberto nela não deixe a tela de entrada e as outras contas sem som. Isso vale a partir da próxima vez que a conta entrar."
+        else
+            message="não deu para tirar a conta $user do grupo audio. Para tirar, rode: sudo gpasswd -d $user audio"
+        fi
+        echo "tabula-base: $message"
+        logger -t tabula-base "$message" 2>/dev/null || true
+    done
 }
 
 if [ "$1" = configure ]; then
-    sed -n 's/^USUARIO=//p' /usr/share/tabula/perfis/*.conf 2>/dev/null | sort -u | while read -r user; do
-        home=$(getent passwd "$user" | cut -d: -f6)
+    people | while IFS=: read -r user home; do
         case "$home" in
-            /home/?*) remove_stock_uca "$home" ;;
+            /home/?*) remove_stock_uca "$home" "$user" ;;
         esac
+    done
+    sed -n 's/^USUARIO=//p' /usr/share/tabula/perfis/*.conf 2>/dev/null | sort -u | while read -r user; do
         if [ -d "/var/lib/tabula/modelos/$user" ]; then
             remove_stock_uca "/var/lib/tabula/modelos/$user"
         fi
     done
+
+    if [ -n "${2:-}" ] && dpkg --compare-versions "$2" lt 0.3.0~alpha.1; then
+        leave_audio
+    fi
 fi
 
 #DEBHELPER#
