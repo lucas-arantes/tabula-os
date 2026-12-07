@@ -2,8 +2,9 @@
 
 Needs GTK and a display (xvfb-run in CI); skipped without them. Strings are the
 English msgids: the translations folder is pointed at an empty one before the
-launcher is imported. The screen is taken as 1024 pixels wide (monitor_width,
-and screen_width for the accessibility dialog), whatever the display's real size.
+launcher is imported. The screen is taken as 1024x768 (monitor_width and
+monitor_height, and screen_width for the accessibility dialog), whatever the
+display's real size.
 """
 
 import os
@@ -38,16 +39,17 @@ from tabula_lancador.acessibilidade import FEATURES, State  # noqa: E402
 from tabula_lancador.apps import App, to_accessible_name  # noqa: E402
 from tabula_lancador.dialog import AccessibilityDialog  # noqa: E402
 
-LABELS = ("GCOMPRIS", "TUX PAINT", "PROGRAMAR", "CALCULADORA", "MÚSICA")
+LABELS = ("GCOMPRIS", "TUX PAINT", "PROGRAMAR", "CALCULADORA", "MÚSICA", "LETRAS E NÚMEROS")
 HAS_DYSLEXIA_FONT = bool(
     shutil.which("fc-list") and subprocess.run(["fc-list", "OpenDyslexic"], capture_output=True, text=True).stdout
 )
 
 
 def make_apps(count: int) -> list[App]:
+    labels = [*LABELS, *(f"JOGO {n}" for n in range(len(LABELS) + 1, count + 1))]
     return [
         App(f"app{i}.desktop", label, None, ["true"], to_accessible_name(label, None, ""), f"Description {i}")
-        for i, label in enumerate(LABELS[:count])
+        for i, label in enumerate(labels[:count])
     ]
 
 
@@ -102,6 +104,7 @@ def fake_a11y(monkeypatch):
     """tabula-acessibilidade installed, with every feature; nothing runs for real."""
     record = {"spawned": [], "saved": [], "revoked": 0, "save_answer": True, "state": State()}
     monkeypatch.setattr(window, "monitor_width", lambda: 1024)
+    monkeypatch.setattr(window, "monitor_height", lambda: 768)
     monkeypatch.setattr(dialog, "screen_width", lambda widget: 1024)
     monkeypatch.setattr(acessibilidade, "available", lambda: True)
     monkeypatch.setattr(acessibilidade, "installed", lambda feature: True)
@@ -266,6 +269,94 @@ def test_fits_a_1024_pixel_screen(make_window, variant, count):
     assert 0 <= top and top + last.get_allocated_height() <= win.get_allocated_height(), f"{count} apps, {variant}"
 
 
+def scrolled_tiles(win) -> float:
+    """How many pixels of the tiles are scrolled out of view."""
+    adjustment = win._scroller.get_vadjustment()
+    return adjustment.get_upper() - adjustment.get_page_size()
+
+
+def show_on_screen(win, monkeypatch, width: int, height: int, state: State) -> None:
+    """The launcher as it would be full screen on a width x height monitor."""
+    monkeypatch.setattr(window, "monitor_width", lambda: width)
+    monkeypatch.setattr(window, "monitor_height", lambda: height)
+    win.apply_state(state)
+    win.resize(width, height)
+    settle(0.1)
+    assert (win.get_allocated_width(), win.get_allocated_height()) == (width, height)
+
+
+SHRINK_STATES = {
+    "large": State(large_text=True),
+    "dyslexia": State(dyslexia=True),
+    "large+dyslexia": State(large_text=True, dyslexia=True),
+    "all": State(contrast=True, large_text=True, dyslexia=True),
+}
+
+
+@pytest.mark.parametrize("variant", SHRINK_STATES)
+@pytest.mark.parametrize("count", [5, 6])
+@pytest.mark.parametrize("width, height", [(1024, 768), (1280, 800)])
+def test_tiles_shrink_to_fit_without_scrolling(make_window, monkeypatch, variant, count, width, height):
+    """Five or six apps with larger text and the dyslexia font: every tile on screen, nothing scrolls."""
+    if "dyslexia" in variant or variant == "all":
+        if not HAS_DYSLEXIA_FONT:
+            pytest.skip("OpenDyslexic is not installed")
+    win = make_window(count)
+    show_on_screen(win, monkeypatch, width, height, SHRINK_STATES[variant])
+    case = f"{count} apps, {variant}, {width}x{height}"
+    assert scrolled_tiles(win) == 0, case
+    assert win.get_preferred_width()[0] <= width, case
+    tiles = tiles_in_order(win)
+    for tile in tiles:
+        x, y = tile.translate_coordinates(win, 0, 0)
+        assert 0 <= x and x + tile.get_allocated_width() <= width, case
+        assert 0 <= y and y + tile.get_allocated_height() <= height, case
+    # Still big enough for small hands and eyes.
+    assert win.tile_scale >= window.MIN_TILE_SCALE, case
+    for tile in tiles:
+        assert min(tile.get_allocated_width(), tile.get_allocated_height()) >= 200, case
+        image, label, _dot = tile.get_child().get_children()
+        assert image.get_pixel_size() >= window.MIN_ICON, case
+        assert label.get_text() and label.get_allocated_height() >= 28, case
+    # An open app's dot does not make them scroll either.
+    for app in win._apps:
+        win._set_open(app.desktop_id, True)
+    settle(0.1)
+    assert scrolled_tiles(win) == 0, case
+    # Same tiles, names and keyboard order as at full size.
+    assert [child.get_name() for child in accessible_children(win._grid)] == [app.accessible_name for app in win._apps]
+    tiles[0].grab_focus()
+    order = [win.get_focus()]
+    for _ in range(count - 1):
+        win.emit("move-focus", Gtk.DirectionType.TAB_FORWARD)
+        order.append(win.get_focus())
+    assert order == tiles, case
+
+
+@pytest.mark.parametrize("width, height", [(1024, 768), (1280, 800)])
+def test_four_apps_keep_their_full_size(make_window, monkeypatch, width, height):
+    win = make_window(4)
+    show_on_screen(win, monkeypatch, width, height, State())
+    assert win.tile_scale == 1.0
+    assert scrolled_tiles(win) == 0
+
+
+def test_too_many_apps_scroll_at_the_smallest_size(make_window, monkeypatch):
+    """Below the smallest size the tiles scroll, still fit across, and the last one can be reached."""
+    if not HAS_DYSLEXIA_FONT:
+        pytest.skip("OpenDyslexic is not installed")
+    win = make_window(16)
+    show_on_screen(win, monkeypatch, 1024, 768, State(large_text=True, dyslexia=True))
+    assert win.tile_scale == window.MIN_TILE_SCALE
+    assert scrolled_tiles(win) > 0
+    assert win.get_preferred_width()[0] <= 1024
+    last = tiles_in_order(win)[-1]
+    last.grab_focus()
+    settle(0.1)
+    top = last.translate_coordinates(win, 0, 0)[1]
+    assert 0 <= top and top + last.get_allocated_height() <= win.get_allocated_height()
+
+
 @pytest.mark.parametrize("variant", VARIANT_STATES)
 def test_dialog_fits_a_768_pixel_screen(application, fake_a11y, monkeypatch, variant):
     if "dyslexia" in variant or variant == "all":
@@ -369,6 +460,8 @@ def test_high_contrast_and_back(make_window):
     assert color(tile, "border-top-color") == "transparent"
 
     win.apply_state(State(contrast=True))
+    # Laid out, the top bar's thicker outlines fit the tiles again (new tiles).
+    settle(0.05)
     tile = quiet_tile(win)
     assert color(win, "background-color") == "#FFFFFF"
     assert color(tile, "background-color") == "#FFFFFF"

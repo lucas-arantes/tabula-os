@@ -49,6 +49,9 @@
  * a visible keyboard focus ring. */
 .tabula-lancador .sair, .tabula-lancador .acessibilidade {
   border: 2px solid @light_border_control;
+  /* No animation: the tiles fit under the top bar, so when larger text
+   * changes its height that height must be final at once. */
+  transition: none;
 }
 
 .tabula-lancador .sair:focus, .tabula-lancador .acessibilidade:focus {

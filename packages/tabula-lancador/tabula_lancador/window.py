@@ -6,7 +6,7 @@ import math
 import os
 import pwd
 
-from gi.repository import Atk, Gdk, GLib, Gtk
+from gi.repository import Atk, Gdk, GLib, Gtk, Pango
 
 from . import acessibilidade, session
 from .apps import App
@@ -14,16 +14,64 @@ from .i18n import _
 from .runner import AppRunner, raise_window_of
 
 MESSAGE_SECONDS = 8
-TILE_SPACING = 48  # grid margin, left and right
+TILE_SPACING = 48  # the grid's margins, left and right or top and bottom
 TILE_MARGIN = 24  # the grid's margin on each side (style.css .grade)
+# A tile's size in style.css (.bloco), and the space between its icon and label.
+TILE_CSS = {"min-width": 216, "min-height": 216, "padding": 20, "margin": 16, "border-radius": 28}
+TILE_BOX_SPACING = 16
+# When the tiles do not fit the screen (many apps, larger text, the dyslexia
+# font) they shrink, icon and label included, but never below this: labels of
+# at least 17 px (21 px with larger text) and icons of at least 64 px. Below
+# that they scroll instead.
+MIN_TILE_SCALE = 0.7
+MIN_ICON = 64  # kids-target-min
 
 
-def columns_for(count: int, tile_width: int, available: int) -> int:
-    """At most the old rule (one row up to 4, else ceil(sqrt) up to 5), and never wider than the screen."""
+def max_columns(count: int) -> int:
+    """The most columns for count tiles: one row up to 4, else ceil(sqrt) up to 5."""
+    if count <= 4:
+        return max(1, count)
+    return min(5, math.ceil(math.sqrt(count)))
+
+
+def tile_layout(
+    count: int, tile_width: int, tile_height: int, width: int, height: int, smallest: float = MIN_TILE_SCALE
+) -> tuple[int, float]:
+    """Columns, and how much to shrink the tiles (1.0: not at all) so that all
+    of them fit in width x height.
+
+    The layout that needs the least shrinking wins; on a tie, the one with
+    more columns. The tiles never shrink below smallest: then they fit
+    across, in as many columns as can, and scroll down.
+    """
     if count <= 0:
-        return 1
-    cap = count if count <= 4 else min(5, math.ceil(math.sqrt(count)))
-    return min(cap, max(1, available // max(1, tile_width)))
+        return 1, 1.0
+    smallest = min(smallest, 1.0)
+
+    def fit(columns: int) -> tuple[float, float]:
+        """The scale at which all tiles fit, and the one at which a row fits across."""
+        rows = math.ceil(count / columns)
+        across = width / (columns * tile_width) if tile_width > 0 else math.inf
+        down = height / (rows * tile_height) if tile_height > 0 else math.inf
+        return min(1.0, across, down), min(1.0, across)
+
+    best_columns, best = 1, -1.0
+    for columns in range(max_columns(count), 0, -1):
+        scale = fit(columns)[0]
+        if scale > best:
+            best_columns, best = columns, scale
+    if best >= smallest:
+        return best_columns, best
+    across = next((c for c in range(max_columns(count), 0, -1) if fit(c)[1] >= smallest), 1)
+    return across, smallest
+
+
+def tile_style(scale: float) -> Gtk.CssProvider:
+    """A tile's size (TILE_CSS) times scale, for that tile's own style."""
+    rules = " ".join(f"{name}: {round(size * scale)}px;" for name, size in TILE_CSS.items())
+    provider = Gtk.CssProvider()
+    provider.load_from_data(f".bloco {{ {rules} }}".encode())
+    return provider
 
 
 def _primary_monitor() -> Gdk.Monitor | None:
@@ -37,6 +85,12 @@ def monitor_width() -> int:
     """The primary monitor's width in pixels (1024 when unknown)."""
     monitor = _primary_monitor()
     return monitor.get_geometry().width if monitor is not None else 1024
+
+
+def monitor_height() -> int:
+    """The primary monitor's height in pixels (768 when unknown)."""
+    monitor = _primary_monitor()
+    return monitor.get_geometry().height if monitor is not None else 768
 
 
 def docks() -> list[Gdk.Rectangle]:
@@ -127,6 +181,11 @@ class LauncherWindow(Gtk.ApplicationWindow):
         self._tiles: dict[str, Gtk.Button] = {}
         self._open: set[str] = set()
         self._grid: Gtk.Grid | None = None
+        # How much the tiles shrank to fit the screen, and the top bar's
+        # height they were fitted under (rebuild_grid).
+        self.tile_scale = 1.0
+        self._fit_bar_height = 0
+        self._refit = 0
         self._runner = AppRunner(on_exit=self._app_exited)
         self._message_timeout = 0
         self.notice: Notice | None = None
@@ -138,15 +197,17 @@ class LauncherWindow(Gtk.ApplicationWindow):
         else:
             self.set_default_size(1024, 700)
         self.connect("delete-event", self._on_delete)
-        self.connect("destroy", self._destroy_notice)
+        self.connect("destroy", self._on_destroy)
 
         root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         self._top_bar = self._build_top_bar()
+        self._top_bar.connect("size-allocate", self._top_bar_allocated)
         root.pack_start(self._top_bar, False, False, 0)
         self._holder = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
-        # Many apps, or large text with the dyslexia font, can make the tiles
-        # taller than a 768-pixel screen: then they scroll, and tabbing to a
-        # tile below the fold brings it into view (_show_focused_tile).
+        # The tiles shrink to fit the screen (rebuild_grid). Only when they
+        # would have to shrink below MIN_TILE_SCALE (many apps) do they
+        # scroll, and tabbing to a tile below the fold brings it into view
+        # (_show_focused_tile).
         self._scroller = Gtk.ScrolledWindow(can_focus=False)
         self._scroller.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
         self._scroller.add(self._holder)
@@ -158,6 +219,8 @@ class LauncherWindow(Gtk.ApplicationWindow):
         overlay.add(root)
         overlay.add_overlay(self._build_message_area())
         self.add(overlay)
+        # Shown now, so rebuild_grid can measure its height.
+        self._top_bar.show_all()
         self.rebuild_grid()
 
     # Layout
@@ -191,8 +254,14 @@ class LauncherWindow(Gtk.ApplicationWindow):
         bar.pack_end(self.exit_button, False, False, 0)
         return bar
 
-    def rebuild_grid(self) -> None:
-        """(Re)builds the tiles, for example after the text size changed."""
+    def rebuild_grid(self, bar_height: int | None = None) -> None:
+        """(Re)builds the tiles, for example after the text size changed.
+
+        bar_height: the top bar's height, when known better than by asking it.
+        """
+        if bar_height is None:
+            bar_height = self._top_bar.get_preferred_height()[1]
+        self._fit_bar_height = bar_height
         focused = next((i for i, tile in self._tiles.items() if tile.has_focus()), None)
         if self._grid is not None:
             self._grid.destroy()
@@ -211,18 +280,22 @@ class LauncherWindow(Gtk.ApplicationWindow):
             grid.attach(empty, 0, 0, 1, 1)
             grid.show_all()
             return
-        tiles = [self._build_tile(app) for app in self._apps]
-        # GtkGrid lists its children newest first, and the screen reader reads
-        # them in that order; attaching the last tile first keeps it the same
-        # as the screen.
-        for index in reversed(range(len(tiles))):
-            grid.attach(tiles[index], index, 0, 1, 1)
-        # Measured inside the window, so the launcher's CSS (margins included)
-        # applies, and shown, since hidden children have no size; then placed
-        # in rows.
-        grid.show_all()
-        width = max(tile.get_preferred_width()[1] for tile in tiles)
-        columns = columns_for(len(tiles), width, monitor_width() - TILE_SPACING)
+        # The room for the tiles: the screen less the top bar and the grid's
+        # margins. Tiles a little too big are built again smaller (the size
+        # of their text depends on the fonts, so they are measured each
+        # time); the last try shrinks no more.
+        room_width = monitor_width() - TILE_SPACING
+        room_height = monitor_height() - bar_height - TILE_SPACING
+        scale = 1.0
+        for tries_left in reversed(range(4)):
+            tiles = self._fill_grid(scale)
+            width, height = self._tile_size(tiles)
+            smallest = MIN_TILE_SCALE / scale if tries_left else 1.0
+            columns, factor = tile_layout(len(tiles), width, height, room_width, room_height, smallest)
+            if factor >= 1:
+                break
+            scale = max(MIN_TILE_SCALE, math.floor(scale * factor * 100) / 100)
+        self.tile_scale = scale
         for index, tile in enumerate(tiles):
             grid.child_set_property(tile, "left-attach", index % columns)
             grid.child_set_property(tile, "top-attach", index // columns)
@@ -231,20 +304,73 @@ class LauncherWindow(Gtk.ApplicationWindow):
         if focused in self._tiles:
             self._tiles[focused].grab_focus()
 
-    def _build_tile(self, app: App) -> Gtk.Button:
+    def _top_bar_allocated(self, bar: Gtk.Widget, _allocation: Gdk.Rectangle) -> None:
+        # Right after a restyle (apply_state) GTK still gives the top bar its
+        # old height: its new one is known once it is laid out. If the tiles
+        # were fitted under another height, they are fitted again.
+        if bar.get_allocated_height() != self._fit_bar_height and not self._refit:
+            self._refit = GLib.idle_add(self._refit_tiles)
+
+    def _refit_tiles(self) -> bool:
+        self._refit = 0
+        height = self._top_bar.get_allocated_height()
+        if height != self._fit_bar_height:
+            self.rebuild_grid(bar_height=height)
+        return GLib.SOURCE_REMOVE
+
+    def _fill_grid(self, scale: float) -> list[Gtk.Button]:
+        """Puts a tile for each app in the grid, in one row, at this scale."""
+        for child in self._grid.get_children():
+            child.destroy()
+        self._tiles = {}
+        style = tile_style(scale) if scale < 1 else None
+        tiles = [self._build_tile(app, scale, style) for app in self._apps]
+        # GtkGrid lists its children newest first, and the screen reader reads
+        # them in that order; attaching the last tile first keeps it the same
+        # as the screen.
+        for index in reversed(range(len(tiles))):
+            self._grid.attach(tiles[index], index, 0, 1, 1)
+        self._grid.show_all()
+        return tiles
+
+    def _tile_size(self, tiles: list[Gtk.Button]) -> tuple[int, int]:
+        """The size every tile takes in the grid, margins included.
+
+        Measured inside the window, so the launcher's CSS applies, and shown,
+        since hidden children have no size. The dot of an open app is
+        counted, so opening one never makes the tiles scroll.
+        """
+        for tile in tiles:
+            tile.indicator.show()
+        width = max(tile.get_preferred_width()[1] for tile in tiles)
+        height = max(tile.get_preferred_height_for_width(width)[1] for tile in tiles)
+        for tile in tiles:
+            tile.indicator.hide()
+        return width, height
+
+    def _build_tile(self, app: App, scale: float = 1.0, style: Gtk.CssProvider | None = None) -> Gtk.Button:
         button = Gtk.Button()
         button.get_style_context().add_class("bloco")
-        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=16)
+        if style is not None:
+            # Above the accessibility layers (main.apply_variants).
+            button.get_style_context().add_provider(style, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 2)
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=round(TILE_BOX_SPACING * scale))
         image = Gtk.Image()
         if app.icon is not None:
             image.set_from_gicon(app.icon, Gtk.IconSize.DIALOG)
         else:
             image.set_from_icon_name("application-x-executable", Gtk.IconSize.DIALOG)
-        image.set_pixel_size(self._icon_size())
+        image.set_pixel_size(max(MIN_ICON, round(self._icon_size() * scale)))
         label = Gtk.Label(label=app.label)
         label.get_style_context().add_class("rotulo")
         label.set_justify(Gtk.Justification.CENTER)
         label.set_line_wrap(True)
+        if scale < 1:
+            # The label's size comes from the CSS (larger with larger text):
+            # scaled from that, whichever it is.
+            attributes = Pango.AttrList()
+            attributes.insert(Pango.attr_scale_new(scale))
+            label.set_attributes(attributes)
         # A dot under the label while the app is open (not color alone).
         indicator = Gtk.Label(label="●")
         indicator.get_style_context().add_class("indicador")
@@ -274,10 +400,8 @@ class LauncherWindow(Gtk.ApplicationWindow):
         return self._revealer
 
     def _icon_size(self) -> int:
-        monitor = _primary_monitor()
-        height = monitor.get_geometry().height if monitor is not None else 768
-        # kids-tile-icon: 112 px; a little smaller on 1024x768 and older screens.
-        return 112 if height >= 720 else 96
+        # kids-tile-icon: 112 px; a little smaller on screens under 720 px tall.
+        return 112 if monitor_height() >= 720 else 96
 
     def _show_focused_tile(self, _grid: Gtk.Grid, tile: Gtk.Widget | None) -> None:
         if tile is None:
@@ -431,7 +555,10 @@ class LauncherWindow(Gtk.ApplicationWindow):
         self._message_timeout = 0
         return GLib.SOURCE_REMOVE
 
-    def _destroy_notice(self, *_args) -> None:
+    def _on_destroy(self, *_args) -> None:
+        if self._refit:
+            GLib.source_remove(self._refit)
+            self._refit = 0
         if self.notice is not None:
             self.notice.destroy()
             self.notice = None
