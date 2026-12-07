@@ -350,6 +350,12 @@ def instalar_pacote(i: dict) -> None:
         apt(["update"])
     except Recusado as e:
         raise Recusado("Não foi possível consultar a lista de programas. Confira a internet e tente de novo.") from e
+    politica = subprocess.run(["apt-cache", "policy", i["pacote"]], capture_output=True, text=True, check=False)
+    if not re.search(r"^\s*Candidate: (?!\(none\))\S", politica.stdout, re.M):
+        raise Recusado(
+            "Este grupo de programas ainda não está no repositório do Tabula. "
+            "Ele chega com a próxima atualização do Tabula."
+        )
     simulacao = subprocess.run(
         ["apt-get", "-s", "-o", "Debug::NoLocking=1", "install", "--no-install-recommends", i["pacote"]],
         capture_output=True,

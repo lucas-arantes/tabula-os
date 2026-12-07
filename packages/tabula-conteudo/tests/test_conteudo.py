@@ -229,3 +229,25 @@ def test_argumentos(tc, capsys):
     assert tc.main(["instalar", "wikipedia", "--de"]) == 1
     assert tc.main(["apagar", "wikipedia"]) == 1
     capsys.readouterr()
+
+
+def test_pacote_ainda_fora_do_repositorio(tc, monkeypatch):
+    """A tabula-extras group the repository does not have yet: a plain refusal, nothing installed."""
+    chamadas = []
+
+    class Resultado:
+        def __init__(self, saida):
+            self.stdout, self.returncode = saida, 0
+
+    def rodar(argv, **_kw):
+        chamadas.append(argv)
+        if argv[:2] == ["apt-cache", "policy"]:
+            return Resultado("tabula-extras-criar:\n  Installed: (none)\n  Candidate: (none)\n")
+        return Resultado("")
+
+    monkeypatch.setattr(tc.subprocess, "run", rodar)
+    monkeypatch.setattr(tc, "apt", lambda argumentos: chamadas.append(["apt-get", *argumentos]))
+    item = {"id": "programas-criar", "tipo": "pacote", "pacote": "tabula-extras-criar", "tamanho": 1}
+    with pytest.raises(tc.Recusado, match="ainda não está no repositório"):
+        tc.instalar_pacote(item)
+    assert ["apt-get", "install", "--no-install-recommends", "tabula-extras-criar"] not in chamadas
