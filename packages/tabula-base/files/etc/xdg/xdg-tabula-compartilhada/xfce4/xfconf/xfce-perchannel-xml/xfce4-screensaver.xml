@@ -1,11 +1,17 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- Shared accounts have no password: the screen may go dark, but never locks. -->
+<!--
+  Shared accounts have no password: the screen may go dark, but never locks.
+  unlocked="@sudo" locks these settings for everyone outside the sudo group
+  (xfconf ignores the account's own value, and the screensaver settings show
+  the switches greyed out), so a student cannot turn the lock back on and
+  leave the account locked with no password to open it.
+-->
 <channel name="xfce4-screensaver" version="1.0">
   <property name="lock" type="empty">
-    <property name="enabled" type="bool" value="false"/>
+    <property name="enabled" type="bool" value="false" unlocked="@sudo"/>
     <property name="saver-activation" type="empty">
-      <property name="enabled" type="bool" value="false"/>
+      <property name="enabled" type="bool" value="false" unlocked="@sudo"/>
     </property>
-    <property name="sleep-activation" type="bool" value="false"/>
+    <property name="sleep-activation" type="bool" value="false" unlocked="@sudo"/>
   </property>
 </channel>

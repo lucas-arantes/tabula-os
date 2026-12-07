@@ -1,0 +1,16 @@
+// Tabula: the shared accounts (children and students) may not keep their
+// programs running after they log out ("loginctl enable-linger"): the lab
+// reset at each login counts on nothing of the last session being left.
+// logind lets an account at the screen turn this on for itself without a
+// password, so it is refused here, before any other rule.
+//
+// The names are the USUARIO lines of /usr/share/tabula/perfis/*.conf
+// (tests/base/contas-compartilhadas.sh checks they match).
+polkit.addRule(function (action, subject) {
+    var contas = ["criancas", "alunos-fundamental", "alunos-medio"];
+    if ((action.id == "org.freedesktop.login1.set-self-linger" ||
+         action.id == "org.freedesktop.login1.set-user-linger") &&
+        contas.indexOf(subject.user) >= 0) {
+        return polkit.Result.NO;
+    }
+});
