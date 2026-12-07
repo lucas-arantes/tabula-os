@@ -1,8 +1,8 @@
 #!/bin/bash
 # Checks everything that can be checked without building: shell scripts,
 # Python, XML and SVG, desktop files, JSON and YAML, the Firefox autoconfig,
-# tabula-tempo, accessibility, the version, the design tokens, the website and
-# the translations. Same checks as CI.
+# tabula-tempo, accessibility, the version, the package build script, the
+# design tokens, the website and the translations. Same checks as CI.
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
 # Messages with accents must print the same in CI containers.
@@ -178,6 +178,9 @@ PY
 
 step "version"
 python3 tools/versao.py --check || fail version
+
+step "build tools"
+bash tests/tools/build-packages.sh || fail "tests/tools/build-packages.sh"
 
 step "design tokens"
 python3 design/gen_tokens.py --check || fail "design tokens"

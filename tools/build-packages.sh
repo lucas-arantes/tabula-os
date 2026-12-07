@@ -4,6 +4,8 @@
 # (podman or docker) on any other host.
 #
 # Usage: tools/build-packages.sh [package-dir-name ...]
+# TABULA_VLIBRAS_CACHE: a folder that holds the VLibras add-on, so the
+# tabula-vlibras build copies it instead of downloading it (also in a container).
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
@@ -16,7 +18,18 @@ if ! command -v dpkg-buildpackage >/dev/null 2>&1 && [ -z "${TABULA_IN_CONTAINER
         echo "error: this needs Debian 13, or podman/docker to run a Debian container" >&2
         exit 1
     fi
-    exec "$engine" run --rm -v "$ROOT:/src:z" -w /src -e TABULA_IN_CONTAINER=1 \
+    # A VLibras cache folder (see packages/tabula-vlibras/obter-vlibras) goes
+    # in read-only, so the container does not download the add-on again.
+    cache=()
+    if [ -n "${TABULA_VLIBRAS_CACHE:-}" ]; then
+        if [ -d "$TABULA_VLIBRAS_CACHE" ]; then
+            cache=(-v "$(cd "$TABULA_VLIBRAS_CACHE" && pwd):/cache/vlibras:ro,z"
+                -e TABULA_VLIBRAS_CACHE=/cache/vlibras)
+        else
+            echo "warning: TABULA_VLIBRAS_CACHE is not a folder ($TABULA_VLIBRAS_CACHE); VLibras will be downloaded" >&2
+        fi
+    fi
+    exec "$engine" run --rm -v "$ROOT:/src:z" -w /src -e TABULA_IN_CONTAINER=1 "${cache[@]}" \
         "$IMAGE" /src/tools/build-packages.sh "$@"
 fi
 
