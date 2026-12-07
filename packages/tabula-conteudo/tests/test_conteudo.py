@@ -120,6 +120,27 @@ def test_catalogo_valido():
         assert set(i["perfis"]) <= {"infantil", "fundamental", "medio", "adulto"}
         assert "infantil" not in i["perfis"], "nothing here is for the Infantil launcher"
         assert i["tamanho"] > 0 and i["nome"] and i["descricao"]
+    por_id = {i["id"]: i for i in itens}
+    # The teacher's group is not offered on a home computer; the Qt/KDE groups warn on little memory.
+    assert por_id["programas-escola"]["modos"] == ["escola"]
+    assert [i["id"] for i in itens if "modos" in i] == ["programas-escola"]
+    assert {i["id"] for i in itens if i.get("pesado")} == {"programas-criar", "programas-ciencias"}
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [{"modos": []}, {"modos": ["sala"]}, {"modos": "escola"}, {"pesado": "sim"}, {"pesado": 1}],
+)
+def test_catalogo_recusa_modos_e_pesado_invalidos(tmp_path, extra):
+    modulo = carregar()
+    item = {"id": "programas-x", "tipo": "pacote", "pacote": "tabula-extras-x", "tamanho": 1, **extra}
+    modulo.CATALOGO = tmp_path / "catalogo.json"
+    modulo.CATALOGO.write_text(json.dumps({"itens": [item]}), encoding="utf-8")
+    with pytest.raises(ValueError):
+        modulo.catalogo()
+    item.update(modos=["casa", "escola"], pesado=False)
+    modulo.CATALOGO.write_text(json.dumps({"itens": [item]}), encoding="utf-8")
+    assert modulo.catalogo() == [item]
 
 
 def test_cada_zim_tem_entrada_no_menu():

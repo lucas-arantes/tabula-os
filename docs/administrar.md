@@ -68,16 +68,18 @@ Leituras e programas que não vêm no Tabula ficam na página **Extras**, que te
 
 - **Leitura**: a Wikipédia em português sem internet, com os artigos mais lidos em versão resumida (cerca de 150 MB). Depois de instalada, ela aparece no menu como **Wikipédia (sem internet)** nas contas do Fundamental e do Médio e na do adulto, e abre no Firefox. O filtro de sites da conta continua valendo. As crianças pequenas não veem a Wikipédia.
 - **Programas**, em grupos:
-  - **Para o professor**: a ajuda do LibreOffice em português, que funciona sem internet, e o Xournal++, para escrever à mão em PDFs.
+  - **Para o professor**: a ajuda do LibreOffice em português, que funciona sem internet, e o Xournal++, para escrever à mão em PDFs. Esse grupo só aparece no modo escola. Num computador em modo casa ele fica fora da lista, a não ser que já esteja instalado: aí ele continua lá, para você poder removê-lo.
   - **Criar**: Audacity para gravar áudio, Drawing para desenhar e MuseScore para partituras.
   - **Programar**: o Geany, um editor de código simples.
   - **Ciências e matemática**: KBruch para frações, Kalzium com a tabela periódica e Step para simular física. Esses aparecem também no menu do Fundamental.
 
 Cada item mostra o tamanho e em quais menus vai aparecer. A barra de andamento acompanha o download. Se a internet cair no meio, o que já veio fica guardado, e clicar em **Instalar** de novo continua de onde parou. **Remover** tira o item do computador, para todas as contas.
 
+Em computadores pequenos, um item pode mostrar um aviso com o motivo, mas continua podendo ser instalado. O aviso de disco aparece quando o espaço livre é menor que o tamanho do item mais 1 GB, uma folga para as bibliotecas que alguns programas trazem e para as atualizações automáticas. O aviso de memória aparece em **Criar** e **Ciências e matemática** quando o computador tem 3 GB de memória ou menos: esses programas trazem bibliotecas grandes (de 400 a 600 MB a mais no disco) e deixam um computador assim mais lento.
+
 A Wikipédia vem dos servidores do Kiwix, e o Tabula confere o arquivo antes de instalar. Numa escola com internet fraca, baixe o arquivo uma vez em outro computador (em [download.kiwix.org](https://download.kiwix.org/zim/wikipedia/), procure o arquivo `wikipedia_pt_top_mini` mais recente) e use **Instalar de um arquivo** em cada computador, a partir de um pendrive. Deixe também no pendrive o arquivo `.sha256` que o Kiwix publica ao lado, para o Tabula conferir o arquivo.
 
-Na primeira vez que a conta do adulto entra com internet, aparece uma janela **Extras recomendados** com essa lista. Ela só aparece uma vez e não instala nada sozinha.
+Na primeira vez que a conta do adulto entra com internet, aparece uma janela **Extras recomendados** com os itens que ainda não estão instalados (no modo casa, sem o grupo Para o professor). Ela só aparece uma vez e não instala nada sozinha.
 
 ## Firefox nas contas das crianças e dos alunos
 
@@ -118,7 +120,7 @@ Para avisar o projeto Tabula de um problema no próprio sistema, mande o arquivo
 
 ## Pelo terminal
 
-As mesmas tarefas funcionam no terminal, com a senha do adulto. Elas servem quando a Central não abre ou para quem prefere comandos.
+As mesmas tarefas funcionam no terminal, com a senha do adulto. Elas servem quando a Central não abre ou para quem prefere comandos. Se a Central estiver aberta, ela mostra a mudança logo em seguida. O `tabula-conteudo listar` mostra todos os extras, inclusive os que a Central esconde no modo casa.
 
 ```bash
 sudo tabula-configurar --listar                # contas existentes

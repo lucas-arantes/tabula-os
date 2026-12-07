@@ -51,6 +51,7 @@ TENTATIVAS = 5
 ID_VALIDO = re.compile(r"^[a-z0-9][a-z0-9-]{0,40}$")
 FAMILIA_VALIDA = re.compile(r"^[a-z0-9_-]+$")
 SHA256_VALIDO = re.compile(r"^[0-9a-f]{64}$")
+MODOS = ["escola", "casa"]
 
 
 class Recusado(Exception):
@@ -74,6 +75,12 @@ def catalogo() -> list[dict]:
             raise ValueError(f"catálogo: item zim inválido {item['id']!r}")
         if item["tipo"] == "pacote" and not re.match(r"^tabula-extras-[a-z0-9-]+$", item["pacote"]):
             raise ValueError(f"catálogo: pacote inválido {item['id']!r}")
+        # Read by the Central only; listar and instalar ignore them. modos: where it is offered.
+        modos = item.get("modos", MODOS)
+        if not isinstance(modos, list) or not modos or not set(modos) <= set(MODOS):
+            raise ValueError(f"catálogo: modos inválidos {item['id']!r}")
+        if not isinstance(item.get("pesado", False), bool):
+            raise ValueError(f"catálogo: pesado inválido {item['id']!r}")
     return itens
 
 

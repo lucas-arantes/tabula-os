@@ -5,7 +5,8 @@ from __future__ import annotations
 import datetime as dt
 import json
 import os
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from pathlib import Path
 
 from gi.repository import Gio, GLib, Gtk, Pango
@@ -23,6 +24,9 @@ LARGURA_LATERAL = 200
 # Pages that exist only in school mode. Veyon stays off on a home computer, so its page and
 # sidebar entry go away there.
 SO_ESCOLA = ("veyon",)
+# How long the watched files must stay quiet before the window follows a change made outside it.
+# A command-line tool often writes a few files in a row, and apt rewrites dpkg's status many times.
+ESPERA_MUDANCA_MS = 700
 
 
 def _rotulo(texto: str, classe: str | None = None, markup: bool = False) -> Gtk.Label:
@@ -74,6 +78,8 @@ class CentralWindow(Gtk.ApplicationWindow):
         raiz: Path = estado.RAIZ,
         *,
         usuario_existe: Callable[[str], bool] = estado.usuario_existe,
+        memoria: Callable[[], int | None] | None = None,
+        espaco_livre: Callable[[], int | None] | None = None,
     ):
         super().__init__(application=application, title=_("School Center"))
         self.get_style_context().add_class("tabula-central")
@@ -89,6 +95,15 @@ class CentralWindow(Gtk.ApplicationWindow):
         self._aba_extras = "conteudos"
         # The Extras page's progress bar while something installs.
         self._progresso: Gtk.ProgressBar | None = None
+        # The memory and free disk readings for the Extras page's warnings (tests pass their own).
+        self._memoria = memoria or (lambda: estado.memoria_total(raiz))
+        self._espaco_livre = espaco_livre or (lambda: estado.espaco_livre(raiz))
+        # Following changes made outside the window (see _vigiar).
+        self._dialogos = 0
+        self._espera: int | None = None
+        self._desatualizadas: set[str] = set()
+        self._marca = estado.marca_vigiados(raiz)
+        self._monitores: list[Gio.FileMonitor] = []
 
         cabecalho = Gtk.HeaderBar(title=_("School Center"), show_close_button=True)
         cabecalho.set_subtitle(_("Settings for the adult who looks after this computer"))
@@ -116,6 +131,7 @@ class CentralWindow(Gtk.ApplicationWindow):
             # recarregar() puts each page in the stack, or not, for this computer's mode.
             self._paginas[nome] = Pagina(titulo, construir)
 
+        self._pilha.connect("notify::visible-child-name", lambda _pilha, _p: self._atualizar_visivel())
         lateral = Gtk.StackSidebar(stack=self._pilha)
         lateral.get_style_context().add_class("lateral")
         # A fixed width: the theme sets the selected row in a heavier weight, so the longest
@@ -131,6 +147,8 @@ class CentralWindow(Gtk.ApplicationWindow):
         raiz_caixa.pack_start(corpo, True, True, 0)
         self.add(raiz_caixa)
         self.recarregar()
+        self._vigiar()
+        self.connect("destroy", lambda _janela: self._parar_de_vigiar())
 
     # State and actions
 
@@ -159,10 +177,95 @@ class CentralWindow(Gtk.ApplicationWindow):
                 self._pilha.remove(pagina)
 
     def recarregar(self) -> None:
+        """Rebuilds every page, after the window's own actions (and when it opens)."""
+        # This covers any change the file monitors are still waiting to show.
+        self._cancelar_espera()
+        self._marca = estado.marca_vigiados(self._raiz)
+        self._desatualizadas.clear()
         self._ajustar_paginas()
         for pagina in self._paginas.values():
             if pagina.get_parent() is not None:
                 pagina.recarregar()
+
+    # Changes made outside the window
+
+    def _vigiar(self) -> None:
+        """Follows the files the pages read, so a change made with a command-line tool
+        (tabula-configurar, tabula-filtro-listas, tabula-tempo-aplicar, tabula-conteudo...) shows
+        while the window is open. A missing file or folder is watched until it appears."""
+        vigiados = [(c, False) for c in estado.VIGIADOS_ARQUIVOS] + [(c, True) for c in estado.VIGIADAS_PASTAS]
+        for relativo, pasta in vigiados:
+            arquivo = Gio.File.new_for_path(str(self._raiz / relativo))
+            try:
+                if pasta:
+                    monitor = arquivo.monitor_directory(Gio.FileMonitorFlags.NONE, None)
+                else:
+                    monitor = arquivo.monitor_file(Gio.FileMonitorFlags.NONE, None)
+            except GLib.Error:
+                continue
+            monitor.connect("changed", self._mudou_por_fora)
+            self._monitores.append(monitor)
+
+    def _parar_de_vigiar(self) -> None:
+        self._cancelar_espera()
+        for monitor in self._monitores:
+            monitor.cancel()
+        self._monitores.clear()
+
+    def _cancelar_espera(self) -> None:
+        if self._espera is not None:
+            GLib.source_remove(self._espera)
+            self._espera = None
+
+    def _mudou_por_fora(self, *_args: object) -> None:
+        """A watched file changed: waits until they stay quiet for a moment."""
+        self._cancelar_espera()
+        self._espera = GLib.timeout_add(ESPERA_MUDANCA_MS, self._fim_da_espera)
+
+    def _fim_da_espera(self) -> bool:
+        # While the window's own action runs, its end rebuilds everything (and cancels this).
+        # While a question is open, its answer acts on the page as it was asked: wait for it.
+        if self._ocupado or self._dialogos:
+            return GLib.SOURCE_CONTINUE
+        self._espera = None
+        self.recarregar_por_fora()
+        return GLib.SOURCE_REMOVE
+
+    def recarregar_por_fora(self) -> None:
+        """Follows a change made outside the window: the page in view now, the others when shown.
+
+        The page in view and the Extras tab stay as they are; a page the new mode no longer has
+        goes away, as after the mode switch. Nothing happens when the watched files are as the
+        window last read them."""
+        marca = estado.marca_vigiados(self._raiz)
+        if marca == self._marca:
+            return
+        self._marca = marca
+        self._ajustar_paginas()
+        visivel = self._pilha.get_visible_child_name()
+        for nome, pagina in self._paginas.items():
+            if pagina.get_parent() is None:
+                continue
+            if nome == visivel:
+                self._desatualizadas.discard(nome)
+                pagina.recarregar()
+            else:
+                self._desatualizadas.add(nome)
+
+    def _atualizar_visivel(self) -> None:
+        """A page shown again after a change made outside the window is rebuilt first."""
+        nome = self._pilha.get_visible_child_name()
+        if nome in self._desatualizadas:
+            self._desatualizadas.discard(nome)
+            self._paginas[nome].recarregar()
+
+    @contextmanager
+    def _dialogo_aberto(self) -> Iterator[None]:
+        self._dialogos += 1
+        try:
+            yield
+        finally:
+            self._dialogos -= 1
 
     def _avisar(self, texto: str, tipo: Gtk.MessageType) -> None:
         self._aviso_texto.set_text(texto)
@@ -180,7 +283,8 @@ class CentralWindow(Gtk.ApplicationWindow):
         dialogo.format_secondary_text(detalhe)
         dialogo.add_buttons(_("Cancel"), Gtk.ResponseType.CANCEL, botao, Gtk.ResponseType.OK)
         dialogo.set_default_response(Gtk.ResponseType.OK)
-        resposta = dialogo.run()
+        with self._dialogo_aberto():
+            resposta = dialogo.run()
         dialogo.destroy()
         return resposta == Gtk.ResponseType.OK
 
@@ -1027,7 +1131,7 @@ class CentralWindow(Gtk.ApplicationWindow):
         caixa.pack_start(lista, False, False, 0)
 
     def _pagina_conteudos(self, caixa: Gtk.Box) -> None:
-        itens = estado.conteudos(self._raiz)
+        itens = estado.conteudos_oferecidos(self._raiz)
         if itens is None:
             caixa.pack_start(_rotulo(_("Extras are not installed on this computer.")), False, False, 0)
             return
@@ -1052,13 +1156,15 @@ class CentralWindow(Gtk.ApplicationWindow):
         caixa.pack_start(seletor, False, False, 0)
         caixa.pack_start(abas, False, False, 0)
         nomes = self._nomes_perfis()
+        memoria, livre = self._memoria(), self._espaco_livre()
         for aba, titulo, tipo in (
             ("conteudos", _("Reading"), "zim"),
             ("programas", _("Programs"), "pacote"),
         ):
             lista = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
             for item in (i for i in itens if i.tipo == tipo):
-                lista.pack_start(self._linha_conteudo(item, nomes, progresso), False, False, 0)
+                avisos = self._avisos_conteudo(item, memoria, livre)
+                lista.pack_start(self._linha_conteudo(item, nomes, progresso, avisos), False, False, 0)
             abas.add_titled(lista, aba, titulo)
         abas.show_all()
         abas.set_visible_child_name(self._aba_extras)
@@ -1073,7 +1179,29 @@ class CentralWindow(Gtk.ApplicationWindow):
         nomes["adulto"] = _("the adult")
         return nomes
 
-    def _linha_conteudo(self, item: estado.Conteudo, nomes: dict[str, str], progresso: Gtk.ProgressBar) -> Gtk.Widget:
+    def _avisos_conteudo(self, item: estado.Conteudo, memoria: int | None, livre: int | None) -> list[str]:
+        """Why an item may not suit this computer, in words. A warning never hides nor blocks it."""
+        textos = []
+        for motivo in estado.avisos_conteudo(item, memoria, livre):
+            if motivo == "disco":
+                textos.append(
+                    _(
+                        "Little free space on the disk ({megas} MB): it may not fit, or leave no room for "
+                        "updates. If you can, free some space before installing."
+                    ).format(megas=(livre or 0) // (1024 * 1024))
+                )
+            else:
+                textos.append(
+                    _(
+                        "This computer has little memory ({gigas} GB), and these programs may make it slow. "
+                        "You can install them anyway."
+                    ).format(gigas=max(1, round((memoria or 0) / 1024**3)))
+                )
+        return textos
+
+    def _linha_conteudo(
+        self, item: estado.Conteudo, nomes: dict[str, str], progresso: Gtk.ProgressBar, avisos: list[str]
+    ) -> Gtk.Widget:
         linha = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
         linha.pack_start(_rotulo(f"<b>{GLib.markup_escape_text(item.nome)}</b>", markup=True), False, False, 0)
         linha.pack_start(_rotulo(item.descricao), False, False, 0)
@@ -1085,6 +1213,8 @@ class CentralWindow(Gtk.ApplicationWindow):
         if item.licenca:
             detalhes.append(_("Licence: {licenca}").format(licenca=item.licenca))
         linha.pack_start(_rotulo(" · ".join(detalhes), "detalhe"), False, False, 0)
+        for aviso in avisos:
+            linha.pack_start(_rotulo(aviso, "alerta"), False, False, 0)
 
         botoes = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
         if item.instalado:
@@ -1129,7 +1259,8 @@ class CentralWindow(Gtk.ApplicationWindow):
         filtro.set_name(_("Kiwix files (.zim)"))
         filtro.add_pattern("*.zim")
         escolha.add_filter(filtro)
-        resposta = escolha.run()
+        with self._dialogo_aberto():
+            resposta = escolha.run()
         caminho = escolha.get_filename()
         escolha.destroy()
         if resposta != Gtk.ResponseType.ACCEPT or not caminho:

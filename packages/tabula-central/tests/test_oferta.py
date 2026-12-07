@@ -59,6 +59,29 @@ def test_not_without_the_extras_package(tmp_path):
     assert oferta.a_oferecer(tmp_path, tmp_path / "casa", {"sudo"}) == []
 
 
+def test_no_teacher_group_on_a_home_computer(tmp_path):
+    """The teacher's group (modos: escola) is offered in school mode only."""
+    professor = {
+        "id": "programas-escola",
+        "tipo": "pacote",
+        "pacote": "tabula-extras-escola",
+        "nome": "Para o professor",
+        "tamanho": 1,
+        "modos": ["escola"],
+    }
+    raiz = sistema(tmp_path / "raiz", wikipedia=True)
+    catalogo = {"itens": [*CATALOGO["itens"], professor]}
+    (raiz / estado.CONTEUDO_CATALOGO).write_text(json.dumps(catalogo), encoding="utf-8")
+    modo = raiz / estado.MODO
+    modo.parent.mkdir(parents=True)
+    for valor, esperado in (
+        ("escola\n", ["programas-criar", "programas-escola"]),
+        ("casa\n", ["programas-criar"]),
+    ):
+        modo.write_text(valor, encoding="utf-8")
+        assert [i.id for i in oferta.a_oferecer(raiz, tmp_path / "casa", {"sudo"})] == esperado
+
+
 def test_waits_for_the_internet_then_gives_up():
     medidas = iter(["none", "limited", "full"])
     esperas = []

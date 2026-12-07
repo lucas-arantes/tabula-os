@@ -11,6 +11,7 @@ import json
 import pwd
 import re
 import shlex
+import shutil
 import unicodedata
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -22,6 +23,7 @@ PERFIS = "usr/share/tabula/perfis"
 MODO = "etc/tabula/modo"
 CONTAS = "etc/tabula/contas"
 LABORATORIO = "etc/tabula/laboratorio"
+FILTRO = "etc/tabula/filtro"
 FILTRO_DESLIGADO = "etc/tabula/filtro/desligado"
 FILTRO_BLOQUEADOS = "etc/tabula/filtro/bloqueados"
 FILTRO_LIBERADOS = "etc/tabula/filtro/liberados"
@@ -47,6 +49,9 @@ TELA_DE_ENTRADA = "run/tabula-acessibilidade/tela-de-entrada"
 VLIBRAS = "usr/share/tabula-vlibras/vlibras.xpi"
 CONTEUDO_CATALOGO = "usr/share/tabula/conteudo/catalogo.json"
 CONTEUDO_ZIM = "var/lib/tabula/conteudo/zim"
+CONTEUDO_ESTADO = "var/lib/tabula/conteudo/estado.json"
+MEMINFO = "proc/meminfo"
+CONTAS_DO_SISTEMA = "etc/passwd"
 # Keep equal to RECURSOS in tabula-acessibilidade-aplicar; also the order the Central shows them.
 RECURSOS = ("leitor", "teclado", "contraste", "texto-grande", "dislexia")
 
@@ -382,6 +387,15 @@ class Conteudo:
     licenca: str
     perfis: tuple[str, ...]
     instalado: bool
+    modos: tuple[str, ...] = ()  # the modes it is offered in; every mode when empty
+    pesado: bool = False  # pulls in Qt and KDE libraries (programas-criar, programas-ciencias)
+
+    def oferecido(self, modo_atual: str | None) -> bool:
+        """Listed in the Central and the first-login offer in this mode.
+
+        Anything but home mode counts as school mode, as in the shell tools. An installed item is
+        always listed, so the adult can still remove it after a mode change."""
+        return self.instalado or not self.modos or ("casa" if modo_atual == "casa" else "escola") in self.modos
 
 
 def conteudos(raiz: Path = RAIZ) -> list[Conteudo] | None:
@@ -397,6 +411,7 @@ def conteudos(raiz: Path = RAIZ) -> list[Conteudo] | None:
             instalado = (raiz / CONTEUDO_ZIM / f"{item['id']}.zim").is_file()
         else:
             instalado = item.get("pacote", "") in pacotes
+        modos = item.get("modos")
         resultado.append(
             Conteudo(
                 id=item["id"],
@@ -407,9 +422,107 @@ def conteudos(raiz: Path = RAIZ) -> list[Conteudo] | None:
                 licenca=item.get("licenca", ""),
                 perfis=tuple(item.get("perfis", ())),
                 instalado=instalado,
+                modos=tuple(m for m in modos if m in ("escola", "casa")) if isinstance(modos, list) else (),
+                pesado=item.get("pesado") is True,
             )
         )
     return resultado
+
+
+def conteudos_oferecidos(raiz: Path = RAIZ) -> list[Conteudo] | None:
+    """The catalog items this computer's mode lists (see Conteudo.oferecido), or None without
+    tabula-conteudo. `tabula-conteudo listar` still lists them all."""
+    itens = conteudos(raiz)
+    if itens is None:
+        return None
+    modo_atual = modo(raiz)
+    return [i for i in itens if i.oferecido(modo_atual)]
+
+
+# Tabula recommends 4 GB of memory. A 4 GB PC reports some 3.3 to 3.9 GiB as MemTotal (the
+# firmware and the integrated graphics keep a share), so the line is drawn at 3 GiB: 2 and 3 GB
+# PCs get the warning, 4 GB ones do not. It is only for the heavy groups (pesado): their Qt and
+# KDE libraries take memory whenever one of their programs is open, next to Firefox.
+MEMORIA_POUCA = 3 * 1024**3
+# Room an item should leave on the disk. tabula-conteudo itself refuses below the size plus
+# 200 MB; a program group's size counts only its own programs, and on a bare system the heavy
+# groups pull in another 400 to 600 MB of libraries; the automatic updates need room to download
+# too. Below the size plus 1 GB, the Central warns.
+FOLGA_DISCO = 1024**3
+
+
+def memoria_total(raiz: Path = RAIZ) -> int | None:
+    """The computer's memory in bytes (MemTotal), or None when it cannot be read."""
+    try:
+        for linha in (raiz / MEMINFO).read_text(encoding="utf-8", errors="replace").splitlines():
+            if linha.startswith("MemTotal:"):
+                return int(linha.split()[1]) * 1024
+    except (OSError, ValueError, IndexError):
+        pass
+    return None
+
+
+def espaco_livre(raiz: Path = RAIZ) -> int | None:
+    """Free bytes on the disk that holds the system (and /var/lib/tabula), or None."""
+    try:
+        return shutil.disk_usage(raiz).free
+    except OSError:
+        return None
+
+
+def avisos_conteudo(item: Conteudo, memoria: int | None, livre: int | None) -> tuple[str, ...]:
+    """Why an item may not suit this computer: "disco" and/or "memoria".
+
+    A warning only: the item stays listed and can be installed. Nothing for an installed item, nor
+    for a reading that could not be taken (None)."""
+    if item.instalado:
+        return ()
+    avisos = []
+    if livre is not None and livre < item.tamanho + FOLGA_DISCO:
+        avisos.append("disco")
+    if item.pesado and memoria is not None and memoria < MEMORIA_POUCA:
+        avisos.append("memoria")
+    return tuple(avisos)
+
+
+# What the Central reads that the command-line tools change while it is open: tabula-configurar,
+# tabula-filtro-listas, tabula-tempo-aplicar, tabula-acessibilidade-aplicar, tabula-veyon,
+# tabula-conteudo and apt. A folder counts for the files directly in it, not its subfolders.
+VIGIADOS_ARQUIVOS = (
+    MODO,
+    CONTAS,
+    CONTAS_DO_SISTEMA,
+    DPKG_STATUS,
+    CONTEUDO_ESTADO,
+    FONTE_TABULA,
+    CARIMBO_ATUALIZACAO,
+    REINICIO,
+)
+VIGIADAS_PASTAS = (LABORATORIO, FILTRO, FILTRO_SEM_FILTRO, TEMPO, VEYON, ACESSIBILIDADE, CONTEUDO_ZIM)
+
+
+def _marca(caminho: Path) -> tuple[int, int, int] | None:
+    try:
+        info = caminho.stat()
+    except OSError:
+        return None
+    return info.st_mtime_ns, info.st_size, info.st_ino
+
+
+def marca_vigiados(raiz: Path = RAIZ) -> tuple:
+    """A fingerprint of the watched files: it changes when one of them is written, made or removed.
+
+    The window compares it before rebuilding, so a change it already showed (its own action, seen
+    late by the file monitor) does not rebuild the page again."""
+    partes: list[tuple] = [(nome, _marca(raiz / nome)) for nome in VIGIADOS_ARQUIVOS]
+    for pasta in VIGIADAS_PASTAS:
+        try:
+            nomes = sorted(p.name for p in (raiz / pasta).iterdir())
+        except OSError:
+            partes.append((pasta, None))
+            continue
+        partes.append((pasta, tuple((nome, _marca(raiz / pasta / nome)) for nome in nomes)))
+    return tuple(partes)
 
 
 def contato(raiz: Path = RAIZ) -> str | None:

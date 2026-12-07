@@ -1,5 +1,6 @@
 import ast
 import datetime as dt
+import json
 import os
 import re
 from pathlib import Path
@@ -637,6 +638,166 @@ def test_report_accessibility_counts_without_names(raiz: Path) -> None:
     ]
     texto = relatorio.gerar(raiz, comandos=False, usuario_existe=existe("criancas", "ana-paula"))
     assert "ana-paula" not in texto and "dislexia" not in texto.lower()
+
+
+# Extras: modes, heavy groups, small computers
+
+# The fields of tabula-conteudo's catalog that matter here (its own tests check the real one;
+# the package builds on its own, without it).
+CATALOGO = {
+    "itens": [
+        {"id": "wikipedia", "tipo": "zim", "nome": "Wikipédia (sem internet)", "tamanho": 152962448},
+        {
+            "id": "programas-escola",
+            "tipo": "pacote",
+            "pacote": "tabula-extras-escola",
+            "tamanho": 47185920,
+            "modos": ["escola"],
+        },
+        {"id": "programas-criar", "tipo": "pacote", "pacote": "tabula-extras-criar", "tamanho": 1, "pesado": True},
+        {"id": "programas-programar", "tipo": "pacote", "pacote": "tabula-extras-programar", "tamanho": 1},
+        {
+            "id": "programas-ciencias",
+            "tipo": "pacote",
+            "pacote": "tabula-extras-ciencias",
+            "tamanho": 1,
+            "pesado": True,
+        },
+    ]
+}
+
+
+def catalogo(raiz: Path, instalados: str = "") -> Path:
+    """The catalog, with these tabula-extras packages installed."""
+    escrever(raiz, estado.CONTEUDO_CATALOGO, json.dumps(CATALOGO))
+    escrever(
+        raiz,
+        estado.DPKG_STATUS,
+        "".join(f"Package: {p}\nStatus: install ok installed\nVersion: 1\n\n" for p in instalados.split()),
+    )
+    return raiz
+
+
+@pytest.mark.parametrize(("modo", "tem_professor"), [("escola\n", True), ("casa\n", False), (None, True)])
+def test_teacher_group_only_offered_in_school_mode(raiz: Path, modo: str | None, tem_professor: bool) -> None:
+    catalogo(raiz)
+    if modo:
+        escrever(raiz, estado.MODO, modo)
+    ids = [i.id for i in estado.conteudos_oferecidos(raiz)]
+    assert ("programas-escola" in ids) == tem_professor
+    assert {"wikipedia", "programas-criar", "programas-programar", "programas-ciencias"} <= set(ids)
+    # tabula-conteudo listar and the report still see the whole catalog.
+    assert "programas-escola" in [i.id for i in estado.conteudos(raiz)]
+
+
+def test_teacher_group_installed_stays_listed_at_home(raiz: Path) -> None:
+    catalogo(raiz, "tabula-extras-escola")
+    escrever(raiz, estado.MODO, "casa\n")
+    (professor,) = [i for i in estado.conteudos_oferecidos(raiz) if i.id == "programas-escola"]
+    assert professor.instalado, "so the adult can remove it"
+
+
+def test_catalog_modes_and_heavy_groups(raiz: Path) -> None:
+    itens = {i.id: i for i in estado.conteudos(catalogo(raiz))}
+    assert itens["programas-escola"].modos == ("escola",)
+    assert itens["wikipedia"].modos == ()
+    assert {i for i, item in itens.items() if item.pesado} == {"programas-criar", "programas-ciencias"}
+    assert estado.conteudos_oferecidos(raiz / "sem-tabula-conteudo") is None
+
+
+def test_odd_catalog_fields_offer_everywhere(raiz: Path) -> None:
+    escrever(
+        raiz,
+        estado.CONTEUDO_CATALOGO,
+        '{"itens": [{"id": "a", "tipo": "pacote", "modos": "escola", "pesado": "sim"},'
+        ' {"id": "b", "tipo": "pacote", "modos": ["sala"]}]}',
+    )
+    escrever(raiz, estado.MODO, "casa\n")
+    itens = estado.conteudos_oferecidos(raiz)
+    assert [(i.id, i.modos, i.pesado) for i in itens] == [("a", (), False), ("b", (), False)]
+
+
+def test_memory_reading(tmp_path: Path) -> None:
+    assert estado.memoria_total(tmp_path) is None
+    escrever(tmp_path, estado.MEMINFO, "MemTotal:        3895400 kB\nMemFree:  1000 kB\n")
+    assert estado.memoria_total(tmp_path) == 3895400 * 1024
+    escrever(tmp_path, estado.MEMINFO, "MemTotal: lots\n")
+    assert estado.memoria_total(tmp_path) is None
+
+
+def test_free_space_reading(tmp_path: Path) -> None:
+    assert isinstance(estado.espaco_livre(tmp_path), int)
+    assert estado.espaco_livre(tmp_path / "nao-existe") is None
+
+
+GB = 1024**3
+
+
+def conteudo(**campos) -> estado.Conteudo:
+    base = dict(
+        id="programas-criar",
+        tipo="pacote",
+        nome="Criar",
+        descricao="",
+        tamanho=60 * 1024**2,
+        licenca="",
+        perfis=(),
+        instalado=False,
+        pesado=True,
+    )
+    return estado.Conteudo(**{**base, **campos})
+
+
+@pytest.mark.parametrize(
+    ("campos", "memoria", "livre", "esperado"),
+    [
+        ({}, 4 * GB, 20 * GB, ()),
+        # A 4 GB PC with integrated graphics reports less than 4 GiB: no warning.
+        ({}, int(3.3 * GB), 20 * GB, ()),
+        ({}, int(2.9 * GB), 20 * GB, ("memoria",)),
+        ({"pesado": False}, 2 * GB, 20 * GB, ()),
+        # The size plus 1 GB must fit.
+        ({}, 8 * GB, GB + 60 * 1024**2, ()),
+        ({}, 8 * GB, GB + 59 * 1024**2, ("disco",)),
+        ({}, 2 * GB, GB, ("disco", "memoria")),
+        # Installed: nothing to warn about; a reading that failed: no warning on it.
+        ({"instalado": True}, 2 * GB, 0, ()),
+        ({}, None, None, ()),
+    ],
+)
+def test_extras_warnings(campos: dict, memoria: int | None, livre: int | None, esperado: tuple) -> None:
+    assert estado.avisos_conteudo(conteudo(**campos), memoria, livre) == esperado
+
+
+def test_watched_files_fingerprint(raiz: Path) -> None:
+    antes = estado.marca_vigiados(raiz)
+    assert estado.marca_vigiados(raiz) == antes
+    escrever(raiz, estado.MODO, "casa\n")
+    depois = estado.marca_vigiados(raiz)
+    assert depois != antes
+    # A file in a watched folder, then its removal.
+    arquivo = escrever(raiz, f"{estado.TEMPO}/criancas", "60\n")
+    com_limite = estado.marca_vigiados(raiz)
+    assert com_limite != depois
+    arquivo.unlink()
+    assert estado.marca_vigiados(raiz) != com_limite
+    # Files the Central does not read do not count.
+    marca = estado.marca_vigiados(raiz)
+    escrever(raiz, "etc/tabula/outra-coisa", "x")
+    escrever(raiz, "var/lib/dpkg/status-old", "x")
+    escrever(raiz, "var/lib/tabula/conteudo/baixando/wikipedia.zim", "x")
+    assert estado.marca_vigiados(raiz) == marca
+
+
+def test_watched_paths_are_what_the_pages_read() -> None:
+    vigiados = set(estado.VIGIADOS_ARQUIVOS) | set(estado.VIGIADAS_PASTAS)
+    for caminho in (estado.MODO, estado.CONTAS, estado.DPKG_STATUS, estado.CONTEUDO_ESTADO, estado.CONTEUDO_ZIM):
+        assert caminho in vigiados
+    # The filter's files are in its folder; the home-mode opt-outs in their own.
+    for arquivo in (estado.FILTRO_DESLIGADO, estado.FILTRO_BLOQUEADOS, estado.FILTRO_LIBERADOS):
+        assert str(Path(arquivo).parent) in vigiados
+    for pasta in (estado.FILTRO_SEM_FILTRO, estado.TEMPO, estado.LABORATORIO, estado.VEYON, estado.ACESSIBILIDADE):
+        assert pasta in estado.VIGIADAS_PASTAS
 
 
 # Translations

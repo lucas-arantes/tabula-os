@@ -548,6 +548,14 @@ msgstr "Aparece no menu de: {quem}"
 msgid "Licence: {licenca}"
 msgstr "Licença: {licenca}"
 
+#, python-brace-format
+msgid "Little free space on the disk ({megas} MB): it may not fit, or leave no room for updates. If you can, free some space before installing."
+msgstr "Pouco espaço livre no disco ({megas} MB): pode não caber, ou faltar espaço para as atualizações. Se puder, libere espaço antes de instalar."
+
+#, python-brace-format
+msgid "This computer has little memory ({gigas} GB), and these programs may make it slow. You can install them anyway."
+msgstr "Este computador tem pouca memória ({gigas} GB), e esses programas podem deixá-lo lento. Você pode instalar mesmo assim."
+
 msgid "Installed."
 msgstr "Instalado."
 

@@ -2,9 +2,10 @@
 
 An autostart entry runs `tabula-central --oferta` in every session except the
 shared accounts'. It shows a short window once per account, when the computer
-is online, listing the extras not installed yet, with nothing chosen. Either
-answer writes a marker in the account's folder, so it never comes back; the
-Central's Extras page stays. Nothing is installed from here.
+is online, listing the extras not installed yet that this computer's mode
+offers, with nothing chosen. Either answer writes a marker in the account's
+folder, so it never comes back; the Central's Extras page stays. Nothing is
+installed from here.
 """
 
 from __future__ import annotations
@@ -52,7 +53,8 @@ def a_oferecer(raiz: Path, casa: Path, grupos: set[str]) -> list[estado.Conteudo
     """The extras to offer this account now, or [] if the offer does not apply."""
     if (raiz / SESSAO_AO_VIVO).exists() or (casa / MARCADOR).exists() or GRUPO_ADMIN not in grupos:
         return []
-    itens = estado.conteudos(raiz)
+    # Only what this mode lists: no teacher's group on a home computer.
+    itens = estado.conteudos_oferecidos(raiz)
     return [i for i in itens or [] if not i.instalado]
 
 

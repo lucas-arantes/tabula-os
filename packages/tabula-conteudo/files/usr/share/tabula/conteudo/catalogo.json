@@ -1,5 +1,5 @@
 {
- "comentario": "Tabula's optional content and programs (tabula-conteudo). zim: Kiwix file pinned with its sha256 from download.kiwix.org; when Kiwix drops it, tabula-conteudo takes the newest edition of the same familia with Kiwix's own sha256. Refresh with tools/atualizar-conteudo.py. pacote: a tabula-extras-* metapackage. tamanho: bytes (download for zim, estimate of the installed size for pacote). perfis: who sees it in the menu.",
+ "comentario": "Tabula's optional content and programs (tabula-conteudo). zim: Kiwix file pinned with its sha256 from download.kiwix.org; when Kiwix drops it, tabula-conteudo takes the newest edition of the same familia with Kiwix's own sha256. Refresh with tools/atualizar-conteudo.py. pacote: a tabula-extras-* metapackage. tamanho: bytes (download for zim, estimate of the installed size for pacote). perfis: who sees it in the menu. modos (optional): the modes whose Central and first-login offer list it, all when absent; once installed it is listed in every mode, to be removed. pesado (optional): pulls in Qt and KDE libraries, so the Central warns on a PC with little memory.",
  "itens": [
   {
    "id": "wikipedia",
@@ -21,7 +21,8 @@
    "nome": "Para o professor",
    "descricao": "Ajuda do LibreOffice em português, que funciona sem internet, e o Xournal++ para escrever à mão em PDFs e apresentações.",
    "tamanho": 47185920,
-   "perfis": ["adulto"]
+   "perfis": ["adulto"],
+   "modos": ["escola"]
   },
   {
    "id": "programas-criar",
@@ -30,7 +31,8 @@
    "nome": "Criar",
    "descricao": "Audacity para gravar e editar áudio, Drawing para desenhar e MuseScore para escrever partituras.",
    "tamanho": 62914560,
-   "perfis": ["medio", "adulto"]
+   "perfis": ["medio", "adulto"],
+   "pesado": true
   },
   {
    "id": "programas-programar",
@@ -48,7 +50,8 @@
    "nome": "Ciências e matemática",
    "descricao": "KBruch para praticar frações, Kalzium com a tabela periódica e Step para simular física.",
    "tamanho": 26214400,
-   "perfis": ["fundamental", "medio", "adulto"]
+   "perfis": ["fundamental", "medio", "adulto"],
+   "pesado": true
   }
  ]
 }

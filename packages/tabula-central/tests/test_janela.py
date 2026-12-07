@@ -89,8 +89,21 @@ def montar(raiz: Path, modo: str, *, listas: bool = True, tempo: bool = True) ->
     return raiz
 
 
-def janela(app: Gtk.Application, raiz: Path, usuarios=CRIADAS) -> CentralWindow:
-    return CentralWindow(app, raiz, usuario_existe=lambda nome: nome in usuarios)
+GB = 1024**3
+MB = 1024**2
+
+
+def janela(
+    app: Gtk.Application, raiz: Path, usuarios=CRIADAS, *, memoria: int | None = 8 * GB, livre: int | None = 100 * GB
+) -> CentralWindow:
+    """The window on a fake system; a roomy computer unless the memory or free disk is given."""
+    return CentralWindow(
+        app,
+        raiz,
+        usuario_existe=lambda nome: nome in usuarios,
+        memoria=lambda: memoria,
+        espaco_livre=lambda: livre,
+    )
 
 
 def widgets(raiz: Gtk.Widget) -> list[Gtk.Widget]:
@@ -925,20 +938,38 @@ CATALOGO = {
             "descricao": "Audacity, Drawing e MuseScore.",
             "tamanho": 62914560,
             "perfis": ["medio", "adulto"],
+            "pesado": True,
+        },
+        {
+            "id": "programas-escola",
+            "tipo": "pacote",
+            "pacote": "tabula-extras-escola",
+            "nome": "Para o professor",
+            "descricao": "Ajuda do LibreOffice e Xournal++.",
+            "tamanho": 47185920,
+            "perfis": ["adulto"],
+            "modos": ["escola"],
         },
     ]
 }
 
 
-def montar_extras(raiz: Path, *, wikipedia: bool = False, criar: bool = False) -> Path:
-    montar(raiz, "escola")
+def montar_extras(
+    raiz: Path, *, wikipedia: bool = False, criar: bool = False, professor: bool = False, modo: str = "escola"
+) -> Path:
+    montar(raiz, modo)
     import json
 
     escrever(raiz, estado.CONTEUDO_CATALOGO, json.dumps(CATALOGO))
     if wikipedia:
         escrever(raiz, f"{estado.CONTEUDO_ZIM}/wikipedia.zim", "zim")
-    if criar:
-        escrever(raiz, estado.DPKG_STATUS, "Package: tabula-extras-criar\nStatus: install ok installed\nVersion: 1\n")
+    pacotes = [p for p, sim in (("tabula-extras-criar", criar), ("tabula-extras-escola", professor)) if sim]
+    if pacotes:
+        escrever(
+            raiz,
+            estado.DPKG_STATUS,
+            "".join(f"Package: {p}\nStatus: install ok installed\nVersion: 1\n\n" for p in pacotes),
+        )
     return raiz
 
 
@@ -981,3 +1012,179 @@ def test_extras_tab_survives_a_rebuild(app, registro, tmp_path: Path) -> None:
     j.recarregar()
     abas = [w for w in Pagina(j, "conteudos").todos if isinstance(w, Gtk.Stack) and w.get_child_by_name("programas")]
     assert abas[0].get_visible_child_name() == "programas"
+
+
+def aba_extras(j: CentralWindow) -> Gtk.Stack:
+    (abas,) = [w for w in Pagina(j, "conteudos").todos if isinstance(w, Gtk.Stack) and w.get_child_by_name("programas")]
+    return abas
+
+
+def alertas(j: CentralWindow) -> list[str]:
+    return [
+        w.get_text()
+        for w in Pagina(j, "conteudos").todos
+        if type(w) is Gtk.Label and w.get_style_context().has_class("alerta")
+    ]
+
+
+@pytest.mark.parametrize(("modo", "mostra"), [("escola", True), ("casa", False)])
+def test_teacher_group_only_in_school_mode(app, registro, tmp_path: Path, modo: str, mostra: bool) -> None:
+    j = janela(app, montar_extras(tmp_path, modo=modo))
+    pagina = Pagina(j, "conteudos")
+    assert pagina.tem_texto("Para o professor") == mostra
+    assert pagina.tem_texto("Criar") and pagina.tem_texto("Wikipédia (sem internet)")
+    j.destroy()
+
+
+def test_teacher_group_installed_at_home_can_be_removed(app, registro, tmp_path: Path) -> None:
+    j = janela(app, montar_extras(tmp_path, modo="casa", professor=True))
+    Pagina(j, "conteudos").botao("Remove Para o professor").clicked()
+    assert registro["chamadas"] == [["conteudo", "remover", "programas-escola"]]
+    j.destroy()
+
+
+def test_extras_warn_on_a_small_computer_but_still_install(app, registro, tmp_path: Path) -> None:
+    j = janela(app, montar_extras(tmp_path), memoria=2 * GB, livre=1050 * MB)
+    disco = (
+        "Little free space on the disk (1050 MB): it may not fit, or leave no room for updates. "
+        "If you can, free some space before installing."
+    )
+    memoria = (
+        "This computer has little memory (2 GB), and these programs may make it slow. You can install them anyway."
+    )
+    # Criar (60 MB, heavy) gets both; the Wikipédia (146 MB) and the teacher's group (45 MB) the disk one.
+    assert alertas(j) == [disco, disco, memoria, disco]
+    pagina = Pagina(j, "conteudos")
+    pagina.botao("Install Criar").clicked()
+    pagina.botao("Install Wikipédia (sem internet)").clicked()
+    assert registro["chamadas"] == [["conteudo", "instalar", "programas-criar"], ["conteudo", "instalar", "wikipedia"]]
+    j.destroy()
+
+
+def test_extras_no_warning_on_a_roomy_computer_or_once_installed(app, registro, tmp_path: Path) -> None:
+    j = janela(app, montar_extras(tmp_path))
+    assert alertas(j) == []
+    j.destroy()
+    j = janela(app, montar_extras(tmp_path / "pequeno", wikipedia=True, criar=True), memoria=2 * GB, livre=10 * MB)
+    # Only the teacher's group, not installed, is left to warn about.
+    assert len(alertas(j)) == 1 and alertas(j)[0].startswith("Little free space on the disk (10 MB)")
+    j.destroy()
+
+
+def esperar_que(condicao, segundos: float = 10) -> bool:
+    """Runs the main loop until the condition holds (file monitors and timers), or gives up."""
+    contexto = GLib.MainContext.default()
+    fim = time.monotonic() + segundos
+    while time.monotonic() < fim:
+        while contexto.pending():
+            contexto.iteration(False)
+        if condicao():
+            return True
+        time.sleep(0.02)
+    return condicao()
+
+
+@pytest.fixture
+def espera_curta(monkeypatch: pytest.MonkeyPatch) -> None:
+    from tabula_central import window
+
+    monkeypatch.setattr(window, "ESPERA_MUDANCA_MS", 50)
+
+
+def test_follows_changes_made_outside_the_window(app, registro, espera_curta, tmp_path: Path) -> None:
+    """tabula-filtro-listas and tabula-configurar change files while the window is open."""
+    raiz = montar(tmp_path, "escola")
+    j = janela(app, raiz)
+    j._pilha.set_transition_type(Gtk.StackTransitionType.NONE)
+    j.show_all()
+    j.mostrar_pagina("filtro")
+    desenhar(j)
+
+    escrever(raiz, estado.FILTRO_BLOQUEADOS, "exemplo.com\nnovo.com.br\n")
+    assert esperar_que(lambda: Pagina(j, "filtro").tem_texto("novo.com.br"))
+    assert j._pilha.get_visible_child_name() == "filtro"
+
+    # The mode: the Veyon page goes, the page in view stays, the others follow when shown.
+    escrever(raiz, estado.MODO, "casa\n")
+    assert esperar_que(lambda: "veyon" not in j.paginas_mostradas())
+    assert j._pilha.get_visible_child_name() == "filtro"
+    assert "contas" in j._desatualizadas
+    j.mostrar_pagina("contas")
+    (casa,) = [w for w in Pagina(j, "contas").todos if isinstance(w, Gtk.RadioButton) and w.get_label() == "Home"]
+    assert casa.get_active()
+    assert "contas" not in j._desatualizadas
+    assert registro["chamadas"] == []
+    j.destroy()
+
+
+def test_follows_an_extra_installed_outside_keeping_the_tab(app, registro, espera_curta, tmp_path: Path) -> None:
+    """tabula-conteudo instalar, run in a terminal, then the mode set to home with tabula-configurar."""
+    raiz = montar_extras(tmp_path)
+    j = janela(app, raiz)
+    j._pilha.set_transition_type(Gtk.StackTransitionType.NONE)
+    j.show_all()
+    j.mostrar_pagina("conteudos")
+    aba_extras(j).set_visible_child_name("programas")
+    desenhar(j)
+
+    escrever(raiz, estado.DPKG_STATUS, "Package: tabula-extras-criar\nStatus: install ok installed\nVersion: 1\n")
+    assert esperar_que(lambda: Pagina(j, "conteudos").botoes("Remove Criar"))
+    assert aba_extras(j).get_visible_child_name() == "programas"
+
+    escrever(raiz, estado.MODO, "casa\n")
+    assert esperar_que(lambda: not Pagina(j, "conteudos").tem_texto("Para o professor"))
+    assert j._pilha.get_visible_child_name() == "conteudos"
+    assert aba_extras(j).get_visible_child_name() == "programas"
+    j.destroy()
+
+
+@pytest.mark.parametrize("motivo", ["acao", "pergunta"])
+def test_change_outside_waits_for_the_window_s_own_action(
+    app, registro, espera_curta, tmp_path: Path, motivo: str
+) -> None:
+    """An action running or a question open: the page is not rebuilt under it."""
+    raiz = montar(tmp_path, "escola")
+    j = janela(app, raiz)
+    j.show_all()
+    j.mostrar_pagina("filtro")
+    if motivo == "acao":
+        j._ocupado = True
+    else:
+        j._dialogos = 1
+    escrever(raiz, estado.FILTRO_BLOQUEADOS, "novo.com.br\n")
+    j._mudou_por_fora()
+    assert not esperar_que(lambda: Pagina(j, "filtro").tem_texto("novo.com.br"), 0.5)
+    assert j._espera is not None, "still waiting"
+    if motivo == "acao":
+        # The action's end rebuilds every page, which covers the change.
+        j._ocupado = False
+        j.recarregar()
+        assert j._espera is None
+    else:
+        j._dialogos = 0
+    assert esperar_que(lambda: Pagina(j, "filtro").tem_texto("novo.com.br"))
+    j.destroy()
+
+
+def test_nothing_rebuilt_when_the_files_are_as_shown(app, registro, tmp_path: Path) -> None:
+    """The window's own change, seen late by the monitors, does not rebuild the page again."""
+    raiz = montar(tmp_path, "escola")
+    j = janela(app, raiz)
+    j.mostrar_pagina("filtro")
+    antes = Pagina(j, "filtro").todos
+    j.recarregar_por_fora()
+    assert Pagina(j, "filtro").todos == antes
+    escrever(raiz, estado.FILTRO_BLOQUEADOS, "novo.com.br\n")
+    j.recarregar_por_fora()
+    assert Pagina(j, "filtro").todos != antes
+    j.destroy()
+
+
+def test_monitors_stop_with_the_window(app, registro, tmp_path: Path) -> None:
+    j = janela(app, montar(tmp_path, "escola"))
+    monitores = list(j._monitores)
+    assert len(monitores) == len(estado.VIGIADOS_ARQUIVOS) + len(estado.VIGIADAS_PASTAS)
+    j._mudou_por_fora()
+    j.destroy()
+    assert all(m.is_cancelled() for m in monitores)
+    assert j._espera is None
