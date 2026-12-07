@@ -117,8 +117,9 @@ sh packages/tabula-tempo/tests/traducao.sh || fail "tabula-tempo translation"
 sh packages/tabula-tempo/tests/aplicar.sh || fail "tabula-tempo-aplicar"
 sh packages/tabula-tempo/tests/cliente.sh || fail "tabula-tempo cliente"
 
-step "accessibility (tabula-acessibilidade, launcher, kid apps)"
-for t in packages/tabula-acessibilidade/tests/*.sh packages/tabula-lancador/tests/*.sh tests/infantil/*.sh; do
+step "accessibility (tabula-acessibilidade, installer, launcher, kid apps)"
+for t in packages/tabula-acessibilidade/tests/*.sh packages/tabula-instalador/tests/acessibilidade.sh \
+    packages/tabula-lancador/tests/*.sh tests/infantil/*.sh; do
     [ -f "$t" ] || continue
     sh "$t" || fail "$t"
 done

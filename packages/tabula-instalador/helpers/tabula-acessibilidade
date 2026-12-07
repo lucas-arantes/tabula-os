@@ -4,9 +4,13 @@
 # login screen's choice): the screen reader if Orca ran while installing or
 # the boot entry asked for it; the on-screen keyboard and high contrast only
 # when the boot entry asked for them. Never replaces a choice already made.
+# Test hook: TABULA_INSTALADOR_RAIZ (a fake live system): tabula-common and
+# the kernel command line are read from there.
 set -e
-. /usr/share/calamares/helpers/tabula-common
-pedidos=$(tr ' ' '\n' </proc/cmdline | sed -n 's/^tabula\.acessibilidade=//p' | tr ',' '\n')
+RAIZ=${TABULA_INSTALADOR_RAIZ:-}
+# shellcheck source=/dev/null
+. "$RAIZ/usr/share/calamares/helpers/tabula-common"
+pedidos=$(tr ' ' '\n' <"$RAIZ/proc/cmdline" | sed -n 's/^tabula\.acessibilidade=//p' | tr ',' '\n')
 pede() { printf '%s\n' "$pedidos" | grep -qx "$1"; }
 chaves=
 if pede leitor || pgrep -x orca >/dev/null 2>&1; then chaves="${chaves}screen-reader=true\n"; fi
