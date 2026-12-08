@@ -437,6 +437,9 @@ def test_dialog_fits_above_a_keyboard_turned_on(application, fake_a11y, monkeypa
     for widget in (dlg.footer, dlg.close_button):
         bottom = widget.translate_coordinates(dlg, 0, 0)[1] + widget.get_allocated_height()
         assert bottom <= dlg.get_allocated_height()
+    # And the dialog moved up with them, above the keyboard.
+    place = frame(dlg)
+    assert place.y >= 0 and place.y + place.height <= 563
     dlg.destroy()
     parent.destroy()
     settle()
@@ -789,6 +792,126 @@ def test_tiles_fitted_again_back_in_front(make_window, monkeypatch):
     win._on_window_state(win, event.window_state)
     settle(0.1)
     assert tile_bottoms(win) <= 768 - 205 and scrolled_tiles(win) == 0
+
+
+def frame(dlg) -> Gdk.Rectangle:
+    """Where the dialog would be on the screen with its title bar.
+
+    Xvfb has no window manager: the dialog's top is where the title bar
+    would start, and the window manager would put the dialog under it.
+    """
+    place = dlg.get_window().get_frame_extents()
+    place.height += dialog.TITLE_BAR
+    return place
+
+
+def bottom_on_screen(widget: Gtk.Widget) -> int:
+    """Where the widget's bottom edge would be on the screen, under a title bar."""
+    top = widget.get_window().get_origin()[2] + widget.translate_coordinates(widget.get_toplevel(), 0, 0)[1]
+    return top + dialog.TITLE_BAR + widget.get_allocated_height()
+
+
+def on_a_1280x800_screen(monkeypatch) -> None:
+    """The dialog's screen is 1280x800, like the VM's, whatever Xvfb's size."""
+    monkeypatch.setattr(dialog, "_work_area", lambda widget: rect(0, 0, 1280, 800))
+    monkeypatch.setattr(dialog, "screen_width", lambda widget: 1280)
+
+
+def assert_centred(dlg, room_height: int) -> None:
+    """In the middle of the room, across the screen and down, title bar included, all of it in view."""
+    place = frame(dlg)
+    assert abs(place.x + place.width / 2 - 1280 / 2) <= 1, (place.x, place.width)
+    assert abs(place.y - (room_height - place.y - place.height)) <= 1, (place.y, place.height)
+    assert place.x >= 0 and place.x + place.width <= 1280
+    assert place.y >= 0 and place.y + place.height <= room_height
+
+
+@pytest.mark.parametrize("state", [State(), State(large_text=True)], ids=["normal", "large"])
+def test_dialog_moves_above_a_keyboard_docked_while_open(make_window, fake_a11y, monkeypatch, state):
+    """Onboard docks while the dialog is open: the dialog moves up, and Close is above the keyboard.
+
+    Seen on a 1280x800 VM: the dialog stayed where it was, Close under the
+    keyboard. Here Onboard docks without the dialog's switch (its timer does
+    not run): the launcher's dock watcher tells the dialog.
+    """
+    screen, keyboard, docked = watch_fake_docks(monkeypatch)
+    on_a_1280x800_screen(monkeypatch)
+    main.apply_variants(state)
+    fake_a11y["state"] = state
+    win = make_window(3)
+    win.a11y_button.clicked()
+    settle(0.2)
+    dlg = find_dialog()
+    assert win.a11y_dialog is dlg
+    assert_centred(dlg, 800)
+    assert frame(dlg).y + frame(dlg).height > 595, "the test needs a dialog that reaches under the keyboard"
+    moves = []
+    move = dlg.move
+    monkeypatch.setattr(dlg, "move", lambda x, y: moves.append((x, y)) or move(x, y))
+
+    docked.append(rect(0, 595, 1280, 205))
+    screen.windows.append(keyboard)
+    screen.emit("window-opened", keyboard)
+    settle(0.2)
+    assert_centred(dlg, 595)
+    assert dlg.close_button.get_mapped() and bottom_on_screen(dlg.close_button) <= 595
+    assert len(moves) == 1
+    # Nothing changed: the dialog stays where it is, whatever asks.
+    keyboard.emit("geometry-changed")
+    dlg.queue_refit()
+    settle(0.2)
+    assert len(moves) == 1
+    # Onboard hidden: back in the middle of the whole screen.
+    docked.clear()
+    screen.windows.remove(keyboard)
+    screen.emit("window-closed", keyboard)
+    settle(0.2)
+    assert_centred(dlg, 800)
+    # Closed: the launcher no longer tells it about docks.
+    dlg.close_button.clicked()
+    settle(0.05)
+    assert win.a11y_dialog is None
+
+
+@pytest.mark.parametrize("feature", ["dislexia", "texto-grande"])
+def test_dialog_stays_centred_when_restyled(make_window, monkeypatch, feature):
+    """A new font makes the dialog wider or narrower: it stays in the middle of the screen.
+
+    Seen on a 1280x800 VM: with the dyslexia font the dialog grew to the
+    right, over the launcher's accessibility button.
+    """
+    if feature == "dislexia" and not HAS_DYSLEXIA_FONT:
+        pytest.skip("OpenDyslexic is not installed")
+    monkeypatch.setattr(window, "docks", lambda: [])
+    on_a_1280x800_screen(monkeypatch)
+    win = make_window(3)
+    win.a11y_button.clicked()
+    settle(0.2)
+    dlg = find_dialog()
+    assert_centred(dlg, 800)
+    before = frame(dlg).width
+
+    dlg.switches[feature].set_active(True)
+    settle(0.3)
+    assert frame(dlg).width != before
+    assert_centred(dlg, 800)
+    dlg.switches[feature].set_active(False)
+    settle(0.3)
+    assert frame(dlg).width == before
+    assert_centred(dlg, 800)
+
+
+@pytest.mark.parametrize(
+    "origin, room, size, place",
+    [
+        ((0, 0), (1280, 800), (872, 476), (204, 142)),
+        ((0, 0), (1280, 595), (872, 476), (204, 39)),  # above a docked Onboard
+        ((100, 30), (1024, 738), (800, 600), (212, 79)),  # a work area that does not start at 0,0
+        ((0, 0), (1024, 563), (1100, 600), (0, 0)),  # bigger than the room: from its top left corner
+    ],
+)
+def test_centred(origin, room, size, place):
+    assert dialog.centred(origin, room, size, title_bar=40) == place
 
 
 @pytest.mark.parametrize(

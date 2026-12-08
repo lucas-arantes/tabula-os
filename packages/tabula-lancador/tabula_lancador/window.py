@@ -235,6 +235,8 @@ class LauncherWindow(Gtk.ApplicationWindow):
         self._refit = 0
         # The libwnck signals the launcher listens to for docks (_watch_docks).
         self._wnck_handlers: list[tuple[object, int]] = []
+        # The accessibility dialog while it is open: it too moves above a dock.
+        self.a11y_dialog = None
         self._runner = AppRunner(on_exit=self._app_exited)
         self._message_timeout = 0
         self.notice: Notice | None = None
@@ -416,11 +418,13 @@ class LauncherWindow(Gtk.ApplicationWindow):
         return tile_layout(len(self._apps), width, height, *room) == (self._fit_columns, 1.0)
 
     def _watch_docks(self) -> None:
-        """Fits the tiles again when a dock (a docked Onboard) comes, goes or changes size.
+        """Fits the tiles, and the accessibility dialog if open, again when a
+        dock (a docked Onboard) comes, goes or changes size.
 
         libwnck tells when windows come and go. Without it (it is optional)
         the tiles are fitted again only when the launcher comes back to the
-        front (_on_window_state).
+        front (_on_window_state), and the dialog only for a while after its
+        keyboard switch (AccessibilityDialog._watch_keyboard).
         """
         screen = _wnck_screen()
         if screen is None:
@@ -433,9 +437,9 @@ class LauncherWindow(Gtk.ApplicationWindow):
     def _wnck_opened(self, _screen, wnck_window) -> None:
         if not _is_dock(wnck_window) or any(o is wnck_window for o, _h in self._wnck_handlers):
             return
-        handler = wnck_window.connect("geometry-changed", self.queue_refit)
+        handler = wnck_window.connect("geometry-changed", self._docks_changed)
         self._wnck_handlers.append((wnck_window, handler))
-        self.queue_refit()
+        self._docks_changed()
 
     def _wnck_closed(self, _screen, wnck_window) -> None:
         if not _is_dock(wnck_window):
@@ -444,7 +448,12 @@ class LauncherWindow(Gtk.ApplicationWindow):
             if source is wnck_window:
                 source.disconnect(handler)
         self._wnck_handlers = [(o, h) for o, h in self._wnck_handlers if o is not wnck_window]
+        self._docks_changed()
+
+    def _docks_changed(self, *_args) -> None:
         self.queue_refit()
+        if self.a11y_dialog is not None:
+            self.a11y_dialog.queue_refit()
 
     def _on_window_state(self, _window, event: Gdk.EventWindowState) -> bool:
         focused = Gdk.WindowState.FOCUSED
@@ -619,9 +628,11 @@ class LauncherWindow(Gtk.ApplicationWindow):
             on_style=self.apply_state,
         )
         dialog.connect("response", self._a11y_closed)
+        self.a11y_dialog = dialog
         dialog.show_all()
 
     def _a11y_closed(self, dialog: Gtk.Dialog, _response: int) -> None:
+        self.a11y_dialog = None
         dialog.destroy()
         acessibilidade.revoke()
         self.present()

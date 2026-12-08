@@ -17,10 +17,9 @@ import gi
 gi.require_version("Pango", "1.0")
 from gi.repository import Gdk, GLib, Gtk, Pango  # noqa: E402
 
-from . import acessibilidade  # noqa: E402
+from . import acessibilidade, window  # noqa: E402
 from .acessibilidade import FEATURES, State  # noqa: E402
 from .i18n import _  # noqa: E402
-from .window import docks, free_bottom  # noqa: E402
 
 # Keep equal to the School Center's accessibility page (tests/acessibilidade
 # checks the titles' translations).
@@ -63,7 +62,9 @@ AROUND_TEXT = 240
 # The note shares its line with Close, which is wider than a switch.
 FOOTER_FEWER_CHARS = 8
 # Onboard starts or stops a moment after its switch: how often and how long
-# the dialog looks for its dock to come or go.
+# the dialog looks for its dock to come or go. The launcher also tells the
+# dialog when a dock comes, goes or changes size, if libwnck is installed
+# (LauncherWindow._docks_changed).
 KEYBOARD_CHECK_MS = 500
 KEYBOARD_CHECKS = 12
 
@@ -85,13 +86,34 @@ def screen_height(widget: Gtk.Widget) -> int:
     It leaves out a docked on-screen keyboard (see free_bottom).
     """
     area = _work_area(widget)
-    return free_bottom(area, docks()) - area.y if area is not None else 768
+    return window.free_bottom(area, window.docks()) - area.y if area is not None else 768
 
 
 def screen_width(widget: Gtk.Widget) -> int:
     """Usable width of the monitor showing the widget (1024 when unknown)."""
     area = _work_area(widget)
     return area.width if area is not None else 1024
+
+
+def screen_origin(widget: Gtk.Widget) -> tuple[int, int]:
+    """Top left corner of the usable part of the monitor showing the widget."""
+    area = _work_area(widget)
+    return (area.x, area.y) if area is not None else (0, 0)
+
+
+def centred(
+    origin: tuple[int, int], room: tuple[int, int], size: tuple[int, int], title_bar: int = TITLE_BAR
+) -> tuple[int, int]:
+    """Where a window's frame goes to be in the middle of the room, title bar included.
+
+    origin and room: the room's top left corner and its width and height.
+    size: the window's width and height, without its title bar. A window
+    bigger than the room starts at its top left corner.
+    """
+    width, height = size
+    x = origin[0] + max(0, (room[0] - width) // 2)
+    y = origin[1] + max(0, (room[1] - title_bar - height) // 2)
+    return x, y
 
 
 def char_width(label: Gtk.Label) -> int:
@@ -121,6 +143,8 @@ class AccessibilityDialog(Gtk.Dialog):
         self._parent = parent
         self._refit_queued = False
         self._room = 0
+        # Where the dialog was last put, and its size then (_place).
+        self._placed: tuple[int, int, int, int] | None = None
         self._state = state
         self._on_style = on_style
         self.switches: dict[str, Gtk.Switch] = {}
@@ -156,7 +180,7 @@ class AccessibilityDialog(Gtk.Dialog):
         self.close_button.connect("clicked", lambda _b: self.response(Gtk.ResponseType.CLOSE))
         # A new text size changes the room the rows have. GTK restyles a
         # little later and in several steps: fit once, after them.
-        self.close_button.connect("style-updated", self._queue_refit)
+        self.close_button.connect("style-updated", self.queue_refit)
         bottom = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=16)
         bottom.get_style_context().add_class("fim")
         bottom.pack_start(self.footer, True, True, 0)
@@ -207,7 +231,11 @@ class AccessibilityDialog(Gtk.Dialog):
         _set_chars(self.footer, chars - FOOTER_FEWER_CHARS)
 
     def _fit_screen(self) -> None:
-        """Caps the rows' height so the whole dialog, title bar included, fits the screen."""
+        """Fits the whole dialog, title bar included, to the screen, and puts it in the middle.
+
+        The rows' height is capped, and they scroll if they must. The screen
+        here leaves out a docked Onboard: the dialog stays above it.
+        """
         self._fit_width()
         self.scroller.set_max_content_height(-1)
         dialog = self.get_preferred_height()[1]
@@ -215,12 +243,30 @@ class AccessibilityDialog(Gtk.Dialog):
         self._room = screen_height(self._parent)
         room = self._room - TITLE_BAR - (dialog - rows)
         self.scroller.set_max_content_height(max(room, 120))
+        width, height = self.get_preferred_width()[1], self.get_preferred_height()[1]
         if self.get_realized():
             # A window GTK has shown keeps its size when its texts get narrower
             # or its rows get less room.
-            self.resize(self.get_preferred_width()[1], self.get_preferred_height()[1])
+            self.resize(width, height)
+        self._place(width, height)
 
-    def _queue_refit(self, *_args) -> None:
+    def _place(self, width: int, height: int) -> None:
+        """Puts a dialog of this size in the middle of the screen, above a docked Onboard.
+
+        Left alone when neither its size nor the room changed, so a dialog an
+        adult moved stays where it is.
+        """
+        room = (screen_width(self._parent), self._room)
+        x, y = centred(screen_origin(self._parent), room, (width, height))
+        if self._placed != (x, y, width, height):
+            self._placed = (x, y, width, height)
+            self.move(x, y)
+
+    def queue_refit(self, *_args) -> None:
+        """Fits the dialog to the screen again soon, after a restyle or when a dock came, went or changed size.
+
+        Once for several calls in a row.
+        """
         if not self._refit_queued:
             self._refit_queued = True
             GLib.idle_add(self._refit)
