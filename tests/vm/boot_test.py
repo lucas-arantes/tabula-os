@@ -96,6 +96,8 @@ SHARED_LOCKS = {
     "network.proxy.ssl",
     "network.proxy.socks",
     "network.proxy.autoconfig_url",
+    "extensions.htmlaboutaddons.recommendations.enabled",
+    "extensions.getAddons.showPane",
 }
 FIREFOX_ADULT = "tabula-autoteste-adulto"
 FIREFOX_EXPECTED = {

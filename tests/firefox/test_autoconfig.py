@@ -19,6 +19,7 @@ import threading
 import types
 from html.parser import HTMLParser
 from pathlib import Path
+from urllib.parse import unquote
 
 import pytest
 
@@ -51,8 +52,16 @@ SHARED_LOCKS = {
     "network.proxy.ssl": "",
     "network.proxy.socks": "",
     "network.proxy.autoconfig_url": "",
+    # about:addons offers no add-ons they cannot install: no recommendations
+    # under the extension and theme lists, and no Recommendations pane.
+    "extensions.htmlaboutaddons.recommendations.enabled": False,
+    "extensions.getAddons.showPane": False,
 }
 HOMEPAGE = "browser.startup.homepage"
+# The user style sheet that hides about:addons's search box for
+# addons.mozilla.org (no pref hides it), as tabula.cfg registers it.
+ADDONS_SHEET = '@-moz-document url-prefix("about:addons") { .main-search { visibility: hidden !important; } }'
+USER_SHEET = 1  # nsIStyleSheetService.USER_SHEET
 # Every account, outside the shared-account branch: pages follow GTK's
 # HighContrast theme (0), while staying a user choice (a default, not locked).
 DEFAULTS = {"browser.display.document_color_use": 0}
@@ -134,15 +143,19 @@ def shared_cases() -> list[tuple[str, str]]:
     return cases
 
 
-def run_cfg(cfg: str, env: dict[str, str], defaults: dict | None = None) -> subprocess.CompletedProcess:
+def run_cfg(
+    cfg: str, env: dict[str, str], defaults: dict | None = None, privilegiado: str | None = None
+) -> subprocess.CompletedProcess:
     entrada = {"cfg": cfg, "env": env, "defaults": all_fragment_prefs() if defaults is None else defaults}
+    if privilegiado:
+        entrada["privilegiado"] = privilegiado
     return subprocess.run(
         ["node", str(HARNESS)], input=json.dumps(entrada), capture_output=True, text=True, timeout=60, check=False
     )
 
 
-def run_ok(env: dict[str, str]) -> dict:
-    proc = run_cfg(CFG.read_text(encoding="ascii"), env)
+def run_ok(env: dict[str, str], privilegiado: str | None = None) -> dict:
+    proc = run_cfg(CFG.read_text(encoding="ascii"), env, privilegiado=privilegiado)
     assert proc.returncode == 0, proc.stderr
     return json.loads(proc.stdout)
 
@@ -156,13 +169,33 @@ def strip_comments(text: str) -> str:
     return "\n".join(line.split("//", 1)[0] for line in text.split("\n"))
 
 
+PRIVILEGED = re.compile(r"\b(Services|Components|ChromeUtils|Cc|Ci|Cu)\b")
+SERVICES_GUARD = 'if (typeof Services == "object") {'
+
+
+def guarded_block(code: str) -> tuple[str, str]:
+    """Splits code into (the block under SERVICES_GUARD, everything else), matching braces."""
+    start = code.index(SERVICES_GUARD) + len(SERVICES_GUARD)
+    depth = 1
+    for end in range(start, len(code)):
+        depth += {"{": 1, "}": -1}.get(code[end], 0)
+        if depth == 0:
+            return code[start:end], code[: code.index(SERVICES_GUARD)] + code[end:]
+    raise AssertionError("the Services block is not closed")
+
+
 def test_cfg_format():
     data = assert_plain_text(CFG)
     assert data.startswith(b"// "), "line 1 must be a // comment: Firefox skips it"
     assert len(data) <= 3072, f"tabula.cfg is {len(data)} bytes; keep it under 3 KiB"
     code = strip_comments(data.decode("ascii"))
-    found = re.findall(r"\b(Services|Components|ChromeUtils|Cc|Ci|Cu)\b", code)
-    assert not found, f"tabula.cfg uses privileged names outside comments: {found}"
+    # Privileged names only under the one guard: with the autoconfig sandbox
+    # they do not exist, and everything else must still run.
+    assert code.count(SERVICES_GUARD) == 1
+    block, rest = guarded_block(code)
+    found = PRIVILEGED.findall(rest)
+    assert not found, f"tabula.cfg uses privileged names outside the Services block: {found}"
+    assert set(PRIVILEGED.findall(block)) <= {"Services", "Cc", "Ci"}
 
 
 def test_enabler():
@@ -272,16 +305,48 @@ def test_shared_account(conta, inicio):
     assert "browser.startup.page" not in out["locked"]
     assert out["user"] == {}
     assert out["defaults"] == DEFAULTS
+    # The autoconfig sandbox has no Services: no style sheet, same locks.
+    assert out["sheets"] == []
+
+
+@needs_node
+@pytest.mark.parametrize(("conta", "inicio"), shared_cases())
+def test_shared_account_addons_sheet(conta, inicio):
+    out = run_ok({"USER": conta}, privilegiado="sim")
+    assert out["threw"] is None
+    assert out["errors"] == []
+    expected = dict(SHARED_LOCKS)
+    if inicio:
+        expected[HOMEPAGE] = inicio
+    assert out["locked"] == expected
+    assert len(out["sheets"]) == 1
+    sheet = out["sheets"][0]
+    assert sheet["type"] == USER_SHEET
+    assert sheet["uri"].startswith("data:text/css,")
+    assert unquote(sheet["uri"].removeprefix("data:text/css,")) == ADDONS_SHEET
+    assert out["defaults"] == DEFAULTS
+
+
+@needs_node
+def test_addons_sheet_failure_keeps_the_locks():
+    # A style sheet service that throws costs only the hidden search box.
+    out = run_ok({"USER": "alunos-medio"}, privilegiado="falha")
+    assert out["threw"] is None
+    assert out["sheets"] == []
+    assert set(out["locked"]) == set(SHARED_LOCKS) | {HOMEPAGE}
+    assert out["defaults"] == DEFAULTS
 
 
 @needs_node
 @pytest.mark.parametrize("env", [{"USER": "professora"}, {}], ids=["adulto", "sem-USER"])
-def test_adult_gets_no_locks(env):
-    out = run_ok(env)
+@pytest.mark.parametrize("privilegiado", [None, "sim"], ids=["sandbox", "esr"])
+def test_adult_gets_no_locks(env, privilegiado):
+    out = run_ok(env, privilegiado=privilegiado)
     assert out["threw"] is None
     assert out["errors"] == []
     assert out["locked"] == {}
     assert out["user"] == {}
+    assert out["sheets"] == []
     assert out["defaults"] == DEFAULTS
 
 

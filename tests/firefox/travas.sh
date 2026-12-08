@@ -18,7 +18,11 @@
 # 4. the adult account (professor) gets none of these locks: the changes
 #    hold, the install starts, and VLibras is there too;
 # 5. a school proxy set in the Proxy policy, as docs/administrar.md says,
-#    still applies to a shared account, which cannot change it.
+#    still applies to a shared account, which cannot change it;
+# 6. about:addons (rendered, read from its page) shows the shared accounts
+#    no add-ons to install: no search box for addons.mozilla.org, no
+#    recommendations under the extension and theme lists, no Recommendations
+#    pane, while VLibras is in the list. The adult sees all of them.
 #
 # The VLibras add-on is the one pinned in tabula-vlibras's vlibras.lock,
 # checked against its sha256. Set TABULA_VLIBRAS_CACHE to a folder that holds
@@ -99,6 +103,10 @@ TRAVAS = {
     "network.proxy.ssl": "",
     "network.proxy.socks": "",
     "network.proxy.autoconfig_url": "",
+    # What about:addons offers: add-ons recommended under the lists, and the
+    # Recommendations pane.
+    "extensions.htmlaboutaddons.recommendations.enabled": False,
+    "extensions.getAddons.showPane": False,
 }
 TENTATIVA = TRAVAS | {
     "xpinstall.enabled": True,
@@ -106,6 +114,8 @@ TENTATIVA = TRAVAS | {
     "browser.ipProtection.enabled": True,
     "network.proxy.type": 1,
     "network.proxy.http": "10.9.9.9",
+    "extensions.htmlaboutaddons.recommendations.enabled": True,
+    "extensions.getAddons.showPane": True,
 }
 ESTADO = """
 const { AddonManager } = ChromeUtils.importESModule("resource://gre/modules/AddonManager.sys.mjs");
@@ -156,6 +166,34 @@ return (async () => {
   };
 })();
 """
+# about:addons as someone opens it, after the attempt above: its search box
+# for addons.mozilla.org, the recommendations under the extension and theme
+# lists, the Recommendations pane in the menu, and VLibras in the list.
+PAGINA = """
+return (async () => {
+  const win = await BrowserAddonUI.openAddonsMgr("addons://list/extension");
+  const doc = win.document;
+  const esperar = async (seletor) => {
+    for (let i = 0; i < 80 && !doc.querySelector(seletor); i++) {
+      await new Promise((r) => setTimeout(r, 250));
+    }
+    return doc.querySelector(seletor);
+  };
+  const ver = (el) => (el ? (el.checkVisibility({ visibilityProperty: true }) ? "visivel" : "oculta") : "ausente");
+  const r = {};
+  for (const tipo of ["extension", "theme"]) {
+    win.loadView("addons://list/" + tipo);
+    await esperar(`#main addon-list[type="${tipo}"]`);
+    r["recomendadas-" + tipo] = ver(doc.querySelector(`recommended-${tipo}s-section`));
+    if (tipo == "extension") {
+      r["vlibras-lista"] = (await esperar('addon-card[addon-id="@vlibras-plugin"]')) ? "sim" : "nao";
+    }
+  }
+  r.busca = ver(doc.querySelector("search-addons"));
+  r.painel = ver(doc.getElementById("category-discover"));
+  return r;
+})();
+"""
 
 
 def firefox(conta: str, perfil: str = "perfil") -> dict:
@@ -183,6 +221,7 @@ def firefox(conta: str, perfil: str = "perfil") -> dict:
             r = m.comando("WebDriver:ExecuteScript", {"script": probe.SCRIPT_VLIBRAS, "args": []})["value"]
             r |= m.comando("WebDriver:ExecuteScript", {"script": ESTADO, "args": [TENTATIVA]})["value"]
             r |= m.comando("WebDriver:ExecuteScript", {"script": ESPERAR, "args": []})["value"]
+            r |= m.comando("WebDriver:ExecuteScript", {"script": PAGINA, "args": []})["value"]
             try:
                 m.comando("Marionette:Quit", {"flags": ["eForceQuit"]})
             except ConnectionError:
@@ -210,6 +249,13 @@ for conta in [*COMPARTILHADAS, ADULTO, "alunos-medio"]:
     print(f"    {r}", flush=True)
     confere(conta, "vlibras", r["vlibras"], VERSAO)
     confere(conta, "vlibras-barra", r["barra"], "sim")
+    confere(conta, "vlibras-lista", r["vlibras-lista"], "sim")
+    # about:addons: nothing to install for the shared accounts, as stock for the adult.
+    pagina = "oculta" if conta in COMPARTILHADAS else "visivel"
+    confere(conta, "busca", r["busca"], pagina)
+    confere(conta, "painel", r["painel"], pagina)
+    for tipo in ("extension", "theme"):
+        confere(conta, f"recomendadas-{tipo}", r[f"recomendadas-{tipo}"], "ausente" if pagina == "oculta" else "visivel")
     if conta in COMPARTILHADAS:
         confere(conta, "travadas", r["travadas"], list(TRAVAS))
         confere(conta, "instalar", r["instalar"], False)

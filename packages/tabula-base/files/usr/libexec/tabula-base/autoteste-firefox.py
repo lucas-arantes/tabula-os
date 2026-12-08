@@ -50,6 +50,8 @@ TRAVAVEIS = [
     "network.proxy.ssl",
     "network.proxy.socks",
     "network.proxy.autoconfig_url",
+    "extensions.htmlaboutaddons.recommendations.enabled",
+    "extensions.getAddons.showPane",
     "browser.startup.homepage",
 ]
 SCRIPT = """
