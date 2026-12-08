@@ -16,6 +16,10 @@ set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 repo=${1:?uso: tools/publicar-apt.sh REPOSITORIO [PACOTES]}
 debs=${2:-$ROOT/out/debs}
+# The script works inside the repository checkout, so a relative PACOTES must
+# be resolved first, or it would point inside tabula-apt and find nothing.
+[ -d "$debs" ] || { echo "erro: pasta de pacotes não encontrada: $debs" >&2; exit 1; }
+debs=$(cd "$debs" && pwd)
 chave=${TABULA_APT_CHAVE:?defina TABULA_APT_CHAVE com a impressão digital da chave de assinatura}
 
 linha=$(python3 "$ROOT/tools/versao.py" --linha)

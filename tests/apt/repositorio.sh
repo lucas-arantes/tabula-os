@@ -79,8 +79,11 @@ mkdir -p "$repo"
 
 step "publish $versao in suite $linha"
 fazer_pacote "$versao" "$work/v1"
-TABULA_APT_CHAVE=$subchave "$ROOT/tools/publicar-apt.sh" "$repo" "$work/v1"
+# A relative package folder, as the APT workflow passes it (out/debs).
+(cd "$work" && TABULA_APT_CHAVE=$subchave "$ROOT/tools/publicar-apt.sh" "$repo" v1)
 [ -s "$repo/dists/$linha/InRelease" ] || fail "no InRelease"
+grep -q '^Package: tabula-repositorio$' "$repo/dists/$linha/main/binary-amd64/Packages" ||
+    fail "the package from a relative folder is not in the index"
 gpgv --keyring "$work/tabula-arquivo.asc" "$repo/dists/$linha/InRelease" 2>/dev/null ||
     gpg --verify "$repo/dists/$linha/InRelease" 2>/dev/null || fail "InRelease signature does not verify"
 

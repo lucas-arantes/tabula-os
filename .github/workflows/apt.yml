@@ -91,6 +91,11 @@ jobs:
           export GIT_SSH_COMMAND="ssh -i $ssh_dir/id_ed25519 -o IdentitiesOnly=yes -o UserKnownHostsFile=$ssh_dir/known_hosts -o StrictHostKeyChecking=yes"
           git clone -q git@github.com:lucas-arantes/tabula-apt.git "$RUNNER_TEMP/tabula-apt"
           tools/publicar-apt.sh "$RUNNER_TEMP/tabula-apt" "$debs"
+          if [ "$INDICE_VAZIO" != true ]; then
+            indice="$RUNNER_TEMP/tabula-apt/dists/$(python3 tools/versao.py --linha)/main/binary-amd64/Packages"
+            grep -q '^Package: tabula-repositorio$' "$indice" ||
+              { echo "::error::The published index has no tabula-repositorio package."; exit 1; }
+          fi
           cd "$RUNNER_TEMP/tabula-apt"
           git add -A
           if git diff --cached --quiet; then
