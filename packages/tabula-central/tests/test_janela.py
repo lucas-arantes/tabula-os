@@ -1479,3 +1479,106 @@ def test_report_folder_survives_a_rebuild(app, registro, tmp_path: Path, monkeyp
     j.recarregar()
     assert escolha().get_active_id() == str(um)
     j.destroy()
+
+
+def teclar(j: CentralWindow, teclas: str) -> None:
+    """Types on the keyboard into the control with the focus, one key at a time."""
+    teclado = j.get_display().get_default_seat().get_keyboard()
+    for tecla in teclas:
+        evento = Gdk.Event.new(Gdk.EventType.KEY_PRESS)
+        evento.window = j.get_window()
+        evento.keyval = Gdk.unicode_to_keyval(ord(tecla))
+        evento.string = tecla
+        evento.length = 1
+        evento.set_device(teclado)
+        j.event(evento)
+
+
+def test_typing_goes_on_where_it_was_after_a_rebuild(app, registro, tmp_path: Path) -> None:
+    """The adult is typing a website when the list changes outside: the next key adds to the address."""
+    raiz = montar(tmp_path, "escola")
+    j = janela(app, raiz)
+    j._pilha.set_transition_type(Gtk.StackTransitionType.NONE)
+    j.show_all()
+    j.mostrar_pagina("filtro")
+    desenhar(j)
+    campo = Pagina(j, "filtro").entrada("Blocked websites")
+    campo.grab_focus_without_selecting()
+    teclar(j, "exemplo.co")
+    assert campo.get_text() == "exemplo.co"
+
+    escrever(raiz, estado.FILTRO_BLOQUEADOS, "novo.com.br\n")
+    j.recarregar_por_fora()
+    campo = Pagina(j, "filtro").entrada("Blocked websites")
+    assert j.get_focus() == campo
+    assert campo.get_selection_bounds() == ()
+    teclar(j, "m")
+    assert campo.get_text() == "exemplo.com"
+    assert j._rascunhos == {"bloquear": "exemplo.com"}
+
+    # The caret in the middle, and a selection made from right to left, stay as they were.
+    campo.set_position(3)
+    escrever(raiz, estado.FILTRO_BLOQUEADOS, "outro.com.br\n")
+    j.recarregar_por_fora()
+    campo = Pagina(j, "filtro").entrada("Blocked websites")
+    assert j.get_focus() == campo
+    teclar(j, "X")
+    assert campo.get_text() == "exeXmplo.com"
+    campo.select_region(11, 3)
+    escrever(raiz, estado.FILTRO_BLOQUEADOS, "mais.com.br\n")
+    j.recarregar_por_fora()
+    campo = Pagina(j, "filtro").entrada("Blocked websites")
+    assert campo.get_selection_bounds() == (3, 11)
+    assert campo.get_position() == 3
+    teclar(j, "a")
+    assert campo.get_text() == "exeam"
+    j.destroy()
+
+
+def test_a_limit_half_typed_is_not_taken_in_by_a_rebuild(app, registro, tmp_path: Path) -> None:
+    """Typing 120 with a rebuild after 12: not 15 (the least), and nothing unsaved before it is done."""
+    raiz = montar(tmp_path, "casa")
+    j = janela(app, raiz)
+    j._pilha.set_transition_type(Gtk.StackTransitionType.NONE)
+    j.show_all()
+    j.mostrar_pagina("tempo")
+    desenhar(j)
+    giro = Pagina(j, "tempo").giros()["Daily limit for Crianças pequenas"]
+    giro.grab_focus_without_selecting()
+    giro.set_text("")
+    teclar(j, "12")
+    assert giro.get_text() == "12"
+
+    escrever(raiz, f"{estado.TEMPO}/alunos-fundamental", "45\n")
+    j.recarregar_por_fora()
+    giro = Pagina(j, "tempo").giros()["Daily limit for Crianças pequenas"]
+    assert j.get_focus() == giro
+    assert giro.get_text() == "12"
+    assert giro.get_selection_bounds() == ()
+    assert j._rascunhos_tempo == {}
+    teclar(j, "0")
+    giro.update()
+    assert giro.get_value_as_int() == 120
+    assert j._rascunhos_tempo == {"criancas": (60, 120)}
+
+    # A whole number is taken in, so it stays as a change not saved, and typing goes on after it.
+    giro.set_text("")
+    teclar(j, "45")
+    escrever(raiz, f"{estado.TEMPO}/alunos-fundamental", "50\n")
+    j.recarregar_por_fora()
+    giro = Pagina(j, "tempo").giros()["Daily limit for Crianças pequenas"]
+    assert j._rascunhos_tempo == {"criancas": (60, 45)}
+    assert (giro.get_text(), giro.get_position(), giro.get_selection_bounds()) == ("45", 2, ())
+    teclar(j, "0")
+    giro.update()
+    assert giro.get_value_as_int() == 450
+
+    # Half typed, but its own saved limit changed meanwhile: the saved one shows.
+    giro.set_text("")
+    teclar(j, "1")
+    escrever(raiz, f"{estado.TEMPO}/criancas", "90\n")
+    j.recarregar_por_fora()
+    giro = Pagina(j, "tempo").giros()["Daily limit for Crianças pequenas"]
+    assert giro.get_text() == "90"
+    assert j._rascunhos_tempo == {}
+    j.destroy()

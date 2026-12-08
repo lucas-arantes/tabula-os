@@ -7,6 +7,7 @@ import json
 import os
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
+from dataclasses import dataclass
 from pathlib import Path
 
 from gi.repository import Gio, GLib, Gtk, Pango
@@ -75,6 +76,42 @@ def _identidade(widget: Gtk.Widget) -> tuple[str, str, str]:
     return type(widget).__name__, nome, _primeiro_texto(linha) if linha is not None else ""
 
 
+def _numero_completo(giro: Gtk.SpinButton) -> bool:
+    """The spin button's text is a number it takes as it is, not one still being typed (12 on the
+    way to 120 is below the least, and taking it in would make it the least)."""
+    try:
+        numero = float(giro.get_text())
+    except ValueError:
+        return False
+    menor, maior = giro.get_range()
+    return menor <= numero <= maior
+
+
+def _focar(widget: Gtk.Widget) -> None:
+    """Gives the focus without selecting a field's whole text, which the next key would replace."""
+    if isinstance(widget, Gtk.Entry):
+        widget.grab_focus_without_selecting()
+    else:
+        widget.grab_focus()
+
+
+@dataclass
+class _Lugar:
+    """Where the keyboard focus was in a page before a rebuild (Pagina._lugar_do_foco)."""
+
+    controle: Gtk.Widget
+    # Its type, name and list row (_identidade); which one of the controls alike; its place among all.
+    identidade: tuple[str, str, str]
+    qual: int
+    posicao: int
+    # In a text field: the text, the caret and the selection.
+    texto: str | None = None
+    cursor: int = 0
+    selecao: tuple[int, ...] = ()
+    # In a spin button with a number still being typed: the value it holds, not changed by the text.
+    valor: float | None = None
+
+
 class Pagina(Gtk.ScrolledWindow):
     """A scrollable page whose content is rebuilt whenever the state changes."""
 
@@ -90,12 +127,25 @@ class Pagina(Gtk.ScrolledWindow):
         """Builds the page again, keeping the user's place.
 
         A number typed in a spin button is taken in first, so the page keeps it as a change not yet
-        saved (see _pagina_tempo). The keyboard focus goes back to the same control when it is still
-        there, or else to the one in its place: a screen reader user does not lose the way."""
-        for giro in _descendentes(self._caixa):
-            if isinstance(giro, Gtk.SpinButton):
-                giro.update()
+        saved (see _pagina_tempo); not one the user is still typing, which stays as typed. The
+        keyboard focus goes back to the same control when it is still there, with the caret and the
+        selection of a text field, or else to the one in its place: a screen reader user does not
+        lose the way, and the next key goes on from where it was."""
         lugar = self._lugar_do_foco()
+        foco = lugar.controle if lugar is not None else None
+        for giro in _descendentes(self._caixa):
+            if isinstance(giro, Gtk.SpinButton) and (giro is not foco or _numero_completo(giro)):
+                giro.update()
+        if lugar is not None and isinstance(lugar.controle, Gtk.Entry):
+            campo = lugar.controle
+            lugar.texto = campo.get_text()
+            lugar.cursor = campo.get_position()
+            lugar.selecao = campo.get_selection_bounds()
+            if isinstance(campo, Gtk.SpinButton) and not _numero_completo(campo):
+                lugar.valor = campo.get_value()
+                # Taken out of the page with the focus, it would take the text in: setting the value
+                # it holds puts that value's text back, so nothing changes.
+                campo.set_value(lugar.valor)
         rolagem = self.get_vadjustment().get_value()
         for filho in self._caixa.get_children():
             self._caixa.remove(filho)
@@ -103,7 +153,7 @@ class Pagina(Gtk.ScrolledWindow):
         self._construir(self._caixa)
         self._caixa.show_all()
         if lugar is not None:
-            self._devolver_foco(*lugar)
+            self._devolver_foco(lugar)
         self.get_vadjustment().set_value(rolagem)
 
     def _ao_alcance(self, widget: Gtk.Widget) -> bool:
@@ -125,9 +175,8 @@ class Pagina(Gtk.ScrolledWindow):
             if (w.get_can_focus() or isinstance(w, Gtk.ComboBox)) and self._ao_alcance(w)
         ]
 
-    def _lugar_do_foco(self) -> tuple[tuple[str, str, str], int, int] | None:
-        """The control with the keyboard focus in this page: who it is, which one of the controls
-        alike, and its place among the page's controls. None when the focus is elsewhere."""
+    def _lugar_do_foco(self) -> _Lugar | None:
+        """The control with the keyboard focus in this page, or None when the focus is elsewhere."""
         janela = self.get_toplevel()
         foco = janela.get_focus() if isinstance(janela, Gtk.Window) else None
         if foco is None or not foco.is_ancestor(self._caixa):
@@ -139,16 +188,36 @@ class Pagina(Gtk.ScrolledWindow):
             return None
         identidade = _identidade(foco)
         iguais = [w for w in controles if _identidade(w) == identidade]
-        return identidade, iguais.index(foco), controles.index(foco)
+        return _Lugar(foco, identidade, iguais.index(foco), controles.index(foco))
 
-    def _devolver_foco(self, identidade: tuple[str, str, str], qual: int, posicao: int) -> None:
+    def _devolver_foco(self, lugar: _Lugar) -> None:
         controles = self._controles()
-        iguais = [w for w in controles if _identidade(w) == identidade]
-        if iguais:
-            iguais[min(qual, len(iguais) - 1)].grab_focus()
-        elif controles:
+        iguais = [w for w in controles if _identidade(w) == lugar.identidade]
+        if not iguais:
             # Gone (an Install button that became Remove): the control now in its place.
-            controles[min(posicao, len(controles) - 1)].grab_focus()
+            if controles:
+                _focar(controles[min(lugar.posicao, len(controles) - 1)])
+            return
+        alvo = iguais[min(lugar.qual, len(iguais) - 1)]
+        _focar(alvo)
+        if lugar.texto is None or not isinstance(alvo, Gtk.Entry):
+            return
+        # A number still being typed comes back as typed, unless the value under it changed meanwhile
+        # (the limit saved outside the window): then the new value shows.
+        if lugar.valor is not None and isinstance(alvo, Gtk.SpinButton) and alvo.get_value() == lugar.valor:
+            alvo.set_text(lugar.texto)
+        if alvo.get_text() != lugar.texto:
+            # Some other text now: the caret at its end, so the next key adds to it.
+            alvo.set_position(-1)
+        elif lugar.selecao:
+            inicio, fim = lugar.selecao
+            # select_region leaves the caret at its second end: where it was.
+            if lugar.cursor == inicio:
+                alvo.select_region(fim, inicio)
+            else:
+                alvo.select_region(inicio, fim)
+        else:
+            alvo.set_position(lugar.cursor)
 
 
 class CentralWindow(Gtk.ApplicationWindow):
