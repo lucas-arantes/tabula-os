@@ -6,7 +6,9 @@ default), Thunar paints the background itself with the named color
 theme_selected_bg_color. Orchis sets that name to the accent (Lousa) while
 Tabula's .view:selected rule has dark text, so the name was dark on dark blue.
 The same checks cover the desktop icons' labels and every other rule for a
-selected state.
+selected state. Firefox builds its accent color from the same names unless
+the theme names an accent, so the theme names it, and today's date in a GTK 4
+calendar must not look selected.
 
 The tests on the compiled theme read build/root, so they run in the package
 build (dh_auto_test runs after build-tema.sh) and are skipped elsewhere. Set
@@ -41,6 +43,11 @@ NAMED_PAIRS = [
     ("theme_selected_fg_color", "theme_selected_bg_color"),
     ("theme_unfocused_selected_fg_color", "theme_unfocused_selected_bg_color"),
 ]
+# Firefox reads these first and falls back to theme_selected_*.
+ACCENT_PAIR = ("accent_fg_color", "accent_bg_color")
+# Today's date in a GTK 4 calendar, not selected and selected.
+TODAY = "calendar > grid > label.today:not(:selected)"
+TODAY_SELECTED = "calendar > grid > label.today:selected"
 # Thunar paints theme_unfocused_selected_bg_color at half opacity when its
 # window is not the active one (ALPHA_BACKDROP in thunar-util.h).
 THUNAR_BACKDROP_ALPHA = 0.5
@@ -186,6 +193,12 @@ def load(path: Path | None):
     return named, rules, base
 
 
+def variant_of(path: Path) -> str:
+    """The light theme's gtk-dark.css is the dark one, for programs that ask for it."""
+    dark = path.relative_to(THEMES).parts[0].startswith("Tabula-Dark") or path.name == "gtk-dark.css"
+    return "dark" if dark else "light"
+
+
 def name(path: Path | None) -> str | None:
     return path and str(path.relative_to(THEMES))
 
@@ -208,6 +221,14 @@ def test_style_sets_the_named_selection_colors():
     for fg, bg in NAMED_PAIRS:
         assert defined.get(bg) == "selection", f"_tabula-style.scss: {bg} is not $selection"
         assert defined.get(fg) == "on-selection", f"_tabula-style.scss: {fg} is not $on-selection"
+
+
+def test_style_sets_the_named_accent():
+    """Firefox's accent stays Lousa, with the text Orchis gives it."""
+    style = (PKG / "sass" / "_tabula-style.scss").read_text(encoding="utf-8")
+    defined = dict(re.findall(r"^@define-color\s+(\w+)\s+#\{(.+)\};", style, re.M))
+    assert defined.get("accent_bg_color") == "$primary"
+    assert defined.get("accent_fg_color") == "on($primary)"
 
 
 @pytest.mark.parametrize("variant", ["light", "dark"])
@@ -235,6 +256,30 @@ def test_named_selection_pairs(theme):
     for fg, bg in NAMED_PAIRS:
         contrast = ratio(color(f"@{fg}", named), color(f"@{bg}", named), base)
         assert contrast >= MINIMUM, f"{fg} on {bg}: {contrast:.2f}"
+
+
+@pytest.mark.parametrize("path", css_files() or [None], ids=name)
+def test_named_accent(path):
+    named, _, base = load(path)
+    missing = [n for n in ACCENT_PAIR if n not in named]
+    assert not missing, f"not defined: {missing}"
+    fg, bg = (color(f"@{n}", named) for n in ACCENT_PAIR)
+    assert hex_color(bg) == TOKENS[f"{variant_of(path)}-accent"].upper()
+    assert bg[3] == 1
+    contrast = ratio(fg, bg, base)
+    assert contrast >= MINIMUM, f"accent: {contrast:.2f}"
+
+
+@pytest.mark.parametrize("path", css_files("4") or [None], ids=name)
+def test_calendar_today_is_not_selected(path):
+    """Today's date reads on the calendar and differs from a selected today."""
+    named, rules, base = load(path)
+    today = {p: color(value(rules, TODAY, p), named) for p in ("color", "background-color")}
+    selected = {p: color(value(rules, TODAY_SELECTED, p), named) for p in ("color", "background-color")}
+    contrast = ratio(today["color"], today["background-color"], base)
+    assert contrast >= MINIMUM, f"{TODAY}: {contrast:.2f}"
+    assert hex_color(over(today["background-color"], base)) != hex_color(over(selected["background-color"], base))
+    assert value(rules, TODAY, "box-shadow"), f"{TODAY}: no ring"
 
 
 @pytest.mark.parametrize("selector", THUNAR_TEXT)

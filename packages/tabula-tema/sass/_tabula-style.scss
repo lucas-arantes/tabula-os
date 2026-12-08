@@ -32,6 +32,24 @@ $indicator:     if($light, $light-indicator, $dark-indicator);
 @define-color theme_unfocused_selected_bg_color #{$selection};
 @define-color theme_unfocused_selected_fg_color #{$on-selection};
 
+// Firefox takes its accent color (checked boxes, radio buttons, sliders and
+// progress bars on web pages, and parts of its own window) from
+// accent_bg_color, or else from theme_selected_bg_color. Naming the accent
+// keeps it Lousa with light text, as Orchis had it, now that the selection
+// pair above is the light tint. GTK 3 programs do not read these two names,
+// and Orchis already sets them to the same values for GTK 4.
+@define-color accent_bg_color #{$primary};
+@define-color accent_fg_color #{on($primary)};
+
+// Today's date in a GTK 4 calendar uses the same Orchis placeholder as the
+// selection, so it would look selected. Give it a Lousa ring and Lousa text
+// on the calendar's own background instead.
+calendar > grid > label.today:not(:selected) {
+  color: $primary;
+  background-color: transparent;
+  box-shadow: inset 0 0 0 1px $primary;
+}
+
 // Desktop icons: Orchis gives every label a dark shadow so the white text
 // reads on any wallpaper. A selected label has its own light background and
 // dark text, where the shadow only blurs the letters.
