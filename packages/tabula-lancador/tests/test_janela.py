@@ -595,6 +595,125 @@ def test_message_over_a_docked_keyboard(make_window, monkeypatch):
     assert not win.notice.get_visible()
 
 
+class FakeSignals:
+    """Just enough of GObject's connect, disconnect and emit."""
+
+    last_id = 0
+
+    def __init__(self):
+        self.handlers: dict[int, tuple[str, object]] = {}
+
+    def connect(self, signal, handler):
+        FakeSignals.last_id += 1
+        self.handlers[FakeSignals.last_id] = (signal, handler)
+        return FakeSignals.last_id
+
+    def disconnect(self, number):
+        del self.handlers[number]
+
+    def emit(self, signal, *args):
+        for name, handler in list(self.handlers.values()):
+            if name == signal:
+                handler(self, *args)
+
+
+class FakeWnckWindow(FakeSignals):
+    def __init__(self, dock: bool):
+        super().__init__()
+        self.dock = dock
+
+
+class FakeWnckScreen(FakeSignals):
+    def __init__(self, windows):
+        super().__init__()
+        self.windows = windows
+
+    def get_windows(self):
+        return self.windows
+
+
+def tile_bottoms(win) -> int:
+    return max(t.translate_coordinates(win, 0, 0)[1] + t.get_allocated_height() for t in tiles_in_order(win))
+
+
+def test_tiles_fit_above_a_docked_keyboard(make_window, monkeypatch):
+    """Onboard docks, changes size and goes while the launcher runs: the tiles follow, above it."""
+    keyboard, other = FakeWnckWindow(dock=True), FakeWnckWindow(dock=False)
+    screen = FakeWnckScreen([other])
+    monkeypatch.setattr(window, "_wnck_screen", lambda: screen)
+    monkeypatch.setattr(window, "_is_dock", lambda w: w.dock)
+    docked: list[Gdk.Rectangle] = []
+    monkeypatch.setattr(window, "docks", lambda: list(docked))
+    win = make_window(5)
+    show_on_screen(win, monkeypatch, 1024, 768, State())
+    full = win.tile_scale
+    assert full == 1.0 and tile_bottoms(win) <= 768
+    area = window.monitor_area()
+    rebuilds = []
+    rebuild = win.rebuild_grid
+    monkeypatch.setattr(win, "rebuild_grid", lambda *a, **k: rebuilds.append(1) or rebuild(*a, **k))
+
+    # Onboard docks along the bottom edge: the bottom row comes up above it.
+    docked.append(rect(area.x, area.y + 768 - 205, 1024, 205))
+    screen.windows.append(keyboard)
+    screen.emit("window-opened", keyboard)
+    settle(0.1)
+    assert len(rebuilds) == 1
+    assert win.tile_scale < full and scrolled_tiles(win) == 0
+    assert tile_bottoms(win) <= 768 - 205
+    # Nothing changed: nothing is rebuilt, whatever asks.
+    keyboard.emit("geometry-changed")
+    win.queue_refit()
+    win.queue_refit()
+    settle(0.1)
+    assert len(rebuilds) == 1
+    # Windows that are not docks are not watched.
+    game = FakeWnckWindow(dock=False)
+    screen.emit("window-opened", game)
+    assert not other.handlers and not game.handlers
+    # Onboard taller still: the tiles stop at their smallest size and scroll
+    # in the room above it, where tabbing to the last one brings it into view.
+    docked[0] = rect(area.x, area.y + 768 - 230, 1024, 230)
+    keyboard.emit("geometry-changed")
+    settle(0.1)
+    assert len(rebuilds) == 2
+    assert win.tile_scale == window.MIN_TILE_SCALE and win._scroller.get_margin_bottom() == 230
+    last = tiles_in_order(win)[-1]
+    last.grab_focus()
+    settle(0.1)
+    assert last.translate_coordinates(win, 0, 0)[1] + last.get_allocated_height() <= 768 - 230
+    # Onboard hidden: the tiles take the whole screen again.
+    docked.clear()
+    screen.windows.remove(keyboard)
+    screen.emit("window-closed", keyboard)
+    settle(0.1)
+    assert len(rebuilds) == 3
+    assert win.tile_scale == full and win._scroller.get_margin_bottom() == 0
+    # Gone with the launcher, its handlers too.
+    screen.windows.append(keyboard)
+    screen.emit("window-opened", keyboard)
+    assert keyboard.handlers
+    win.destroy()
+    assert not screen.handlers and not keyboard.handlers
+
+
+def test_tiles_fitted_again_back_in_front(make_window, monkeypatch):
+    """Without libwnck the launcher looks for a dock when it comes back to the front."""
+    monkeypatch.setattr(window, "_wnck_screen", lambda: None)
+    docked: list[Gdk.Rectangle] = []
+    monkeypatch.setattr(window, "docks", lambda: list(docked))
+    win = make_window(5)
+    show_on_screen(win, monkeypatch, 1024, 768, State())
+    area = window.monitor_area()
+    docked.append(rect(area.x, area.y + 768 - 205, 1024, 205))
+    event = Gdk.Event.new(Gdk.EventType.WINDOW_STATE)
+    event.window_state.changed_mask = Gdk.WindowState.FOCUSED
+    event.window_state.new_window_state = Gdk.WindowState.FOCUSED
+    win._on_window_state(win, event.window_state)
+    settle(0.1)
+    assert tile_bottoms(win) <= 768 - 205 and scrolled_tiles(win) == 0
+
+
 @pytest.mark.parametrize(
     "docks, bottom",
     [

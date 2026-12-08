@@ -93,6 +93,14 @@ def monitor_height() -> int:
     return monitor.get_geometry().height if monitor is not None else 768
 
 
+def monitor_area() -> Gdk.Rectangle:
+    """Where the primary monitor is, monitor_width x monitor_height in size."""
+    monitor = _primary_monitor()
+    area = monitor.get_geometry() if monitor is not None else Gdk.Rectangle()
+    area.width, area.height = monitor_width(), monitor_height()
+    return area
+
+
 def docks() -> list[Gdk.Rectangle]:
     """Where the window manager's dock windows are, such as a docked Onboard.
 
@@ -122,6 +130,41 @@ def free_bottom(area: Gdk.Rectangle, docked: list[Gdk.Rectangle]) -> int:
         if across and area.y < dock.y < bottom <= dock.y + dock.height:
             bottom = dock.y
     return bottom
+
+
+def covered_bottom(area: Gdk.Rectangle, docked: list[Gdk.Rectangle]) -> int:
+    """How many pixels of the area's bottom the docks along that edge cover."""
+    return area.y + area.height - free_bottom(area, docked)
+
+
+def tile_room(area: Gdk.Rectangle, docked: list[Gdk.Rectangle], bar_height: int) -> tuple[int, int]:
+    """The room for the tiles of a launcher full screen on the area.
+
+    That is the area less the top bar, the grid's margins and the docks
+    along its bottom edge, such as a docked Onboard: xfwm4 leaves a
+    full-screen window under the dock, so tiles fitted to the whole screen
+    would have their bottom row under the keyboard.
+    """
+    height = area.height - covered_bottom(area, docked) - bar_height - TILE_SPACING
+    return area.width - TILE_SPACING, height
+
+
+def _wnck_screen():
+    """libwnck's screen, to hear when windows come, go or change size; None without libwnck (optional)."""
+    try:
+        import gi
+
+        gi.require_version("Wnck", "3.0")
+        from gi.repository import Wnck
+    except (ImportError, ValueError):
+        return None
+    return Wnck.Screen.get_default()
+
+
+def _is_dock(wnck_window) -> bool:
+    from gi.repository import Wnck
+
+    return wnck_window.get_window_type() == Wnck.WindowType.DOCK
 
 
 class Notice(Gtk.Window):
@@ -181,11 +224,14 @@ class LauncherWindow(Gtk.ApplicationWindow):
         self._tiles: dict[str, Gtk.Button] = {}
         self._open: set[str] = set()
         self._grid: Gtk.Grid | None = None
-        # How much the tiles shrank to fit the screen, and the top bar's
-        # height they were fitted under (rebuild_grid).
+        # How much the tiles shrank to fit the screen, the top bar's height
+        # they were fitted under and the room they were fitted in (rebuild_grid).
         self.tile_scale = 1.0
         self._fit_bar_height = 0
+        self._fit_room = (0, 0)
         self._refit = 0
+        # The libwnck signals the launcher listens to for docks (_watch_docks).
+        self._wnck_handlers: list[tuple[object, int]] = []
         self._runner = AppRunner(on_exit=self._app_exited)
         self._message_timeout = 0
         self.notice: Notice | None = None
@@ -198,6 +244,9 @@ class LauncherWindow(Gtk.ApplicationWindow):
             self.set_default_size(1024, 700)
         self.connect("delete-event", self._on_delete)
         self.connect("destroy", self._on_destroy)
+        # Back in front (a game closed, the accessibility dialog closed):
+        # Onboard may have docked or gone meanwhile.
+        self.connect("window-state-event", self._on_window_state)
 
         root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         self._top_bar = self._build_top_bar()
@@ -222,6 +271,7 @@ class LauncherWindow(Gtk.ApplicationWindow):
         # Shown now, so rebuild_grid can measure its height.
         self._top_bar.show_all()
         self.rebuild_grid()
+        self._watch_docks()
 
     # Layout
 
@@ -261,7 +311,14 @@ class LauncherWindow(Gtk.ApplicationWindow):
         """
         if bar_height is None:
             bar_height = self._top_bar.get_preferred_height()[1]
+        # The room for the tiles: the screen less the top bar, the grid's
+        # margins and a docked Onboard. The tiles stay above the dock, where
+        # a child can reach them, and are centered in the room left there.
+        area, docked = monitor_area(), docks()
+        self._scroller.set_margin_bottom(covered_bottom(area, docked))
+        room_width, room_height = tile_room(area, docked, bar_height)
         self._fit_bar_height = bar_height
+        self._fit_room = (room_width, room_height)
         focused = next((i for i, tile in self._tiles.items() if tile.has_focus()), None)
         if self._grid is not None:
             self._grid.destroy()
@@ -280,12 +337,9 @@ class LauncherWindow(Gtk.ApplicationWindow):
             grid.attach(empty, 0, 0, 1, 1)
             grid.show_all()
             return
-        # The room for the tiles: the screen less the top bar and the grid's
-        # margins. Tiles a little too big are built again smaller (the size
-        # of their text depends on the fonts, so they are measured each
-        # time); the last try shrinks no more.
-        room_width = monitor_width() - TILE_SPACING
-        room_height = monitor_height() - bar_height - TILE_SPACING
+        # Tiles a little too big are built again smaller (the size of their
+        # text depends on the fonts, so they are measured each time); the
+        # last try shrinks no more.
         scale = 1.0
         for tries_left in reversed(range(4)):
             tiles = self._fill_grid(scale)
@@ -308,15 +362,64 @@ class LauncherWindow(Gtk.ApplicationWindow):
         # Right after a restyle (apply_state) GTK still gives the top bar its
         # old height: its new one is known once it is laid out. If the tiles
         # were fitted under another height, they are fitted again.
-        if bar.get_allocated_height() != self._fit_bar_height and not self._refit:
+        if bar.get_allocated_height() != self._fit_bar_height:
+            self.queue_refit()
+
+    def queue_refit(self, *_args) -> None:
+        """Fits the tiles again soon, if the top bar or the room around a dock changed.
+
+        Once for several calls in a row, and nothing is rebuilt when nothing
+        changed, so a rebuild never sets off another.
+        """
+        if not self._refit:
             self._refit = GLib.idle_add(self._refit_tiles)
 
     def _refit_tiles(self) -> bool:
         self._refit = 0
-        height = self._top_bar.get_allocated_height()
-        if height != self._fit_bar_height:
+        # The top bar's height as laid out, once it is; before that, the one
+        # the tiles were fitted under.
+        laid_out = self._top_bar.get_allocated_height()
+        height = laid_out if self._top_bar.get_mapped() else self._fit_bar_height
+        if height != self._fit_bar_height or tile_room(monitor_area(), docks(), height) != self._fit_room:
             self.rebuild_grid(bar_height=height)
         return GLib.SOURCE_REMOVE
+
+    def _watch_docks(self) -> None:
+        """Fits the tiles again when a dock (a docked Onboard) comes, goes or changes size.
+
+        libwnck tells when windows come and go. Without it (it is optional)
+        the tiles are fitted again only when the launcher comes back to the
+        front (_on_window_state).
+        """
+        screen = _wnck_screen()
+        if screen is None:
+            return
+        for signal, handler in (("window-opened", self._wnck_opened), ("window-closed", self._wnck_closed)):
+            self._wnck_handlers.append((screen, screen.connect(signal, handler)))
+        for wnck_window in screen.get_windows() or []:
+            self._wnck_opened(screen, wnck_window)
+
+    def _wnck_opened(self, _screen, wnck_window) -> None:
+        if not _is_dock(wnck_window) or any(o is wnck_window for o, _h in self._wnck_handlers):
+            return
+        handler = wnck_window.connect("geometry-changed", self.queue_refit)
+        self._wnck_handlers.append((wnck_window, handler))
+        self.queue_refit()
+
+    def _wnck_closed(self, _screen, wnck_window) -> None:
+        if not _is_dock(wnck_window):
+            return
+        for source, handler in self._wnck_handlers:
+            if source is wnck_window:
+                source.disconnect(handler)
+        self._wnck_handlers = [(o, h) for o, h in self._wnck_handlers if o is not wnck_window]
+        self.queue_refit()
+
+    def _on_window_state(self, _window, event: Gdk.EventWindowState) -> bool:
+        focused = Gdk.WindowState.FOCUSED
+        if event.changed_mask & focused and event.new_window_state & focused:
+            self.queue_refit()
+        return False
 
     def _fill_grid(self, scale: float) -> list[Gtk.Button]:
         """Puts a tile for each app in the grid, in one row, at this scale."""
@@ -556,6 +659,9 @@ class LauncherWindow(Gtk.ApplicationWindow):
         return GLib.SOURCE_REMOVE
 
     def _on_destroy(self, *_args) -> None:
+        for source, handler in self._wnck_handlers:
+            source.disconnect(handler)
+        self._wnck_handlers = []
         if self._refit:
             GLib.source_remove(self._refit)
             self._refit = 0

@@ -11,10 +11,23 @@ try:
 except ValueError:
     pytest.skip("GTK 3 is not installed", allow_module_level=True)
 
-from tabula_lancador.window import MIN_TILE_SCALE, TILE_CSS, tile_layout  # noqa: E402
+from gi.repository import Gdk  # noqa: E402
+from tabula_lancador.window import MIN_TILE_SCALE, TILE_CSS, covered_bottom, tile_layout, tile_room  # noqa: E402
 
 STYLE = Path(__file__).resolve().parent.parent / "data/style.css"
 TALL = 10_000  # a screen tall enough for any number of rows
+BAR = 80  # the top bar's height at 1024x768
+ONBOARD = 205  # a docked Onboard's height, with the Infantil layout
+
+
+def rect(x: int, y: int, width: int, height: int) -> Gdk.Rectangle:
+    r = Gdk.Rectangle()
+    r.x, r.y, r.width, r.height = x, y, width, height
+    return r
+
+
+SCREEN = rect(0, 0, 1024, 768)
+KEYBOARD = rect(0, 768 - ONBOARD, 1024, ONBOARD)
 
 
 @pytest.mark.parametrize(
@@ -77,3 +90,40 @@ def test_tile_sizes_are_the_style_sheet_ones():
     block = re.search(r"\.tabula-lancador \.bloco \{([^}]*)\}", css).group(1)
     values = dict(re.findall(r"([a-z-]+):\s*(\d+)px;", block))
     assert {name: int(values[name]) for name in TILE_CSS} == TILE_CSS
+
+
+@pytest.mark.parametrize(
+    ("area", "docked", "covered"),
+    [
+        (SCREEN, [], 0),
+        (SCREEN, [KEYBOARD], ONBOARD),
+        # A panel at the top, a dock down a side, or Onboard floating: not along the bottom.
+        (SCREEN, [rect(0, 0, 1024, 30), rect(0, 0, 60, 768), rect(200, 300, 600, 200)], 0),
+        # A second monitor, right of the first: only its own docks count.
+        (rect(1024, 0, 1280, 800), [KEYBOARD], 0),
+        (rect(1024, 0, 1280, 800), [rect(1024, 595, 1280, 205)], 205),
+    ],
+)
+def test_room_for_the_tiles(area, docked, covered):
+    """The screen less the top bar, the grid's margins and the docks along the bottom edge."""
+    assert covered_bottom(area, docked) == covered
+    assert tile_room(area, docked, BAR) == (area.width - 48, area.height - covered - BAR - 48)
+
+
+def test_room_without_a_dock():
+    assert tile_room(SCREEN, [], BAR) == (976, 640)
+
+
+def test_room_above_a_docked_keyboard():
+    assert tile_room(SCREEN, [KEYBOARD], BAR) == (976, 435)
+
+
+@pytest.mark.parametrize("count", [3, 4, 5, 6])
+def test_every_row_fits_above_a_docked_keyboard(count):
+    """With Onboard docked on a 1024x768 screen, the tiles shrink so that the bottom row is above it."""
+    width, height = tile_room(SCREEN, [KEYBOARD], BAR)
+    columns, scale = tile_layout(count, 296, 296, width, height)
+    rows = -(-count // columns)
+    assert scale >= MIN_TILE_SCALE
+    assert columns * 296 * scale <= width
+    assert BAR + 24 + rows * 296 * scale <= KEYBOARD.y
