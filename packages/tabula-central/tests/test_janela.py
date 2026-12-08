@@ -1188,3 +1188,294 @@ def test_monitors_stop_with_the_window(app, registro, tmp_path: Path) -> None:
     j.destroy()
     assert all(m.is_cancelled() for m in monitores)
     assert j._espera is None
+
+
+# Rebuilding only what changed, and keeping the user's place
+
+
+def rastrear_leituras(monkeypatch: pytest.MonkeyPatch, raiz: Path) -> set[str]:
+    """Records the paths under raiz that the code looks at, relative to it."""
+    lidos: set[str] = set()
+
+    def embrulhar(original):
+        def embrulho(self, *args, **kwargs):
+            try:
+                lidos.add(str(Path(os.path.abspath(self)).relative_to(raiz)))
+            except ValueError:
+                pass
+            return original(self, *args, **kwargs)
+
+        return embrulho
+
+    for nome in ("stat", "lstat", "exists", "is_file", "is_dir", "iterdir", "open", "read_text", "read_bytes"):
+        monkeypatch.setattr(Path, nome, embrulhar(getattr(Path, nome)))
+    return lidos
+
+
+# What the report reads about the hardware, which does not change while the window is open.
+HARDWARE = {"proc/cpuinfo", "proc/meminfo", "sys/firmware/efi"}
+
+
+def montar_tudo(raiz: Path, modo: str) -> Path:
+    """Every page with something to show: extras, accessibility, lab, Veyon, a release line, a contact."""
+    montar_extras(raiz, criar=True, wikipedia=True, modo=modo)
+    escrever(raiz, estado.ACESSIBILIDADE_APLICAR, "#!/bin/sh\n")
+    escrever(raiz, estado.VLIBRAS, "PK")
+    escrever(raiz, f"{estado.ACESSIBILIDADE}/criancas", "LEITOR=sim\n")
+    escrever(raiz, estado.TELA_DE_ENTRADA, "LEITOR=sim\nTECLADO=nao\n")
+    escrever(raiz, f"{estado.LABORATORIO}/criancas")
+    escrever(raiz, f"{estado.VEYON}/aluno")
+    escrever(raiz, estado.FILTRO_LIBERADOS, "escola.gov.br\n")
+    escrever(raiz, estado.FONTE_TABULA, "Types: deb\nSuites: tabula-0.3\n")
+    escrever(raiz, estado.LINHA, "FIM=2027-03-31\nPROXIMA=0.4\n")
+    escrever(raiz, estado.CARIMBO_ATUALIZACAO)
+    escrever(raiz, estado.REINICIO)
+    escrever(raiz, estado.CONTATO, "contato@example.org\n")
+    return raiz
+
+
+@pytest.mark.parametrize("caso", ["escola", "casa", "vazio"])
+def test_each_page_reads_only_what_its_fingerprint_covers(
+    app, registro, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caso: str
+) -> None:
+    """estado.LEITURAS is right: a page that read a file left out of it would go out of date."""
+    raiz = tmp_path / "raiz"
+    raiz.mkdir()
+    if caso != "vazio":
+        montar_tudo(raiz, caso)
+    j = janela(app, raiz)
+    lidos = rastrear_leituras(monkeypatch, raiz)
+    for nome in j.paginas_mostradas():
+        lidos.clear()
+        j._paginas[nome].recarregar()
+        assert lidos, nome
+        cobertos = set(estado.LEITURAS[nome])
+        for caminho in lidos - HARDWARE:
+            if caminho == estado.DPKG_STATUS:
+                assert nome in estado.PACOTES_PAGINAS, nome
+            else:
+                assert caminho in cobertos or str(Path(caminho).parent) in cobertos, (nome, caminho)
+    monkeypatch.undo()
+    j.destroy()
+
+
+def instantaneo(j: CentralWindow) -> dict[str, list[Gtk.Widget]]:
+    """Each page's widgets: a rebuild replaces them all."""
+    return {nome: Pagina(j, nome).todos for nome in j._paginas}
+
+
+def reconstruidas(antes: dict[str, list[Gtk.Widget]], j: CentralWindow) -> set[str]:
+    depois = instantaneo(j)
+    return {nome for nome in antes if antes[nome] != depois[nome]}
+
+
+def status_dpkg(raiz: Path, *pacotes: tuple[str, str]) -> None:
+    escrever(
+        raiz,
+        estado.DPKG_STATUS,
+        "".join(f"Package: {p}\nStatus: install ok installed\nVersion: {v}\n\n" for p, v in pacotes),
+    )
+
+
+def test_dpkg_writes_that_change_nothing_shown_rebuild_no_page(app, registro, espera_curta, tmp_path: Path) -> None:
+    """unattended-upgrades at work: dpkg's database is rewritten many times, slower than the wait."""
+    raiz = montar_tudo(tmp_path, "casa")
+    status_dpkg(raiz, ("tabula-base", "0.3.0"), ("tabula-extras-criar", "1"))
+    j = janela(app, raiz)
+    j._pilha.set_transition_type(Gtk.StackTransitionType.NONE)
+    j.show_all()
+    j.mostrar_pagina("tempo")
+    desenhar(j)
+    antes = instantaneo(j)
+    for rodada in range(3):
+        status_dpkg(raiz, ("tabula-base", "0.3.0"), ("tabula-extras-criar", "1"), ("libc6", f"2.41-{rodada}"))
+        assert esperar_que(lambda: j._espera is not None, 3), "the monitor saw the write"
+        assert esperar_que(lambda: j._espera is None, 3)
+    assert reconstruidas(antes, j) == set()
+    assert j._desatualizadas == set()
+    # The same with the Extras and Updates pages in view.
+    for pagina in ("conteudos", "atualizacoes"):
+        j.mostrar_pagina(pagina)
+        status_dpkg(raiz, ("tabula-base", "0.3.0"), ("tabula-extras-criar", "1"), ("libc6", f"2.42-{pagina}"))
+        j.recarregar_por_fora()
+        assert reconstruidas(antes, j) == set()
+    j.destroy()
+
+
+def test_change_to_a_file_a_page_does_not_read_leaves_it_alone(app, registro, tmp_path: Path) -> None:
+    raiz = montar_tudo(tmp_path, "casa")
+    j = janela(app, raiz)
+    j.mostrar_pagina("tempo")
+    antes = instantaneo(j)
+    escrever(raiz, estado.FILTRO_BLOQUEADOS, "novo.com.br\n")
+    j.recarregar_por_fora()
+    # Neither the page in view nor any other was rebuilt; the two that show the lists will be.
+    assert reconstruidas(antes, j) == set()
+    assert j._desatualizadas == {"filtro", "relatorio"}
+    j.mostrar_pagina("filtro")
+    assert reconstruidas(antes, j) == {"filtro"}
+    assert Pagina(j, "filtro").tem_texto("novo.com.br")
+    assert j._desatualizadas == {"relatorio"}
+    j.destroy()
+
+
+def test_change_a_page_reads_rebuilds_it(app, registro, tmp_path: Path) -> None:
+    raiz = montar_tudo(tmp_path, "casa")
+    status_dpkg(raiz, ("tabula-base", "0.3.0"), ("tabula-extras-criar", "1"))
+    j = janela(app, raiz)
+    j.mostrar_pagina("tempo")
+    antes = instantaneo(j)
+    escrever(raiz, f"{estado.TEMPO}/alunos-fundamental", "90\n")
+    j.recarregar_por_fora()
+    assert reconstruidas(antes, j) == {"tempo"}
+    assert Pagina(j, "tempo").tem_texto("90 minutes a day")
+    assert j._desatualizadas == {"relatorio"}
+
+    # A new tabula-base: the Updates page in view; the Extras page does not show it.
+    j.mostrar_pagina("atualizacoes")
+    antes = instantaneo(j)
+    status_dpkg(raiz, ("tabula-base", "0.3.1"), ("tabula-extras-criar", "1"))
+    j.recarregar_por_fora()
+    assert reconstruidas(antes, j) == {"atualizacoes"}
+    assert Pagina(j, "atualizacoes").tem_texto("0.3.1")
+    assert j._desatualizadas == {"relatorio"}
+    j.destroy()
+
+
+def test_unsaved_limits_and_focus_survive_a_rebuild(app, registro, tmp_path: Path) -> None:
+    """The adult changes two limits without saving; tabula-tempo-aplicar sets one of them meanwhile."""
+    raiz = montar(tmp_path, "casa")
+    j = janela(app, raiz)
+    j._pilha.set_transition_type(Gtk.StackTransitionType.NONE)
+    j.show_all()
+    j.mostrar_pagina("tempo")
+    desenhar(j)
+    giros = Pagina(j, "tempo").giros()
+    giros["Daily limit for Crianças"].set_value(30)
+    pequenas = giros["Daily limit for Crianças pequenas"]
+    pequenas.grab_focus()
+    # Typed, not taken in yet (that happens on Enter or when the focus leaves).
+    pequenas.set_text("135")
+    assert j.get_focus() == pequenas
+
+    escrever(raiz, f"{estado.TEMPO}/alunos-fundamental", "45\n")
+    j.recarregar_por_fora()
+    novos = Pagina(j, "tempo").giros()
+    assert novos["Daily limit for Crianças pequenas"] != pequenas, "rebuilt"
+    # The change made outside wins for its account only.
+    assert novos["Daily limit for Crianças pequenas"].get_value_as_int() == 135
+    assert novos["Daily limit for Crianças"].get_value_as_int() == 45
+    assert j.get_focus() == novos["Daily limit for Crianças pequenas"]
+
+    # The window's own action keeps it too, and Save sends what is shown.
+    j.recarregar()
+    tempo = Pagina(j, "tempo")
+    assert tempo.giros()["Daily limit for Crianças pequenas"].get_value_as_int() == 135
+    assert j.get_focus() == tempo.giros()["Daily limit for Crianças pequenas"]
+    tempo.botao("Save limit for Crianças pequenas").clicked()
+    assert registro["chamadas"] == [["tempo", "definir", "criancas", "135"]]
+    # Saved (the helper wrote it): the page shows the saved limit, nothing is left unsaved.
+    escrever(raiz, f"{estado.TEMPO}/criancas", "135\n")
+    j.recarregar()
+    assert Pagina(j, "tempo").giros()["Daily limit for Crianças pequenas"].get_value_as_int() == 135
+    assert j._rascunhos_tempo == {}
+    j.destroy()
+
+
+def test_focus_goes_back_to_the_same_row(app, registro, tmp_path: Path) -> None:
+    """Rows repeat the same button: the focus stays on the account's own, though a row came before it."""
+    raiz = montar(tmp_path, "escola")
+    for usuario in ("alunos-fundamental", "alunos-medio"):
+        escrever(raiz, f"{estado.LABORATORIO}/{usuario}")
+    j = janela(app, raiz)
+    j._pilha.set_transition_type(Gtk.StackTransitionType.NONE)
+    j.show_all()
+    j.mostrar_pagina("laboratorio")
+    desenhar(j)
+
+    def botao_de(conta: str) -> Gtk.Button:
+        (botao,) = [
+            b
+            for b in Pagina(j, "laboratorio").botoes("Save current arrangement as template")
+            if conta in [w.get_text() for w in widgets(b.get_ancestor(Gtk.ListBoxRow)) if type(w) is Gtk.Label]
+        ]
+        return botao
+
+    botao_de("Alunos do Fundamental").grab_focus()
+    escrever(raiz, f"{estado.LABORATORIO}/criancas")
+    j.recarregar_por_fora()
+    assert len(Pagina(j, "laboratorio").botoes("Save current arrangement as template")) == 3
+    assert j.get_focus() == botao_de("Alunos do Fundamental")
+    j.destroy()
+
+
+def test_focus_stays_in_place_when_its_control_goes(app, registro, tmp_path: Path) -> None:
+    """tabula-conteudo installs Criar while the focus is on its Install button: Remove takes its place."""
+    raiz = montar_extras(tmp_path)
+    j = janela(app, raiz)
+    j._pilha.set_transition_type(Gtk.StackTransitionType.NONE)
+    j.show_all()
+    j.mostrar_pagina("conteudos")
+    aba_extras(j).set_visible_child_name("programas")
+    desenhar(j)
+    Pagina(j, "conteudos").botao("Install Criar").grab_focus()
+    status_dpkg(raiz, ("tabula-extras-criar", "1"))
+    j.recarregar_por_fora()
+    assert j.get_focus() == Pagina(j, "conteudos").botao("Remove Criar")
+    j.destroy()
+
+
+def test_focus_elsewhere_is_left_alone(app, registro, tmp_path: Path) -> None:
+    raiz = montar(tmp_path, "casa")
+    j = janela(app, raiz)
+    j.show_all()
+    j.mostrar_pagina("tempo")
+    desenhar(j)
+    linha = next(w for w in widgets(j) if isinstance(w, Gtk.ListBoxRow) and w.get_ancestor(Gtk.StackSidebar))
+    linha.grab_focus()
+    escrever(raiz, f"{estado.TEMPO}/alunos-fundamental", "45\n")
+    j.recarregar_por_fora()
+    assert Pagina(j, "tempo").tem_texto("45 minutes a day")
+    assert j.get_focus() == linha
+    j.destroy()
+
+
+def test_rebuild_keeps_the_scroll_position(app, registro, tmp_path: Path) -> None:
+    raiz = montar(tmp_path, "escola")
+    escrever(raiz, estado.FILTRO_BLOQUEADOS, "".join(f"site{n}.com.br\n" for n in range(60)))
+    j = janela(app, raiz)
+    j._pilha.set_transition_type(Gtk.StackTransitionType.NONE)
+    j.show_all()
+    j.mostrar_pagina("filtro")
+    desenhar(j)
+    rolagem = j._paginas["filtro"].get_vadjustment()
+    rolagem.set_value(400)
+    desenhar(j)
+    escrever(raiz, estado.FILTRO_BLOQUEADOS, "".join(f"site{n}.com.br\n" for n in range(61)))
+    j.recarregar_por_fora()
+    desenhar(j)
+    assert Pagina(j, "filtro").tem_texto("site60.com.br")
+    assert rolagem.get_value() == 400
+    j.destroy()
+
+
+def test_report_folder_survives_a_rebuild(app, registro, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from tabula_central import relatorio
+
+    um, outro, area = tmp_path / "PENDRIVE", tmp_path / "OUTRO", tmp_path / "Desktop"
+    monkeypatch.setattr(relatorio, "destinos", lambda **_kw: [um, outro, area])
+    j = janela(app, montar(tmp_path / "raiz", "escola"))
+
+    def escolha() -> Gtk.ComboBoxText:
+        (combo,) = [w for w in Pagina(j, "relatorio").todos if isinstance(w, Gtk.ComboBoxText)]
+        return combo
+
+    assert escolha().get_active_id() == str(um)
+    escolha().set_active_id(str(outro))
+    j.recarregar()
+    assert escolha().get_active_id() == str(outro)
+    # That USB stick pulled out: the first one offered.
+    monkeypatch.setattr(relatorio, "destinos", lambda **_kw: [um, area])
+    j.recarregar()
+    assert escolha().get_active_id() == str(um)
+    j.destroy()

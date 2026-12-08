@@ -52,6 +52,29 @@ def _nome_guardado(p: estado.Perfil) -> str:
     return _("{nome_casa} ({nome_escola})").format(nome_casa=p.nome("casa"), nome_escola=p.nome("escola"))
 
 
+def _descendentes(widget: Gtk.Widget) -> list[Gtk.Widget]:
+    """The widgets under this one, depth first, in the order they were packed."""
+    encontrados = []
+    for filho in widget.get_children() if isinstance(widget, Gtk.Container) else []:
+        encontrados.append(filho)
+        encontrados += _descendentes(filho)
+    return encontrados
+
+
+def _primeiro_texto(widget: Gtk.Widget) -> str:
+    return next((w.get_text() for w in _descendentes(widget) if type(w) is Gtk.Label), "")
+
+
+def _identidade(widget: Gtk.Widget) -> tuple[str, str, str]:
+    """What tells a control apart after a rebuild: its type, its name for the screen reader (or its
+    label), and the first text of its list row. Rows repeat the same button ("Create account")."""
+    nome = widget.get_accessible().get_name() or ""
+    if not nome and isinstance(widget, Gtk.Button):
+        nome = widget.get_label() or ""
+    linha = widget if isinstance(widget, Gtk.ListBoxRow) else widget.get_ancestor(Gtk.ListBoxRow)
+    return type(widget).__name__, nome, _primeiro_texto(linha) if linha is not None else ""
+
+
 class Pagina(Gtk.ScrolledWindow):
     """A scrollable page whose content is rebuilt whenever the state changes."""
 
@@ -64,11 +87,68 @@ class Pagina(Gtk.ScrolledWindow):
         self.add(self._caixa)
 
     def recarregar(self) -> None:
+        """Builds the page again, keeping the user's place.
+
+        A number typed in a spin button is taken in first, so the page keeps it as a change not yet
+        saved (see _pagina_tempo). The keyboard focus goes back to the same control when it is still
+        there, or else to the one in its place: a screen reader user does not lose the way."""
+        for giro in _descendentes(self._caixa):
+            if isinstance(giro, Gtk.SpinButton):
+                giro.update()
+        lugar = self._lugar_do_foco()
+        rolagem = self.get_vadjustment().get_value()
         for filho in self._caixa.get_children():
             self._caixa.remove(filho)
         self._caixa.pack_start(_rotulo(self.titulo, "titulo"), False, False, 0)
         self._construir(self._caixa)
         self._caixa.show_all()
+        if lugar is not None:
+            self._devolver_foco(*lugar)
+        self.get_vadjustment().set_value(rolagem)
+
+    def _ao_alcance(self, widget: Gtk.Widget) -> bool:
+        """Shown and usable: not on a hidden tab (a stack's other pages), nor greyed out."""
+        if not widget.is_sensitive():
+            return False
+        while widget is not None and widget is not self._caixa:
+            if not (widget.get_visible() and widget.get_child_visible()):
+                return False
+            widget = widget.get_parent()
+        return True
+
+    def _controles(self) -> list[Gtk.Widget]:
+        """The page's controls within reach, in order: the ones that take the focus, and combo
+        boxes, whose focus goes to a button of their own."""
+        return [
+            w
+            for w in _descendentes(self._caixa)
+            if (w.get_can_focus() or isinstance(w, Gtk.ComboBox)) and self._ao_alcance(w)
+        ]
+
+    def _lugar_do_foco(self) -> tuple[tuple[str, str, str], int, int] | None:
+        """The control with the keyboard focus in this page: who it is, which one of the controls
+        alike, and its place among the page's controls. None when the focus is elsewhere."""
+        janela = self.get_toplevel()
+        foco = janela.get_focus() if isinstance(janela, Gtk.Window) else None
+        if foco is None or not foco.is_ancestor(self._caixa):
+            return None
+        controles = self._controles()
+        while foco is not None and foco not in controles:
+            foco = foco.get_parent()
+        if foco is None:
+            return None
+        identidade = _identidade(foco)
+        iguais = [w for w in controles if _identidade(w) == identidade]
+        return identidade, iguais.index(foco), controles.index(foco)
+
+    def _devolver_foco(self, identidade: tuple[str, str, str], qual: int, posicao: int) -> None:
+        controles = self._controles()
+        iguais = [w for w in controles if _identidade(w) == identidade]
+        if iguais:
+            iguais[min(qual, len(iguais) - 1)].grab_focus()
+        elif controles:
+            # Gone (an Install button that became Remove): the control now in its place.
+            controles[min(posicao, len(controles) - 1)].grab_focus()
 
 
 class CentralWindow(Gtk.ApplicationWindow):
@@ -91,6 +171,11 @@ class CentralWindow(Gtk.ApplicationWindow):
         self._relatorio_texto = ""
         # What is typed in each website list's field, by list, so a page rebuild keeps it.
         self._rascunhos: dict[str, str] = {}
+        # Daily limits changed on the Screen time page and not saved yet, by account: the saved
+        # limit the change started from, and the minutes chosen (see _pagina_tempo).
+        self._rascunhos_tempo: dict[str, tuple[int | None, int]] = {}
+        # The folder chosen to save the problem report in, kept across rebuilds.
+        self._destino_relatorio: str | None = None
         # The Extras page's tab, kept across rebuilds.
         self._aba_extras = "conteudos"
         # The Extras page's progress bar while something installs.
@@ -102,7 +187,8 @@ class CentralWindow(Gtk.ApplicationWindow):
         self._dialogos = 0
         self._espera: int | None = None
         self._desatualizadas: set[str] = set()
-        self._marca = estado.marca_vigiados(raiz)
+        # What each page was last built from (estado.marcas_paginas).
+        self._marcas: dict[str, tuple] = {}
         self._monitores: list[Gio.FileMonitor] = []
 
         cabecalho = Gtk.HeaderBar(title=_("School Center"), show_close_button=True)
@@ -180,12 +266,17 @@ class CentralWindow(Gtk.ApplicationWindow):
         """Rebuilds every page, after the window's own actions (and when it opens)."""
         # This covers any change the file monitors are still waiting to show.
         self._cancelar_espera()
-        self._marca = estado.marca_vigiados(self._raiz)
         self._desatualizadas.clear()
         self._ajustar_paginas()
-        for pagina in self._paginas.values():
-            if pagina.get_parent() is not None:
-                pagina.recarregar()
+        # The pages this mode leaves out too, so each page has been built from what it reads.
+        marcas = estado.marcas_paginas(self._raiz, self._paginas)
+        for nome in self._paginas:
+            self._reconstruir(nome, marcas[nome])
+
+    def _reconstruir(self, nome: str, marca: tuple | None = None) -> None:
+        """Builds a page from the files as they are now, and notes what it was built from."""
+        self._marcas[nome] = marca if marca is not None else estado.marcas_paginas(self._raiz, [nome])[nome]
+        self._paginas[nome].recarregar()
 
     # Changes made outside the window
 
@@ -234,21 +325,20 @@ class CentralWindow(Gtk.ApplicationWindow):
     def recarregar_por_fora(self) -> None:
         """Follows a change made outside the window: the page in view now, the others when shown.
 
-        The page in view and the Extras tab stay as they are; a page the new mode no longer has
-        goes away, as after the mode switch. Nothing happens when the watched files are as the
-        window last read them."""
-        marca = estado.marca_vigiados(self._raiz)
-        if marca == self._marca:
-            return
-        self._marca = marca
+        Only a page whose own files changed is rebuilt (estado.LEITURAS), and for dpkg's database
+        only what the page shows from it counts: the automatic updates rewrite it many times, and
+        each rebuild would take the keyboard focus away. The page in view and the Extras tab stay
+        as they are, and so does a limit typed and not saved yet; a page the new mode no longer has
+        goes away, as after the mode switch."""
         self._ajustar_paginas()
         visivel = self._pilha.get_visible_child_name()
+        marcas = estado.marcas_paginas(self._raiz, self._paginas)
         for nome, pagina in self._paginas.items():
-            if pagina.get_parent() is None:
-                continue
-            if nome == visivel:
+            if marcas[nome] == self._marcas.get(nome):
                 self._desatualizadas.discard(nome)
-                pagina.recarregar()
+            elif nome == visivel and pagina.get_parent() is not None:
+                self._desatualizadas.discard(nome)
+                self._reconstruir(nome, marcas[nome])
             else:
                 self._desatualizadas.add(nome)
 
@@ -257,7 +347,7 @@ class CentralWindow(Gtk.ApplicationWindow):
         nome = self._pilha.get_visible_child_name()
         if nome in self._desatualizadas:
             self._desatualizadas.discard(nome)
-            self._paginas[nome].recarregar()
+            self._reconstruir(nome)
 
     @contextmanager
     def _dialogo_aberto(self) -> Iterator[None]:
@@ -887,6 +977,9 @@ class CentralWindow(Gtk.ApplicationWindow):
         caixa.pack_start(linha, False, False, 0)
 
     def _pagina_tempo(self, caixa: Gtk.Box) -> None:
+        # Limits changed and not saved yet stay for the accounts still listed, unless the saved
+        # limit changed meanwhile (outside the window, or saved here): then the saved one shows.
+        rascunhos, self._rascunhos_tempo = self._rascunhos_tempo, {}
         if not estado.tempo_instalado(self._raiz):
             caixa.pack_start(_rotulo(_("Screen time is not installed on this computer.")), False, False, 0)
             return
@@ -950,8 +1043,13 @@ class CentralWindow(Gtk.ApplicationWindow):
             textos.pack_start(_rotulo(situacao, "detalhe"), False, False, 0)
             linha.pack_start(textos, True, True, 0)
 
+            mostrado = limite or 60
+            rascunho = rascunhos.get(perfil.usuario)
+            if rascunho is not None and rascunho[0] == limite:
+                mostrado = rascunho[1]
+                self._rascunhos_tempo[perfil.usuario] = rascunho
             ajuste = Gtk.Adjustment(
-                value=limite or 60,
+                value=mostrado,
                 lower=estado.TEMPO_MINIMO,
                 upper=estado.TEMPO_MAXIMO,
                 step_increment=15,
@@ -959,6 +1057,15 @@ class CentralWindow(Gtk.ApplicationWindow):
             )
             minutos = Gtk.SpinButton(adjustment=ajuste, digits=0, numeric=True, valign=Gtk.Align.CENTER)
             minutos.get_accessible().set_name(_("Daily limit for {conta}").format(conta=conta))
+
+            def mudou_minutos(giro: Gtk.SpinButton, usuario: str = perfil.usuario, limite: int | None = limite) -> None:
+                escolhido = giro.get_value_as_int()
+                if escolhido == (limite or 60):
+                    self._rascunhos_tempo.pop(usuario, None)
+                else:
+                    self._rascunhos_tempo[usuario] = (limite, escolhido)
+
+            minutos.connect("value-changed", mudou_minutos)
             unidade = _rotulo(_("minutes"))
             unidade.set_valign(Gtk.Align.CENTER)
             valor = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
@@ -1397,8 +1504,10 @@ class CentralWindow(Gtk.ApplicationWindow):
         for destino in destinos:
             rotulo = _("Desktop") if area and destino == Path(area) else destino.name
             escolha.append(str(destino), rotulo)
-        if destinos:
+        # The folder chosen before a rebuild, while it is still there (a USB stick can go).
+        if destinos and not (self._destino_relatorio and escolha.set_active_id(self._destino_relatorio)):
             escolha.set_active(0)
+        escolha.connect("changed", lambda combo: setattr(self, "_destino_relatorio", combo.get_active_id()))
         linha = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
         linha.pack_start(_rotulo(_("Save to:")), False, False, 0)
         linha.pack_start(escolha, False, False, 0)

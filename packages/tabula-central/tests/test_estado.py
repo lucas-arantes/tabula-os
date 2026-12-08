@@ -6,7 +6,7 @@ import re
 from pathlib import Path
 
 import pytest
-from tabula_central import estado, relatorio
+from tabula_central import estado, main, relatorio
 
 PERFIS = {
     "infantil": 'USUARIO=criancas\nNOME_ESCOLA="Educação Infantil"\nNOME_CASA="Crianças pequenas"\n'
@@ -769,35 +769,87 @@ def test_extras_warnings(campos: dict, memoria: int | None, livre: int | None, e
     assert estado.avisos_conteudo(conteudo(**campos), memoria, livre) == esperado
 
 
-def test_watched_files_fingerprint(raiz: Path) -> None:
-    antes = estado.marca_vigiados(raiz)
-    assert estado.marca_vigiados(raiz) == antes
-    escrever(raiz, estado.MODO, "casa\n")
-    depois = estado.marca_vigiados(raiz)
-    assert depois != antes
-    # A file in a watched folder, then its removal.
+def mudaram(antes: dict, depois: dict) -> set[str]:
+    return {nome for nome in antes if antes[nome] != depois[nome]}
+
+
+def test_page_fingerprints_follow_only_their_files(raiz: Path) -> None:
+    antes = estado.marcas_paginas(raiz)
+    assert set(antes) == set(main.PAGINAS)
+    assert estado.marcas_paginas(raiz) == antes
+    # A limit, then its removal: the Screen time page and the report read it.
     arquivo = escrever(raiz, f"{estado.TEMPO}/criancas", "60\n")
-    com_limite = estado.marca_vigiados(raiz)
-    assert com_limite != depois
+    com_limite = estado.marcas_paginas(raiz)
+    assert mudaram(antes, com_limite) == {"tempo", "relatorio"}
     arquivo.unlink()
-    assert estado.marca_vigiados(raiz) != com_limite
-    # Files the Central does not read do not count.
-    marca = estado.marca_vigiados(raiz)
+    assert mudaram(com_limite, estado.marcas_paginas(raiz)) == {"tempo", "relatorio"}
+    antes = estado.marcas_paginas(raiz)
+    escrever(raiz, estado.FILTRO_BLOQUEADOS, "exemplo.com\n")
+    assert mudaram(antes, depois := estado.marcas_paginas(raiz)) == {"filtro", "relatorio"}
+    escrever(raiz, estado.MODO, "casa\n")
+    assert mudaram(depois, estado.marcas_paginas(raiz)) == set(main.PAGINAS) - {"atualizacoes", "veyon"}
+    # Files no page reads do not count.
+    antes = estado.marcas_paginas(raiz)
     escrever(raiz, "etc/tabula/outra-coisa", "x")
     escrever(raiz, "var/lib/dpkg/status-old", "x")
     escrever(raiz, "var/lib/tabula/conteudo/baixando/wikipedia.zim", "x")
-    assert estado.marca_vigiados(raiz) == marca
+    assert estado.marcas_paginas(raiz) == antes
+    assert estado.marcas_paginas(raiz, ["tempo"]) == {"tempo": antes["tempo"]}
+
+
+def status_dpkg(raiz: Path, *pacotes: tuple[str, str]) -> None:
+    escrever(
+        raiz,
+        estado.DPKG_STATUS,
+        "".join(f"Package: {p}\nStatus: install ok installed\nVersion: {v}\n\n" for p, v in pacotes),
+    )
+
+
+def test_page_fingerprints_take_only_what_they_show_from_dpkg(raiz: Path) -> None:
+    catalogo(raiz)
+    status_dpkg(raiz, ("tabula-base", "0.3.0"), ("tabula-extras-criar", "1"))
+    antes = estado.marcas_paginas(raiz)
+    # The automatic updates at work: other packages come, go and change version, many times.
+    for rodada in range(3):
+        status_dpkg(
+            raiz,
+            ("tabula-base", "0.3.0"),
+            ("tabula-extras-criar", "1"),
+            ("libc6", f"2.41-{rodada}"),
+            *[(f"lib{n}", "1") for n in range(rodada)],
+        )
+        assert estado.marcas_paginas(raiz) == antes
+    # A program group installed: the Extras page and the report.
+    status_dpkg(raiz, ("tabula-base", "0.3.0"), ("tabula-extras-criar", "1"), ("tabula-extras-programar", "1"))
+    assert mudaram(antes, depois := estado.marcas_paginas(raiz)) == {"conteudos", "relatorio"}
+    # A new version of a group already installed shows nowhere; a new tabula-base on Updates and the report.
+    status_dpkg(raiz, ("tabula-base", "0.3.1"), ("tabula-extras-criar", "2"), ("tabula-extras-programar", "1"))
+    assert mudaram(depois, estado.marcas_paginas(raiz)) == {"atualizacoes", "relatorio"}
+
+
+def test_page_fingerprints_without_dpkg_or_catalog(tmp_path: Path) -> None:
+    marcas = estado.marcas_paginas(tmp_path)
+    assert dict(marcas["conteudos"])["extras"] == ()
+    assert dict(marcas["atualizacoes"])["versao"] is None
+    escrever(tmp_path, estado.CONTEUDO_CATALOGO, '{"itens": [1, "x"]}')
+    assert dict(estado.marcas_paginas(tmp_path)["conteudos"])["extras"] == ()
 
 
 def test_watched_paths_are_what_the_pages_read() -> None:
+    """Every file a page reads that the tools or apt change is watched, in a watched folder or
+    covered by dpkg's database (package files, under usr/); every watched path is read by a page."""
+    lidos = {c for caminhos in estado.LEITURAS.values() for c in caminhos}
     vigiados = set(estado.VIGIADOS_ARQUIVOS) | set(estado.VIGIADAS_PASTAS)
-    for caminho in (estado.MODO, estado.CONTAS, estado.DPKG_STATUS, estado.CONTEUDO_ESTADO, estado.CONTEUDO_ZIM):
-        assert caminho in vigiados
+    for caminho in lidos:
+        if caminho.startswith("usr/"):
+            continue
+        assert caminho in vigiados or str(Path(caminho).parent) in estado.VIGIADAS_PASTAS, caminho
+    for caminho in vigiados - {estado.DPKG_STATUS}:
+        assert caminho in lidos or any(str(Path(c).parent) == caminho for c in lidos), caminho
+    assert set(estado.PACOTES_PAGINAS) <= set(estado.LEITURAS)
     # The filter's files are in its folder; the home-mode opt-outs in their own.
     for arquivo in (estado.FILTRO_DESLIGADO, estado.FILTRO_BLOQUEADOS, estado.FILTRO_LIBERADOS):
         assert str(Path(arquivo).parent) in vigiados
-    for pasta in (estado.FILTRO_SEM_FILTRO, estado.TEMPO, estado.LABORATORIO, estado.VEYON, estado.ACESSIBILIDADE):
-        assert pasta in estado.VIGIADAS_PASTAS
 
 
 # Translations

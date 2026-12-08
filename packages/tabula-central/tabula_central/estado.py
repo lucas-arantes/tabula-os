@@ -13,7 +13,7 @@ import re
 import shlex
 import shutil
 import unicodedata
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -498,7 +498,64 @@ VIGIADOS_ARQUIVOS = (
     CARIMBO_ATUALIZACAO,
     REINICIO,
 )
-VIGIADAS_PASTAS = (LABORATORIO, FILTRO, FILTRO_SEM_FILTRO, TEMPO, VEYON, ACESSIBILIDADE, CONTEUDO_ZIM)
+VIGIADAS_PASTAS = (
+    LABORATORIO,
+    FILTRO,
+    FILTRO_SEM_FILTRO,
+    TEMPO,
+    VEYON,
+    ACESSIBILIDADE,
+    # tabula-acessibilidade-aplicar --tela-de-entrada desligar rewrites the file in it.
+    str(Path(TELA_DE_ENTRADA).parent),
+    CONTEUDO_ZIM,
+)
+
+# The files and folders each page of the Central reads, so that a change rebuilds only the pages
+# that show it. Files that come with packages count too (the profiles, the tools a page looks for,
+# the catalog): nothing watches them, but apt writes dpkg's database when it changes them, and the
+# window then compares every page again. dpkg's database itself is in PACOTES_PAGINAS. Keep this
+# in step with the page builders in window.py and with relatorio.gerar: a path left out leaves a
+# page out of date.
+_CONTAS_LIDAS = (MODO, CONTAS, PERFIS, CONTAS_DO_SISTEMA)
+LEITURAS: dict[str, tuple[str, ...]] = {
+    "contas": (MODO, PERFIS, CONTAS_DO_SISTEMA),
+    "laboratorio": (MODO, PERFIS, CONTAS_DO_SISTEMA, LABORATORIO),
+    "filtro": (*_CONTAS_LIDAS, FILTRO, FILTRO_SEM_FILTRO, FILTRO_LISTAS),
+    "tempo": (*_CONTAS_LIDAS, TEMPO, TEMPO_APLICAR),
+    "acessibilidade": (*_CONTAS_LIDAS, ACESSIBILIDADE, ACESSIBILIDADE_APLICAR, TELA_DE_ENTRADA, VLIBRAS),
+    "conteudos": (MODO, PERFIS, CONTAS_DO_SISTEMA, CONTEUDO_CATALOGO, CONTEUDO_ZIM, CONTEUDO_ESTADO),
+    "atualizacoes": (FONTE_TABULA, LINHA, CARIMBO_ATUALIZACAO, REINICIO),
+    "veyon": (VEYON,),
+    "relatorio": (
+        *_CONTAS_LIDAS,
+        LABORATORIO,
+        FILTRO,
+        FILTRO_SEM_FILTRO,
+        TEMPO,
+        TEMPO_APLICAR,
+        VEYON,
+        ACESSIBILIDADE,
+        ACESSIBILIDADE_APLICAR,
+        TELA_DE_ENTRADA,
+        VLIBRAS,
+        CONTEUDO_CATALOGO,
+        CONTEUDO_ZIM,
+        CONTEUDO_ESTADO,
+        FONTE_TABULA,
+        LINHA,
+        CARIMBO_ATUALIZACAO,
+        REINICIO,
+        CONTATO,
+    ),
+}
+# What a page shows from dpkg's database: "versao" is the version of tabula-base, "extras" whether
+# each program group of the catalog is installed. Only that counts, not the file: apt and the
+# automatic updates rewrite it many times in a run, mostly for packages no page shows.
+PACOTES_PAGINAS: dict[str, tuple[str, ...]] = {
+    "conteudos": ("extras",),
+    "atualizacoes": ("versao",),
+    "relatorio": ("versao", "extras"),
+}
 
 
 def _marca(caminho: Path) -> tuple[int, int, int] | None:
@@ -509,20 +566,45 @@ def _marca(caminho: Path) -> tuple[int, int, int] | None:
     return info.st_mtime_ns, info.st_size, info.st_ino
 
 
-def marca_vigiados(raiz: Path = RAIZ) -> tuple:
-    """A fingerprint of the watched files: it changes when one of them is written, made or removed.
+def _marca_caminho(caminho: Path) -> object:
+    """A file's stat, or a folder's file names with theirs: it changes when one is written, made or removed."""
+    try:
+        nomes = sorted(p.name for p in caminho.iterdir())
+    except NotADirectoryError:
+        return _marca(caminho)
+    except OSError:
+        return None
+    return tuple((nome, _marca(caminho / nome)) for nome in nomes)
 
-    The window compares it before rebuilding, so a change it already showed (its own action, seen
-    late by the file monitor) does not rebuild the page again."""
-    partes: list[tuple] = [(nome, _marca(raiz / nome)) for nome in VIGIADOS_ARQUIVOS]
-    for pasta in VIGIADAS_PASTAS:
-        try:
-            nomes = sorted(p.name for p in (raiz / pasta).iterdir())
-        except OSError:
-            partes.append((pasta, None))
-            continue
-        partes.append((pasta, tuple((nome, _marca(raiz / pasta / nome)) for nome in nomes)))
-    return tuple(partes)
+
+def _pacotes_do_catalogo(raiz: Path) -> list[str]:
+    """The packages of the catalog's program groups, which the Extras page looks up in dpkg."""
+    try:
+        itens = json.loads((raiz / CONTEUDO_CATALOGO).read_text(encoding="utf-8"))["itens"]
+        return sorted({i["pacote"] for i in itens if isinstance(i.get("pacote"), str)})
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return []
+
+
+def marcas_paginas(raiz: Path = RAIZ, nomes: Iterable[str] = LEITURAS) -> dict[str, tuple]:
+    """A fingerprint of what each page reads (LEITURAS and PACOTES_PAGINAS), by page name.
+
+    The window keeps the one each page was built from, and after a change made outside it rebuilds
+    only the pages whose fingerprint changed. dpkg's database is read once, and only when a page
+    asked for shows something from it."""
+    pacotes: dict[str, str] | None = None
+    marcas = {}
+    for nome in nomes:
+        partes: list[tuple] = [(c, _marca_caminho(raiz / c)) for c in LEITURAS[nome]]
+        o_que = PACOTES_PAGINAS.get(nome, ())
+        if o_que and pacotes is None:
+            pacotes = pacotes_instalados(raiz)
+        if "versao" in o_que:
+            partes.append(("versao", (pacotes or {}).get("tabula-base")))
+        if "extras" in o_que:
+            partes.append(("extras", tuple((p, p in (pacotes or {})) for p in _pacotes_do_catalogo(raiz))))
+        marcas[nome] = tuple(partes)
+    return marcas
 
 
 def contato(raiz: Path = RAIZ) -> str | None:
