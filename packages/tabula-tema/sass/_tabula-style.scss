@@ -13,10 +13,30 @@ $indicator:     if($light, $light-indicator, $dark-indicator);
 // Selected text and rows: a soft Lousa tint with Grafite text, lighter than
 // the accent fill Orchis uses.
 // Extending the same placeholder again adds every Orchis selector to this
-// later rule.
-%selected_items_primary {
+// later rule. Orchis's lighter variant (Lousa text on a see-through Lousa,
+// under 4.5:1) is used by icon grids, windows with their own title bar and
+// GTK 4 lists, so it gets the same pair.
+%selected_items_primary,
+%selected_items_color {
   color: $on-selection;
   background-color: $selection;
+}
+
+// The same pair as named colors. Orchis sets them to the accent and white,
+// but Thunar paints the selected file's name and icon with
+// theme_selected_bg_color (when file highlighting is on, its default) and
+// writes the name in the .view:selected color above: dark text on Lousa.
+// Programs that read these names get the selection colors too.
+@define-color theme_selected_bg_color #{$selection};
+@define-color theme_selected_fg_color #{$on-selection};
+@define-color theme_unfocused_selected_bg_color #{$selection};
+@define-color theme_unfocused_selected_fg_color #{$on-selection};
+
+// Desktop icons: Orchis gives every label a dark shadow so the white text
+// reads on any wallpaper. A selected label has its own light background and
+// dark text, where the shadow only blurs the letters.
+XfdesktopIconView.view:selected {
+  text-shadow: none;
 }
 
 // Keyboard focus ring.
