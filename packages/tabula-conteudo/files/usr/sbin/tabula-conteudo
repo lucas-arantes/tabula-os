@@ -77,7 +77,7 @@ def catalogo() -> list[dict]:
             raise ValueError(f"catálogo: pacote inválido {item['id']!r}")
         # Read by the Central only; listar and instalar ignore them. modos: where it is offered.
         modos = item.get("modos", MODOS)
-        if not isinstance(modos, list) or not modos or not set(modos) <= set(MODOS):
+        if not isinstance(modos, list) or not modos or not all(isinstance(m, str) and m in MODOS for m in modos):
             raise ValueError(f"catálogo: modos inválidos {item['id']!r}")
         if not isinstance(item.get("pesado", False), bool):
             raise ValueError(f"catálogo: pesado inválido {item['id']!r}")

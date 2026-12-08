@@ -129,7 +129,22 @@ def test_catalogo_valido():
 
 @pytest.mark.parametrize(
     "extra",
-    [{"modos": []}, {"modos": ["sala"]}, {"modos": "escola"}, {"pesado": "sim"}, {"pesado": 1}],
+    [
+        {"modos": []},
+        {"modos": ["sala"]},
+        {"modos": "escola"},
+        {"modos": None},
+        # Not strings: the check must say so, not fail on set() with a TypeError.
+        {"modos": [["escola"]]},
+        {"modos": [{}]},
+        {"modos": ["escola", None]},
+        {"modos": [1]},
+        {"pesado": "sim"},
+        {"pesado": 1},
+        {"pesado": None},
+        {"pesado": [True]},
+        {"pesado": {}},
+    ],
 )
 def test_catalogo_recusa_modos_e_pesado_invalidos(tmp_path, extra):
     modulo = carregar()
