@@ -32,7 +32,7 @@ if [ "${1:-}" = --container ]; then
     if [ -n "${TABULA_VLIBRAS_CACHE:-}" ]; then
         cache=(-v "$(cd "$TABULA_VLIBRAS_CACHE" && pwd):/vlibras-cache:ro,z" -e TABULA_VLIBRAS_CACHE=/vlibras-cache)
     fi
-    exec "$engine" run --rm "${cache[@]}" -v "$ROOT:/src:z" -w /src docker.io/library/debian:trixie \
+    exec "$engine" run --rm ${cache[@]+"${cache[@]}"} -v "$ROOT:/src:z" -w /src docker.io/library/debian:trixie \
         tests/firefox/travas.sh
 fi
 [ -f /.dockerenv ] || [ -f /run/.containerenv ] || [ "${TABULA_IN_CONTAINER:-}" = 1 ] ||
