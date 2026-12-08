@@ -94,7 +94,7 @@
             <tr><th scope="row">Processador</th><td>64 bits, Intel ou AMD (x86-64)</td></tr>
             <tr><th scope="row">Memória</th><td>2 GB na conta da Educação Infantil; 4 GB recomendados</td></tr>
             <tr><th scope="row">Disco</th><td>32 GB</td></tr>
-            <tr><th scope="row">Instalação</th><td>Pendrive de 8 GB ou mais (o arquivo tem cerca de 2,6 GB)</td></tr>
+            <tr><th scope="row">Instalação</th><td>Pendrive de 8 GB ou mais (o arquivo tem cerca de 2,7 GB)</td></tr>
             <tr><th scope="row">Inicialização</th><td>BIOS, UEFI ou UEFI com Secure Boot. O sistema ao vivo é testado nos três; a instalação, só em UEFI sem Secure Boot.</td></tr>
           </tbody>
         </table>
@@ -104,12 +104,20 @@
     <section aria-labelledby="download">
       <h2 id="download">Download</h2>
       <div class="download-fechado">
-        <p>Ainda não há arquivo para baixar. A única versão marcada no código é a de testes 0.2.0-alpha.1, que ainda não tem a Central da Escola nem o repositório do Tabula. A 0.3, descrita nesta página, está em testes. Os arquivos de instalação vão ser publicados no <a href="https://sourceforge.net/projects/tabula-os/">SourceForge</a>, porque a imagem passa do limite de tamanho dos arquivos do GitHub.</p>
+        <p>Ainda não há arquivo para baixar. A versão de testes mais recente é a 0.3.0-alpha.1, descrita nesta página, e os arquivos de instalação vão aparecer nesta seção assim que forem publicados.</p>
       </div>
       <div class="download-aberto">
-        <p>Os arquivos de instalação estão na <a href="https://sourceforge.net/projects/tabula-os/files/">página de arquivos do SourceForge</a>. Cada versão vem com um arquivo <code>SHA256SUMS</code>. Para conferir se o download chegou inteiro, rode na pasta dos dois arquivos:</p>
+        <p>A versão de testes 0.3.0-alpha.1 é uma imagem ISO híbrida para computadores de 64 bits:</p>
+        <ul>
+          <li><a href="https://downloads.tabula-os.org/0.3.0-alpha.1/tabula-0.3.0-alpha.1-amd64.hybrid.iso">tabula-0.3.0-alpha.1-amd64.hybrid.iso</a>, o download principal;</li>
+          <li>o <a href="https://sourceforge.net/projects/tabula-os/files/0.3.0-alpha.1/">espelho no SourceForge</a>, com os mesmos arquivos;</li>
+          <li>o <a href="https://downloads.tabula-os.org/0.3.0-alpha.1/tabula-0.3.0-alpha.1-amd64.hybrid.iso.torrent">arquivo torrent</a>;</li>
+          <li>o <a href="https://downloads.tabula-os.org/0.3.0-alpha.1/SHA256SUMS">SHA256SUMS</a>, com a soma de verificação da imagem.</li>
+        </ul>
+        <p>Para conferir se o download chegou inteiro, salve o <code>SHA256SUMS</code> na mesma pasta da imagem e rode, nessa pasta:</p>
         <pre><code>sha256sum -c SHA256SUMS</code></pre>
-        <p>No Windows, abra o PowerShell na pasta do arquivo, rode <code>Get-FileHash</code> seguido do nome do arquivo e compare o resultado com a linha dele no <code>SHA256SUMS</code>.</p>
+        <p>O resultado deve terminar em <code>tabula-0.3.0-alpha.1-amd64.hybrid.iso: OK</code>.</p>
+        <p>No Windows, abra o PowerShell na pasta da imagem, rode <code>Get-FileHash .\tabula-0.3.0-alpha.1-amd64.hybrid.iso</code> e compare o valor da coluna <code>Hash</code> com o começo da linha da imagem no <code>SHA256SUMS</code>. O PowerShell mostra as letras em maiúsculas, e o <code>SHA256SUMS</code>, em minúsculas; o valor é o mesmo.</p>
         <p>Esta ainda é uma versão de testes, para experimentar em computadores e laboratórios de teste.</p>
       </div>
       <p>O que mudou em cada versão está no <a href="https://github.com/lucas-arantes/tabula-os/blob/main/CHANGELOG.md">registro de mudanças</a>, junto com o que ainda não foi testado e os problemas conhecidos.</p>

@@ -2,7 +2,9 @@
 
 O Tabula segue o [Versionamento Semântico 2.0.0](https://semver.org/lang/pt-BR/), e este arquivo segue o formato [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 
-## [Não publicado]
+## [0.3.0-alpha.1] - 2026-12-08
+
+Segunda versão de testes. Serve para experimentar em computadores e laboratórios de teste, ainda não para uso diário nas escolas.
 
 ### Novidades
 
@@ -15,7 +17,7 @@ O Tabula segue o [Versionamento Semântico 2.0.0](https://semver.org/lang/pt-BR/
 - No modo casa, o filtro de sites pode ser desligado só para uma conta. No modo escola, todas as contas compartilhadas têm filtro, e a escolha feita no modo casa fica guardada.
 - Tempo de tela no modo casa: limite diário para as contas das crianças, definido na Central da Escola (timekpr-next). Os avisos dizem em português quanto tempo falta, como "Faltam 0 horas, 4 minutos e 59 segundos", cabem numa linha, ficam 10 segundos na tela e não se acumulam. O relógio do computador passa a ser acertado pela internet.
 - Nas contas do Fundamental e do Médio, o Firefox abre numa página inicial do Tabula, que funciona sem internet. Essas contas não podem trocar a página inicial, e nem elas nem a conta das crianças pequenas abrem as configurações avançadas (about:config). A conta do adulto continua sem travas.
-- Leitor de tela Orca com a voz brasileira Letícia, que funciona sem internet. Super+Alt+S liga e desliga na tela de entrada e em todas as contas, e o menu do pendrive tem a opção "Experimentar o Tabula com acessibilidade".
+- Leitor de tela Orca com a voz brasileira Letícia, que funciona sem internet. Super+Alt+S liga e desliga na tela de entrada e em todas as contas, e o menu do pendrive tem a opção "Experimentar o Tabula com acessibilidade". Se o leitor de tela estava ligado durante a instalação, o computador instalado começa com ele ligado na tela de entrada e, por isso, em todas as contas.
 - Teclado virtual, alto contraste, texto maior e letra para dislexia, com atalhos parecidos com os do Windows. O Firefox e o LibreOffice seguem o alto contraste. No modo Infantil, o teclado virtual se esconde enquanto o GCompris ou o Tux Paint está aberto, porque os dois mostram o seu próprio teclado. Também no modo Infantil, a letra para dislexia vale para o lançador, e os títulos das janelas continuam na letra bastão (Andika), a que a criança está aprendendo a ler.
 - Página Acessibilidade na Central da Escola: o adulto escolhe o que cada conta liga sozinha ao entrar, e a escolha continua valendo no modo laboratório. No modo Infantil, o botão ACESSIBILIDADE faz o mesmo com a senha de um adulto.
 - O Firefox vem com a extensão VLibras, que traduz textos para a Libras. Ela precisa de internet e manda só o texto escolhido para o serviço VLibras do governo.
@@ -35,7 +37,7 @@ O Tabula segue o [Versionamento Semântico 2.0.0](https://semver.org/lang/pt-BR/
 - Os computadores com Tabula recebem pela internet as correções dos pacotes do próprio Tabula, e não só as do Debian. Cada versão tem sua linha de correções: um computador na 0.3 só passa para a 0.4 quando alguém decide atualizar.
 - O filtro de sites desligado continua desligado depois de reiniciar o computador.
 - O GCompris abre direto nas atividades, sem a janela de boas-vindas e sem perguntar se deve baixar vozes. Antes, essas perguntas, que uma criança pequena não sabe responder, voltavam a cada aula nos computadores de laboratório.
-- Se o repositório do Tabula sair do ar, os computadores continuam recebendo as atualizações de segurança do Debian. Antes, uma correção do Tabula pendente podia travar todas as atualizações automáticas.
+- Se o repositório do Tabula sair do ar, os computadores continuam recebendo as atualizações de segurança do Debian.
 - Na nova aba do Firefox, as contas das crianças e dos alunos não mostram atalhos de sites (os atalhos padrão incluem o Reddit), e nenhuma conta mostra notícias ou conteúdo patrocinado.
 - O menu e a janela de Configurações das contas do Fundamental e do Médio não mostram mais as ferramentas de controle remoto (Veyon e X11VNC) nem as configurações que valem para o computador todo, como rede, impressoras, perfis de cor e tela de entrada. Elas continuam na conta do adulto.
 - O lançador do modo Infantil começa com o foco no primeiro aplicativo, mostra quais aplicativos estão abertos sem depender de cor e cabe em telas de 1024x768 com quatro aplicativos. Quando os blocos não cabem na tela, por exemplo com cinco ou mais aplicativos ou com o texto maior ligado, eles diminuem um pouco, e a criança vê todos sem rolar a tela. Com o teclado virtual preso embaixo da tela, os blocos ficam acima dele, e a última fileira não fica mais escondida atrás do teclado.
@@ -44,7 +46,7 @@ O Tabula segue o [Versionamento Semântico 2.0.0](https://semver.org/lang/pt-BR/
 - A página "Usuários" do instalador não tem mais a opção de entrar automaticamente. Quem decide isso são as contas compartilhadas: se só uma faixa de idade foi marcada, a conta dela entra sozinha.
 - A página "Resumo" do instalador mostra todas as escolhas antes de a instalação começar: o uso do computador, as contas que vão ser criadas, se uma delas entra sozinha, a conta do adulto e o nome do computador. O teclado aparece com o nome em português. O disco que vai ser apagado fica em destaque, e os passos de particionamento aparecem em letra menor, abaixo dele. As barras com o disco antes e depois saíram da página.
 - A imagem do Tabula não traz mais o firmware de algumas placas de Wi-Fi antigas da Broadcom, porque as regras do fabricante não deixam claro se ele pode ser distribuído. Nesses computadores, o Wi-Fi não funciona ao experimentar pelo pendrive. Depois de instalar, dá para instalar o firmware com um cabo de rede ligado. Veja [Instalar o Tabula](docs/instalar.md#depois-de-instalar).
-- Nas contas das crianças e dos alunos, o Firefox não instala extensões e não deixa mudar o proxy, porque uma extensão de proxy ou VPN, ou um proxy configurado no próprio Firefox, passava por fora do filtro de sites. A VPN do Firefox fica desligada, e a sincronização com uma conta Mozilla não traz extensões. O VLibras continua instalado. Extensões instaladas antes da atualização ficam nessas contas até o adulto removê-las em Extensões e temas (about:addons). A página Extensões e temas dessas contas também não mostra extensões recomendadas nem a busca por outras. Um proxy configurado à mão no Firefox dessas contas deixa de valer: o proxy da escola passa a ser configurado na política Proxy, como explica [Firefox nas contas das crianças e dos alunos](docs/administrar.md#firefox-nas-contas-das-crianças-e-dos-alunos).
+- Nas contas das crianças e dos alunos, o Firefox não instala extensões e não deixa mudar o proxy, porque uma extensão de proxy ou VPN, ou um proxy configurado no próprio Firefox, passava por fora do filtro de sites. A VPN do Firefox fica desligada, e a sincronização com uma conta Mozilla não traz extensões. O VLibras continua instalado. A página Extensões e temas dessas contas também não mostra extensões recomendadas nem a busca por outras. Um proxy configurado à mão no Firefox dessas contas deixa de valer: o proxy da escola passa a ser configurado na política Proxy, como explica [Firefox nas contas das crianças e dos alunos](docs/administrar.md#firefox-nas-contas-das-crianças-e-dos-alunos).
 - O pendrive de laboratório preparado para o modo casa dá aos computadores os nomes tabula-casa-01, tabula-casa-02 e assim por diante, em vez de tabula-lab. O LEIA-ME desse pendrive fala com a família, sem falar de laboratório, professor ou Veyon. Nos dois modos, o LEIA-ME mostra os nomes que os computadores vão receber, também quando se escolhe outro prefixo.
 
 ### Correções
@@ -56,39 +58,28 @@ O Tabula segue o [Versionamento Semântico 2.0.0](https://semver.org/lang/pt-BR/
 - Alguns textos da área de trabalho e do gerenciador de arquivos estavam em português de Portugal, como "Criar ligação para URL" e "Abrir com outra aplicação". Agora estão em português do Brasil, e o ícone da pasta pessoal na área de trabalho se chama "Pasta pessoal", como no gerenciador de arquivos.
 - No gerenciador de arquivos e na área de trabalho, o nome de um item selecionado aparecia em letra escura sobre o azul escuro da seleção, difícil de ler. Agora a seleção é de um azul claro, com a letra escura.
 - O gerenciador de arquivos mostrava o tipo dos arquivos em inglês, como "Folder", ou em português de Portugal, como "ficheiro". Agora mostra em português do Brasil, como "Pasta".
-- Dois relatórios salvos no mesmo minuto pela Central da Escola tinham o mesmo nome, e o segundo apagava o primeiro. Agora o segundo ganha um número no fim do nome. A Central também termina de gravar o arquivo antes de dizer que salvou, então dá para tirar o pendrive logo em seguida.
 - O Veyon tinha cerca de um quarto dos textos em inglês e algumas traduções erradas, como "1% dias" no lugar do número de dias. O Tabula agora traz uma tradução completa em português do Brasil para a versão do Veyon que vem no Debian.
 - Na tela de entrada, dava para escolher outra sessão para uma conta compartilhada. Uma criança podia escolher "Sessão do Xfce" na conta das crianças pequenas e entrar na área de trabalho completa, fora do modo Infantil. Agora cada conta compartilhada abre sempre a sua própria sessão, e a tela de entrada não oferece mais a sessão Wayland experimental do Xfce.
 - A instalação pelo pendrive de laboratório às vezes não começava e ficava parada na tela de abertura do Tabula. Agora ela começa sempre.
 - Um computador instalado pelo pendrive de laboratório no modo casa ficava com o Veyon ligado, e o computador do professor podia ver a tela dele. Agora o Veyon fica desligado no modo casa, também nos computadores que já estavam instalados.
 - Os computadores instalados pelo pendrive de laboratório começavam em inglês: a tela de entrada, os nomes das pastas e os ícones da área de trabalho. Agora o sistema instalado começa em português do Brasil.
 - Alguns itens do menu, como o Tux Typing, o Thonny e o Veyon, tinham a descrição em inglês. Agora o menu está todo em português.
-- Ao clicar com o botão direito na área de trabalho ou numa pasta, aparecia a opção "Open Terminal Here", em inglês. Agora ela se chama "Abrir terminal aqui". Na conta do Fundamental, que não tem terminal no menu, a opção não aparece. Num computador atualizado, a opção em inglês que ficava guardada na conta do adulto também sai.
+- Ao clicar com o botão direito na área de trabalho ou numa pasta, aparecia a opção "Open Terminal Here", em inglês. Agora ela se chama "Abrir terminal aqui". Na conta do Fundamental, que não tem terminal no menu, a opção não aparece.
 - Nos terminais de texto (Ctrl+Alt+F1 a F6), o pedido de senha aparecia em inglês. Agora ele sai em português, assim como o aviso "Permissão negada" que recusa a entrada de uma conta com limite de tempo de tela.
 - No modo Infantil, o Tux Paint não abria. Agora ele abre em tela cheia e guarda os desenhos em Meus Trabalhos > Desenhos.
-- Os instaladores colocavam a conta do adulto no grupo audio. Com isso, um programa de som que ficasse aberto na conta do adulto, por exemplo depois de entrar pelo ssh, podia prender a placa de som, e o leitor de tela da tela de entrada e as contas das crianças ficavam mudos. Agora a conta do adulto não entra nesse grupo, e a atualização de um computador instalado com a 0.2 tira desse grupo as contas de administrador. A mudança vale depois de reiniciar o computador.
+- Os instaladores colocavam a conta do adulto no grupo audio. Com isso, um programa de som que ficasse aberto na conta do adulto, por exemplo depois de entrar pelo ssh, podia prender a placa de som, e o leitor de tela da tela de entrada e as contas das crianças ficavam mudos. Agora a conta do adulto não entra nesse grupo.
 - A marca do Tabula no canto da tela de entrada aparecia cortada na borda de baixo. Agora ela aparece inteira, alinhada com a caixa de entrada.
 - A tela de entrada não conseguia ligar o toque para clicar do touchpad, porque faltava o programa xinput. Agora ele vem instalado.
 - Durante a instalação, um texto dizia que o computador sempre abriria no modo Infantil. Agora os textos explicam o que acontece: se só uma faixa de idade foi marcada, a conta dela entra sozinha; se mais de uma foi marcada, cada pessoa escolhe a sua na tela de entrada.
 - O instalador gráfico deixava o computador com a tela de entrada do Debian, e não a do Tabula. Agora o computador instalado por ele começa com a tela de entrada do Tabula. Num computador já instalado assim, um administrador pode trocar a linha `greeter-session=lightdm-greeter` por `greeter-session=slick-greeter` no arquivo /etc/lightdm/lightdm.conf e reiniciar o computador.
 - Dava para passar da página "Contas" do instalador sem marcar nenhuma faixa de idade, e o computador ficava sem contas compartilhadas. Agora o botão "Próximo" só funciona depois de marcar pelo menos uma.
 - O instalador deixava criar a conta do adulto sem senha. Agora é preciso digitar uma senha, que pode ser curta e simples, e a opção "Exigir senhas fortes" saiu da página "Usuários".
-- A opção de entrar automaticamente, marcada durante a instalação, passava por cima das contas compartilhadas. Agora ela fica desligada quando o computador tem contas compartilhadas. Num computador já instalado, isso acontece na próxima vez que alguém trocar o modo ou criar uma conta pela Central da Escola.
+- A opção de entrar automaticamente, marcada durante a instalação, passava por cima das contas compartilhadas. Agora ela fica desligada quando o computador tem contas compartilhadas.
 - O Resumo do instalador mostrava "Configure timezone para 1" e "modelo teclado foi configurado para 1". Agora ele mostra o fuso horário e o modelo de teclado.
 - Alguns textos do instalador estavam em português de Portugal ou em inglês, como "Este programa irá fazer-lhe algumas perguntas", "Toggle log" e os nomes dos teclados. Agora estão em português do Brasil, e as cidades do fuso horário aparecem com acento, como São Paulo e Belém.
 - No instalador, o botão "Sobre" quase não aparecia na barra lateral escura. Agora ele está claro.
 - O menu Iniciar mostrava o logotipo do Debian como foto de todas as contas. Agora mostra um ícone de pessoa. Quem escolheu a própria foto continua com ela.
 - Os computadores instalados mostravam telas do Debian ao ligar e ao desligar: o fundo azul do menu de inicialização e a tela de carregamento. Agora as duas são do Tabula.
-
-### Problemas conhecidos
-
-- Um site bloqueado pelo AdGuard pode mostrar a página de aviso do AdGuard (às vezes em inglês) ou um alerta de segurança em sites com https. Um site bloqueado pelas listas do computador mostra a página "Servidor não encontrado". Não dá para ter uma página de bloqueio própria em português.
-- Numa rede só com IPv6, as contas com filtro só abrem os sites que também têm endereço IPv6. Se a rede informa o servidor DNS por um endereço que começa com fe80, elas não abrem nenhum site.
-- As travas do Firefox nas contas compartilhadas evitam mudanças por engano e barram extensões e proxy, mas quem conhece endereços internos do Firefox, usa o terminal ou mexe nos arquivos da conta consegue contorná-las.
-- O instalador gráfico ainda não é lido pelo leitor de tela.
-- A instalação ao lado de outro sistema ainda não é recomendada. Recomenda-se instalar o Tabula ocupando o disco inteiro, depois de copiar os arquivos importantes.
-- No notebook Dell Latitude 5590, o computador não volta da suspensão: a tela fica preta e é preciso desligar no botão. Nesse modelo, prefira desligar em vez de suspender.
-- O LibreOffice, ao salvar um arquivo .docx, tira o link de endereços que levam a uma parte da página (os que têm # no fim, como site.com.br/pagina#parte). O texto continua lá, mas sem o link.
 
 ### Testado
 
@@ -105,6 +96,16 @@ O Tabula segue o [Versionamento Semântico 2.0.0](https://semver.org/lang/pt-BR/
 - A instalação dos grupos de programas da página Extras, que chegam ao repositório do Tabula junto com esta versão.
 - O Veyon entre dois computadores reais.
 - Computadores antigos de escola e computadores com 4 GB de memória e disco rígido.
+
+### Problemas conhecidos
+
+- Um site bloqueado pelo AdGuard pode mostrar a página de aviso do AdGuard (às vezes em inglês) ou um alerta de segurança em sites com https. Um site bloqueado pelas listas do computador mostra a página "Servidor não encontrado". Não dá para ter uma página de bloqueio própria em português.
+- Numa rede só com IPv6, as contas com filtro só abrem os sites que também têm endereço IPv6. Se a rede informa o servidor DNS por um endereço que começa com fe80, elas não abrem nenhum site.
+- As travas do Firefox nas contas compartilhadas evitam mudanças por engano e barram extensões e proxy, mas quem conhece endereços internos do Firefox, usa o terminal ou mexe nos arquivos da conta consegue contorná-las.
+- O instalador gráfico ainda não é lido pelo leitor de tela.
+- A instalação ao lado de outro sistema ainda não é recomendada. Recomenda-se instalar o Tabula ocupando o disco inteiro, depois de copiar os arquivos importantes.
+- No notebook Dell Latitude 5590, o computador não volta da suspensão: a tela fica preta e é preciso desligar no botão. Nesse modelo, prefira desligar em vez de suspender.
+- O LibreOffice, ao salvar um arquivo .docx, tira o link de endereços que levam a uma parte da página (os que têm # no fim, como site.com.br/pagina#parte). O texto continua lá, mas sem o link.
 
 ## [0.2.0-alpha.1] - 2026-12-04
 
@@ -141,5 +142,5 @@ Primeira versão de testes. Serve para experimentar em computadores e laboratór
 - Algumas tarefas de administração ainda precisam do Terminal. Veja os [guias](docs/README.md).
 - O aplicativo de escritório padrão ainda não foi escolhido; por enquanto é o LibreOffice.
 
-[Não publicado]: https://github.com/lucas-arantes/tabula-os/compare/v0.2.0-alpha.1...HEAD
+[0.3.0-alpha.1]: https://github.com/lucas-arantes/tabula-os/compare/v0.2.0-alpha.1...v0.3.0-alpha.1
 [0.2.0-alpha.1]: https://github.com/lucas-arantes/tabula-os/releases/tag/v0.2.0-alpha.1

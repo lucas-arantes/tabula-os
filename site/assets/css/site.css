@@ -2,7 +2,7 @@
  *
  * Colors come from design/tokens.yaml. The block of --core-*, --profile-*,
  * --light-* and --dark-* variables below copies token values by name, and
- * tools/site_check.py fails when one of them drifts from tokens.yaml. The
+ * tools/verificar-site.py fails when one of them drifts from tokens.yaml. The
  * rest of the file uses only the semantic variables (--fundo, --texto, ...).
  */
 
@@ -10,8 +10,9 @@
  * DOWNLOAD SWITCH
  * While there is nothing to download, every element marked
  * .download-aberto stays hidden and the .download-fechado ones show.
- * On the day the files are on SourceForge, change the selector on the next
- * line from .download-aberto to .download-fechado. Nothing else changes.
+ * On the day the image, SHA256SUMS and torrent are on downloads.tabula-os.org
+ * and the SourceForge mirror, change the selector on the next line from
+ * .download-aberto to .download-fechado. Nothing else changes.
  * ------------------------------------------------------------------------ */
 .download-aberto {
   display: none !important;

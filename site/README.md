@@ -15,14 +15,14 @@ O site não usa cookies, rastreadores, contadores de visitas nem arquivos de out
 
 ## Ligar o download
 
-Enquanto não há arquivo para baixar, as páginas mostram "Acompanhe o lançamento". Quando a versão estiver no SourceForge, troque uma linha no começo de `assets/css/site.css`:
+Enquanto não há arquivo para baixar, as páginas mostram "Acompanhe o lançamento". Quando a imagem, o `SHA256SUMS` e o arquivo torrent estiverem em <https://downloads.tabula-os.org/> e no espelho do SourceForge, troque uma linha no começo de `assets/css/site.css`:
 
 ```css
 .download-aberto {      /* antes */
 .download-fechado {     /* depois */
 ```
 
-Os botões e textos de download das três páginas aparecem juntos, todos apontando para <https://sourceforge.net/projects/tabula-os/files/>.
+Os botões e textos de download das três páginas aparecem juntos. O link principal aponta para a imagem em `https://downloads.tabula-os.org/VERSÃO/`, e o SourceForge (`https://sourceforge.net/projects/tabula-os/files/VERSÃO/`) fica como espelho. A cada versão nova, troque o número da versão nos links de `index.html`, `en.html` e `documentacao.html`.
 
 ## Guia e planos de aula do professor
 

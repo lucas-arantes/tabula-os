@@ -85,5 +85,5 @@ if [ -z "$iso" ]; then
 fi
 mkdir -p "$OUT"
 mv "$iso" "$OUT/"
-(cd "$OUT" && sha256sum ./*.iso > SHA256SUMS)
+(cd "$OUT" && sha256sum -- "$(basename "$iso")" > SHA256SUMS)
 echo "==> $OUT/$(basename "$iso")"

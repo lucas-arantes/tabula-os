@@ -2,7 +2,7 @@
 
 Tabula is a free, open-source operating system for school and home computers in Brazil. It comes in Brazilian Portuguese with educational apps preinstalled, and it runs well on older computers, including those that do not meet the official Windows 11 requirements.
 
-> **Status:** in development. The 0.2.0-alpha.1 test version is tagged in the code, but there is no download yet.
+> **Status:** in development. The latest test version is 0.3.0-alpha.1. The installer image is in the [download section of the website](https://tabula-os.org/en.html#status).
 > It is intended for testing on computers and labs, not yet for daily school use.
 
 The main documentation is in Portuguese: see [README.md](README.md).
