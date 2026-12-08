@@ -697,6 +697,83 @@ def test_tiles_fit_above_a_docked_keyboard(make_window, monkeypatch):
     assert not screen.handlers and not keyboard.handlers
 
 
+def watch_fake_docks(monkeypatch) -> tuple[FakeWnckScreen, FakeWnckWindow, list[Gdk.Rectangle]]:
+    """A libwnck screen with Onboard not yet docked, and the docks the launcher sees."""
+    keyboard = FakeWnckWindow(dock=True)
+    screen = FakeWnckScreen([])
+    monkeypatch.setattr(window, "_wnck_screen", lambda: screen)
+    monkeypatch.setattr(window, "_is_dock", lambda w: w.dock)
+    docked: list[Gdk.Rectangle] = []
+    monkeypatch.setattr(window, "docks", lambda: list(docked))
+    return screen, keyboard, docked
+
+
+def count_rebuilds(win, monkeypatch) -> list[int]:
+    rebuilds = []
+    rebuild = win.rebuild_grid
+    monkeypatch.setattr(win, "rebuild_grid", lambda *a, **k: rebuilds.append(1) or rebuild(*a, **k))
+    return rebuilds
+
+
+def test_few_tiles_just_move_above_a_docked_keyboard(make_window, monkeypatch):
+    """Three tiles fit above Onboard at full size: they move up and are not built again."""
+    screen, keyboard, docked = watch_fake_docks(monkeypatch)
+    win = make_window(3)
+    show_on_screen(win, monkeypatch, 1024, 768, State())
+    tiles = tiles_in_order(win)
+    tiles[1].grab_focus()
+    rebuilds = count_rebuilds(win, monkeypatch)
+    area = window.monitor_area()
+
+    docked.append(rect(area.x, area.y + 768 - 205, 1024, 205))
+    screen.windows.append(keyboard)
+    screen.emit("window-opened", keyboard)
+    settle(0.1)
+    assert not rebuilds and tiles_in_order(win) == tiles and win.get_focus() is tiles[1]
+    assert win.tile_scale == 1.0 and win._scroller.get_margin_bottom() == 205
+    assert tile_bottoms(win) <= 768 - 205 and scrolled_tiles(win) == 0
+    # In the middle of the room left above the keyboard.
+    top = tiles[0].translate_coordinates(win, 0, 0)[1]
+    room_top = win._scroller.translate_coordinates(win, 0, 0)[1]
+    assert abs((top - room_top) - (768 - 205 - tile_bottoms(win))) <= 2
+
+    docked.clear()
+    screen.windows.remove(keyboard)
+    screen.emit("window-closed", keyboard)
+    settle(0.1)
+    assert not rebuilds and tiles_in_order(win) == tiles
+    assert win._scroller.get_margin_bottom() == 0 and tile_bottoms(win) > 768 - 205
+
+
+def test_refit_in_the_background_keeps_the_focused_tile(make_window, monkeypatch):
+    """Onboard goes while a game is in front: back in front, the launcher is on the same tile."""
+    screen, keyboard, docked = watch_fake_docks(monkeypatch)
+    win = make_window(5)
+    show_on_screen(win, monkeypatch, 1024, 768, State())
+    area = window.monitor_area()
+    docked.append(rect(area.x, area.y + 768 - 205, 1024, 205))
+    screen.windows.append(keyboard)
+    screen.emit("window-opened", keyboard)
+    settle(0.1)
+    before = tiles_in_order(win)
+    before[1].grab_focus()
+    # The game takes the focus.
+    event = Gdk.Event.new(Gdk.EventType.FOCUS_CHANGE)
+    event.focus_change.window = win.get_window()
+    event.focus_change.in_ = 0
+    win.send_focus_change(event)
+    settle(0.05)
+    assert not before[1].has_focus() and win.get_focus() is before[1]
+
+    docked.clear()
+    screen.windows.remove(keyboard)
+    screen.emit("window-closed", keyboard)
+    settle(0.1)
+    after = tiles_in_order(win)
+    assert after[1] is not before[1]
+    assert win.get_focus() is after[1]
+
+
 def test_tiles_fitted_again_back_in_front(make_window, monkeypatch):
     """Without libwnck the launcher looks for a dock when it comes back to the front."""
     monkeypatch.setattr(window, "_wnck_screen", lambda: None)

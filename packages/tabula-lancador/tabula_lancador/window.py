@@ -225,10 +225,13 @@ class LauncherWindow(Gtk.ApplicationWindow):
         self._open: set[str] = set()
         self._grid: Gtk.Grid | None = None
         # How much the tiles shrank to fit the screen, the top bar's height
-        # they were fitted under and the room they were fitted in (rebuild_grid).
+        # they were fitted under, the room they were fitted in, and the
+        # tiles' size and columns there (rebuild_grid).
         self.tile_scale = 1.0
         self._fit_bar_height = 0
         self._fit_room = (0, 0)
+        self._fit_tile_size: tuple[int, int] | None = None
+        self._fit_columns = 1
         self._refit = 0
         # The libwnck signals the launcher listens to for docks (_watch_docks).
         self._wnck_handlers: list[tuple[object, int]] = []
@@ -319,7 +322,12 @@ class LauncherWindow(Gtk.ApplicationWindow):
         room_width, room_height = tile_room(area, docked, bar_height)
         self._fit_bar_height = bar_height
         self._fit_room = (room_width, room_height)
-        focused = next((i for i, tile in self._tiles.items() if tile.has_focus()), None)
+        self._fit_tile_size = None
+        # The window's focus widget, not has_focus(): a refit can come while
+        # another window is in front (a game, the accessibility dialog), and
+        # the launcher must come back to the tile it was on.
+        focus = self.get_focus()
+        focused = next((i for i, tile in self._tiles.items() if tile is focus), None)
         if self._grid is not None:
             self._grid.destroy()
         self._tiles = {}
@@ -350,6 +358,8 @@ class LauncherWindow(Gtk.ApplicationWindow):
                 break
             scale = max(MIN_TILE_SCALE, math.floor(scale * factor * 100) / 100)
         self.tile_scale = scale
+        self._fit_tile_size = (width, height)
+        self._fit_columns = columns
         for index, tile in enumerate(tiles):
             grid.child_set_property(tile, "left-attach", index % columns)
             grid.child_set_property(tile, "top-attach", index // columns)
@@ -380,9 +390,30 @@ class LauncherWindow(Gtk.ApplicationWindow):
         # the tiles were fitted under.
         laid_out = self._top_bar.get_allocated_height()
         height = laid_out if self._top_bar.get_mapped() else self._fit_bar_height
-        if height != self._fit_bar_height or tile_room(monitor_area(), docks(), height) != self._fit_room:
+        area, docked = monitor_area(), docks()
+        room = tile_room(area, docked, height)
+        if height != self._fit_bar_height:
             self.rebuild_grid(bar_height=height)
+        elif room != self._fit_room:
+            if self._same_layout(room):
+                # Only the dock changed, and the tiles keep their size and
+                # columns: they move to the middle of the new room, and the
+                # tile with the focus stays the same widget.
+                self._scroller.set_margin_bottom(covered_bottom(area, docked))
+                self._fit_room = room
+            else:
+                self.rebuild_grid(bar_height=height)
         return GLib.SOURCE_REMOVE
+
+    def _same_layout(self, room: tuple[int, int]) -> bool:
+        """Whether full-size tiles would keep their columns, unshrunk, in this room.
+
+        Shrunk tiles are always built again: they may grow or have to shrink more.
+        """
+        if self._fit_tile_size is None or self.tile_scale < 1:
+            return False
+        width, height = self._fit_tile_size
+        return tile_layout(len(self._apps), width, height, *room) == (self._fit_columns, 1.0)
 
     def _watch_docks(self) -> None:
         """Fits the tiles again when a dock (a docked Onboard) comes, goes or changes size.
