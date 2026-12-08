@@ -70,7 +70,16 @@ sleep 2
 
 falhou=0
 falha() { echo "FALHOU: $*"; falhou=1; }
-quantos() { pgrep -c -x onboard; }
+# An Onboard stopped here leaves a zombie until PID 1 reaps it, and a
+# container's PID 1 may never do that (CI runs "tail -f /dev/null"): count
+# only the ones that still run.
+vivos() {
+    local p
+    for p in $(pgrep -x onboard); do
+        case "$(ps -o stat= -p "$p" 2>/dev/null)" in Z* | "") ;; *) echo "$p" ;; esac
+    done
+}
+quantos() { vivos | wc -l; }
 visivel() {
     gdbus call --session --dest org.onboard.Onboard --object-path /org/onboard/Onboard/Keyboard \
         --method org.freedesktop.DBus.Properties.Get org.onboard.Onboard.Keyboard Visible 2>/dev/null |
@@ -92,7 +101,7 @@ esperar() {
 parar() {
     pkill -x onboard
     for _ in $(seq 50); do
-        ! pgrep -x onboard >/dev/null && ! com_nome && return 0
+        [ -z "$(vivos)" ] && ! com_nome && return 0
         sleep 0.2
     done
     pkill -9 -x onboard

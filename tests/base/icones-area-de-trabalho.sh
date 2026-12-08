@@ -72,7 +72,16 @@ confiavel() {
         sed -n 's/^ *metadata::xfce-exe-checksum: //p')
     [ -n "$marca" ] && [ "$marca" = "$(sha256sum "$1" | cut -d' ' -f1)" ]
 }
-metadados_rodando() { pgrep -u aluno -x gvfsd-metadata >/dev/null; }
+# A killed daemon whose parent is gone stays as a zombie until PID 1 reaps
+# it, and a container's PID 1 may never do that (CI runs "tail -f
+# /dev/null"): count only processes that still run.
+vivos() { # pgrep arguments
+    local p
+    for p in $(pgrep "$@"); do
+        case "$(ps -o stat= -p "$p" 2>/dev/null)" in Z* | "") ;; *) echo "$p" ;; esac
+    done
+}
+metadados_rodando() { [ -n "$(vivos -u aluno -x gvfsd-metadata)" ]; }
 
 step "1. primeiro login"
 login
