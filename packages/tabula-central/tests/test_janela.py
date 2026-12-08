@@ -480,6 +480,8 @@ def test_report_page_names_who_helps_in_each_mode(app, registro, tmp_path: Path)
     j = janela(app, montar(tmp_path, "casa"))
     relatorio = Pagina(j, "relatorio")
     assert "Then give the file to whoever helps you with this computer, saying what happened." in relatorio.textos
+    assert relatorio.tem_texto("whether it was shut down normally and how many errors the system logged")
+    assert not relatorio.tem_texto("recent errors")
     assert not relatorio.tem_texto("school")
     j.destroy()
     j = janela(app, montar(tmp_path, "escola"))

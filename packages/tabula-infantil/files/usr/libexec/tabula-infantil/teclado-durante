@@ -12,17 +12,34 @@
 
 uid=$(id -u)
 onboard() { pgrep -u "$uid" -x onboard >/dev/null 2>&1; }
-# Only while Onboard runs: a D-Bus call would start it from its service file,
-# for example after the keyboard was turned off during the game.
+# Whether a running Onboard already owns its D-Bus name. Asking the bus never
+# starts anything. A call to org.onboard.Onboard before the name has an owner
+# would: D-Bus starts a second Onboard from its service file, which finds the
+# first one and shows it (or stays as a second keyboard), after it was hidden
+# here. That happens when the keyboard was turned on a moment before the game,
+# or turned off during the game.
+no_barramento() {
+    case "$(gdbus call --session --dest org.freedesktop.DBus --object-path /org/freedesktop/DBus \
+        --method org.freedesktop.DBus.NameHasOwner org.onboard.Onboard 2>/dev/null)" in
+        *true*) return 0 ;;
+    esac
+    return 1
+}
 teclado() {
-    onboard || return 0
+    { onboard && no_barramento; } || return 0
     gdbus call --session --dest org.onboard.Onboard --object-path /org/onboard/Onboard/Keyboard \
         --method "org.onboard.Onboard.Keyboard.$1" >/dev/null 2>&1 || true
 }
+# Prints Onboard's Visible property, true or false. Fails when Onboard does
+# not answer: it is not running, or it started a moment ago (the keyboard was
+# just turned on) and has no D-Bus name yet, or has the name but not yet its
+# keyboard object.
 visivel() {
-    gdbus call --session --dest org.onboard.Onboard --object-path /org/onboard/Onboard/Keyboard \
-        --method org.freedesktop.DBus.Properties.Get org.onboard.Onboard.Keyboard Visible 2>/dev/null |
-        grep -q true
+    { onboard && no_barramento; } || return 1
+    v=$(gdbus call --session --dest org.onboard.Onboard --object-path /org/onboard/Onboard/Keyboard \
+        --method org.freedesktop.DBus.Properties.Get org.onboard.Onboard.Keyboard Visible 2>/dev/null) ||
+        return 1
+    case "$v" in *true*) echo true ;; *) echo false ;; esac
 }
 # One empty file per game pid that runs with Onboard hidden. A child can go
 # back to the launcher with Alt+Tab and start a second game, so the keyboard
@@ -36,26 +53,49 @@ outros() {
     done
     return 1
 }
+# esconder VISIBLE: hides a showing keyboard for this game, and keeps one that
+# another running game hid hidden. A keyboard hidden otherwise (by the child)
+# stays as it is.
+esconder() {
+    if [ "$1" = true ]; then
+        teclado Hide
+    elif ! outros; then
+        return 0
+    fi
+    mkdir -p "$pasta" 2>/dev/null && : >"$pasta/$$" 2>/dev/null
+    # After exec, this shell's pid is the program's ($$ keeps that value in
+    # subshells). The check runs once a second, and the first one only a
+    # second after Hide, even when the program is already gone (it exited
+    # while Onboard was starting, or could not start). That matters to
+    # Onboard 1.4.1: a Show that comes while its docked keyboard is still
+    # sliding out after Hide (0.25 s) leaves it below the screen while it
+    # says it is visible. So Show never comes sooner than a second after Hide.
+    (
+        sleep 1
+        while kill -0 "$$" 2>/dev/null; do sleep 1; done
+        rm -f "$pasta/$$"
+        outros || teclado Show
+    ) </dev/null >/dev/null 2>&1 &
+}
 
 if command -v tabula-acessibilidade >/dev/null 2>&1 &&
     tabula-acessibilidade estado | grep -qx 'TECLADO=sim' && onboard; then
-    esconder=
-    if visivel; then
-        teclado Hide
-        esconder=sim
-    elif outros; then
-        # Hidden by another game that still runs: this one keeps it hidden too.
-        esconder=sim
-    fi
-    # A keyboard hidden otherwise (by the child) stays as it is.
-    if [ -n "$esconder" ]; then
-        mkdir -p "$pasta" 2>/dev/null && : >"$pasta/$$" 2>/dev/null
-        # After exec, this shell's pid is the program's ($$ keeps that value
-        # in the subshell).
+    if v=$(visivel); then
+        esconder "$v"
+    else
+        # Onboard is still starting: hide it once it answers (it shows itself
+        # when it starts), for up to 10 s, while the game starts.
         (
-            while kill -0 "$$" 2>/dev/null; do sleep 1; done
-            rm -f "$pasta/$$"
-            outros || teclado Show
+            i=0
+            while [ "$i" -lt 50 ] && onboard && kill -0 "$$" 2>/dev/null; do
+                if v=$(visivel); then
+                    # The game may have exited while Onboard answered.
+                    kill -0 "$$" 2>/dev/null && esconder "$v"
+                    break
+                fi
+                sleep 0.2
+                i=$((i + 1))
+            done
         ) </dev/null >/dev/null 2>&1 &
     fi
 fi

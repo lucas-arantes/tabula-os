@@ -1,7 +1,7 @@
 #!/bin/bash
 # Checks everything that can be checked without building: shell scripts,
 # Python, XML and SVG, desktop files, JSON and YAML, the Firefox autoconfig,
-# tabula-tempo, accessibility, the version, the package build script, the
+# tabula-tempo, accessibility, the version, the package and ISO build scripts, the
 # design tokens, the website and the translations. Same checks as CI.
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
@@ -31,7 +31,7 @@ python=(packages tests tools design packages/tabula-central/tabula-central packa
     packages/tabula-conteudo/files/usr/sbin/tabula-conteudo)
 ruff check "${python[@]}" || fail ruff
 ruff format --check "${python[@]}" || fail "ruff format"
-for app in tabula-lancador tabula-central tabula-tema tabula-vlibras tabula-conteudo; do
+for app in tabula-lancador tabula-central tabula-tema tabula-vlibras tabula-conteudo tabula-instalador; do
     [ -d "packages/$app/tests" ] || continue
     (cd "packages/$app" && python3 -m pytest -q -p no:cacheprovider tests) || fail "pytest $app"
 done
@@ -182,6 +182,7 @@ python3 tools/versao.py --check || fail version
 
 step "build tools"
 bash tests/tools/build-packages.sh || fail "tests/tools/build-packages.sh"
+bash tests/tools/build-iso.sh || fail "tests/tools/build-iso.sh"
 
 step "design tokens"
 python3 design/gen_tokens.py --check || fail "design tokens"

@@ -15,6 +15,12 @@ TIPOS := debian/tipos
 # message (see the script).
 CORRECOES := debian/correcoes
 
+# Tabula's version as people see it (0.3.0-alpha.2 for 0.3.0~alpha.2), for
+# os-release (usr/libexec/tabula-base/os-release).
+include /usr/share/dpkg/pkg-info.mk
+VERSAO := $(subst ~,-,$(DEB_VERSION_UPSTREAM))
+OS_RELEASE := debian/tabula-base/usr/libexec/tabula-base/os-release
+
 %:
 	dh $@
 
@@ -25,6 +31,8 @@ override_dh_auto_build:
 
 override_dh_auto_install:
 	cp -a files/. debian/tabula-base/
+	sed -i 's/@VERSAO@/$(VERSAO)/' $(OS_RELEASE)
+	grep -q '^VERSAO=$(VERSAO)$$' $(OS_RELEASE)
 	install -D -m 644 $(TIPOS)/tabula-pt-br.xml debian/tabula-base/usr/share/mime/packages/tabula-pt-br.xml
 	install -D -m 644 -t debian/tabula-base/usr/share/locale/pt_BR.UTF-8/LC_MESSAGES $(CORRECOES)/*.mo
 

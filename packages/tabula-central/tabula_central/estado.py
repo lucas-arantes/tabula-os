@@ -53,6 +53,10 @@ CONTEUDO_ESTADO = "var/lib/tabula/conteudo/estado.json"
 # Where tabula-conteudo keeps a reading while it downloads (an interrupted download stays there).
 CONTEUDO_BAIXANDO = "var/lib/tabula/conteudo/baixando"
 MEMINFO = "proc/meminfo"
+# The exact build of the image this computer was installed from (tools/build-iso.sh writes it).
+IMAGEM = "etc/tabula/imagem"
+# How the boots before this one ended (registrar-inicializacoes writes it at every boot).
+INICIALIZACOES = "var/lib/tabula/inicializacoes"
 CONTAS_DO_SISTEMA = "etc/passwd"
 # Keep equal to RECURSOS in tabula-acessibilidade-aplicar; also the order the Central shows them.
 RECURSOS = ("leitor", "teclado", "contraste", "texto-grande", "dislexia")
@@ -377,6 +381,38 @@ def versao_tabula(raiz: Path = RAIZ) -> str | None:
     return pacotes_instalados(raiz).get("tabula-base")
 
 
+def imagem(raiz: Path = RAIZ) -> str | None:
+    """The exact build of the image this computer was installed from (e.g. 0.3.0-alpha.2+git.abc1234),
+    or None: images before 0.3.0-alpha.2 did not record it."""
+    return ler_conf(raiz / IMAGEM).get("VERSAO") or None
+
+
+@dataclass(frozen=True)
+class Inicializacao:
+    """How one earlier boot ended: with a normal shutdown or not (a freeze, the power button held,
+    a power cut), and how many errors the kernel logged in it."""
+
+    normal: bool
+    erros_kernel: int
+
+
+def inicializacoes(raiz: Path = RAIZ) -> list[Inicializacao] | None:
+    """The boots before this one, newest first, or None when they were never recorded.
+
+    Only lines of the expected form count ("normal 0", "interrompido 2"): whatever else the file
+    holds never reaches the report."""
+    try:
+        linhas = (raiz / INICIALIZACOES).read_text(encoding="utf-8").splitlines()
+    except (OSError, UnicodeError):
+        return None
+    encontradas = []
+    for linha in linhas:
+        partes = linha.split()
+        if len(partes) == 2 and partes[0] in ("normal", "interrompido") and re.fullmatch(r"[0-9]{1,9}", partes[1]):
+            encontradas.append(Inicializacao(normal=partes[0] == "normal", erros_kernel=int(partes[1])))
+    return encontradas
+
+
 @dataclass
 class Conteudo:
     """An optional title or group of programs from tabula-conteudo's catalog."""
@@ -525,7 +561,8 @@ def cabe_tudo(itens: Iterable[Conteudo], livre: int | None, raiz: Path = RAIZ) -
 
 # What the Central reads that the command-line tools change while it is open: tabula-configurar,
 # tabula-filtro-listas, tabula-tempo-aplicar, tabula-acessibilidade-aplicar, tabula-veyon,
-# tabula-conteudo and apt. A folder counts for the files directly in it, not its subfolders.
+# tabula-conteudo, apt and registrar-inicializacoes (run again when tabula-central is upgraded).
+# A folder counts for the files directly in it, not its subfolders.
 VIGIADOS_ARQUIVOS = (
     MODO,
     CONTAS,
@@ -535,6 +572,8 @@ VIGIADOS_ARQUIVOS = (
     FONTE_TABULA,
     CARIMBO_ATUALIZACAO,
     REINICIO,
+    IMAGEM,
+    INICIALIZACOES,
 )
 VIGIADAS_PASTAS = (
     LABORATORIO,
@@ -584,6 +623,8 @@ LEITURAS: dict[str, tuple[str, ...]] = {
         CARIMBO_ATUALIZACAO,
         REINICIO,
         CONTATO,
+        IMAGEM,
+        INICIALIZACOES,
     ),
 }
 # What a page shows from dpkg's database: "versao" is the version of tabula-base, "extras" whether

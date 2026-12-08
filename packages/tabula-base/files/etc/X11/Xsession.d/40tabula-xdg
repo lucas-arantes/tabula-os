@@ -76,7 +76,13 @@ fi
 # folders of the session that started it. One left over from an earlier
 # session (for example the kid session) would hide Tabula's defaults, so stop
 # it here; it starts again with this session's folders when first needed.
+# The file metadata daemon (gvfsd-metadata, which keeps the mark that makes
+# Xfce trust Firefox's desktop icon) likewise keeps the metadata files it
+# opened first: one left over from before a lab reset loses every later
+# write. It too starts again on demand.
 if command -v systemctl >/dev/null 2>&1; then
     systemctl --user stop xfconfd.service >/dev/null 2>&1 || true
+    systemctl --user stop gvfs-metadata.service >/dev/null 2>&1 || true
 fi
 pkill -u "$(id -u)" -x xfconfd >/dev/null 2>&1 || true
+pkill -u "$(id -u)" -x gvfsd-metadata >/dev/null 2>&1 || true

@@ -6,9 +6,11 @@
 # 1. the screen lock: in a shared account, with the settings folders
 #    40tabula-xdg gives it, xfconf refuses to turn the screensaver's lock or
 #    the power manager's lock on wake back on, also over a value the account
-#    saved earlier; the adult (sudo group) with the same folders still can;
-#    and the negative control: without the lock attributes, the shared
-#    account could turn it on;
+#    saved earlier, and xfconfd says the settings are locked (what greys the
+#    switches out in the screensaver settings); the adult (sudo group) with
+#    the same folders still can, and they are not locked for it; and the
+#    negative control: without the lock attributes, the shared account could
+#    turn it on;
 # 2. lingering: polkit refuses "loginctl enable-linger" to every shared
 #    account, for itself or for another account, while the adult keeps
 #    logind's usual answers; the rule lists exactly the accounts of the
@@ -40,8 +42,10 @@ COMPARTILHADA=/etc/xdg/xdg-tabula-compartilhada/xfce4/xfconf/xfce-perchannel-xml
 step "setup"
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq
-# systemd ships logind's polkit actions (org.freedesktop.login1.policy).
-apt-get install -y -qq --no-install-recommends passwd dbus xfconf libxfconf-0-3 polkitd systemd procps >/dev/null ||
+# systemd ships logind's polkit actions (org.freedesktop.login1.policy);
+# libglib2.0-bin has gdbus.
+apt-get install -y -qq --no-install-recommends passwd dbus xfconf libxfconf-0-3 polkitd systemd procps \
+    libglib2.0-bin >/dev/null ||
     { echo "apt-get falhou" >&2; exit 1; }
 install -d /usr/share/tabula/perfis /etc/X11/Xsession.d
 cp "$ROOT"/packages/*/files/usr/share/tabula/perfis/*.conf /usr/share/tabula/perfis/
@@ -59,9 +63,12 @@ xfce4-screensaver /lock/saver-activation/enabled
 xfce4-screensaver /lock/sleep-activation
 xfce4-power-manager /xfce4-power-manager/lock-screen-suspend-hibernate"
 # tentar conta [pastas]: in a fresh session bus with the account's settings
-# folders (those 40tabula-xdg sets, or the given XDG_CONFIG_DIRS), tries to
-# turn each lock on and prints "canal propriedade valor-lido". Like Debian's
-# Xsession, it passes the folders on to the services the bus starts (xfconfd).
+# folders (those 40tabula-xdg sets, or the given XDG_CONFIG_DIRS), asks
+# xfconfd whether each lock is locked, tries to turn it on and prints "canal
+# propriedade (travada,) valor-lido". xfconf-query's exit status says nothing:
+# it exits 0 even when xfconfd refuses, hence the value read back by a new
+# process. Like Debian's Xsession, it passes the folders on to the services
+# the bus starts (xfconfd).
 tentar() {
     # shellcheck disable=SC2016 # expanded by the account's shell
     runuser -u "$1" -- env -i HOME="/home/$1" PATH=/usr/bin:/bin LANG=C.UTF-8 PROPRIEDADES="$PROPRIEDADES" \
@@ -69,11 +76,15 @@ tentar() {
             if [ -n "$PASTAS" ]; then export XDG_CONFIG_DIRS="$PASTAS"; else . /etc/X11/Xsession.d/40tabula-xdg; fi
             dbus-update-activation-environment XDG_CONFIG_DIRS
             echo "$PROPRIEDADES" | while read -r canal prop; do
+                travada=$(gdbus call --session -d org.xfce.Xfconf -o /org/xfce/Xfconf \
+                    -m org.xfce.Xfconf.IsPropertyLocked "$canal" "$prop" 2>&1)
                 xfconf-query -c "$canal" -p "$prop" -s true 2>/dev/null
-                echo "$canal $prop $(xfconf-query -c "$canal" -p "$prop" 2>&1)"
+                echo "$canal $prop $travada $(xfconf-query -c "$canal" -p "$prop" 2>&1)"
             done' 2>/dev/null
 }
 desbloqueadas() { grep -c ' true$' <<<"$1"; }
+travadas() { grep -c ' (true,) ' <<<"$1"; }
+livres() { grep -c ' (false,) ' <<<"$1"; }
 # A value the account saved before the lock: xfconf must ignore it.
 for conta in "${CONTAS[@]}"; do
     pasta=/home/$conta/.config/xfce4/xfconf/xfce-perchannel-xml
@@ -94,11 +105,13 @@ for conta in "${CONTAS[@]}"; do
     echo "$saida"
     [ "$(wc -l <<<"$saida")" -eq 4 ] || falha "$conta: xfconf não respondeu para todas as propriedades"
     [ "$(grep -c ' false$' <<<"$saida")" -eq 4 ] || falha "$conta conseguiu ligar o bloqueio da tela"
+    [ "$(travadas "$saida")" -eq 4 ] || falha "$conta: o xfconfd não diz que o bloqueio está travado"
 done
 # The adult never reads the shared folder, but even with it the settings
 # stay open to the sudo group.
 saida=$(tentar professor /etc/xdg/xdg-tabula-compartilhada:/etc/xdg)
 [ "$(desbloqueadas "$saida")" -eq 4 ] || falha "o adulto (grupo sudo) não conseguiu mudar o bloqueio: $saida"
+[ "$(livres "$saida")" -eq 4 ] || falha "o bloqueio está travado para o adulto (grupo sudo): $saida"
 # Negative control: the same files without the lock attributes.
 mkdir /tmp/originais
 cp "$COMPARTILHADA"/*.xml /tmp/originais/
@@ -106,6 +119,8 @@ sed -i 's/ unlocked="@sudo"//' "$COMPARTILHADA"/*.xml
 saida=$(tentar alunos-medio)
 [ "$(desbloqueadas "$saida")" -eq 4 ] ||
     falha "controle: sem os atributos de trava, alunos-medio ainda não ligou o bloqueio: $saida"
+[ "$(livres "$saida")" -eq 4 ] ||
+    falha "controle: sem os atributos de trava, o xfconfd ainda diz que o bloqueio está travado: $saida"
 cp /tmp/originais/*.xml "$COMPARTILHADA"/
 
 step "2. as contas compartilhadas não deixam programas rodando depois de sair"

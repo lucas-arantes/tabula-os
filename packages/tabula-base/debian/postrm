@@ -1,12 +1,61 @@
 #!/bin/sh
 set -e
 
+# Gives base-files its own /usr/lib/os-release back (see preinst). Only while
+# the diversion is there: on purge, postrm remove has already done it, and the
+# file is base-files' own again.
+restore_os_release() {
+    [ "$(dpkg-divert --listpackage /usr/lib/os-release)" = tabula-base ] || return 0
+    dpkg-divert --quiet --package tabula-base --no-rename --remove /usr/lib/os-release
+    if [ -e /usr/lib/os-release.debian ]; then
+        mv -f /usr/lib/os-release.debian /usr/lib/os-release
+    fi
+}
+
+# Gives xfce4-power-manager its own brightness helper back (see preinst).
+# While the diversion is there, whatever is at the helper's path is Tabula's
+# copy, and dpkg-divert --rename will not move the original over it.
+restore_backlight_helper() {
+    [ "$(dpkg-divert --listpackage /usr/sbin/xfpm-power-backlight-helper)" = tabula-base ] || return 0
+    rm -f /usr/sbin/xfpm-power-backlight-helper
+    dpkg-divert --quiet --package tabula-base --rename \
+        --remove /usr/sbin/xfpm-power-backlight-helper
+}
+
 case "$1" in
     remove|purge|abort-install|disappear)
         dpkg-divert --quiet --package tabula-base --rename \
             --remove /usr/lib/x86_64-linux-gnu/xfce4/xfwm4/helper-dialog
         dpkg-divert --quiet --package tabula-base --rename \
             --remove /usr/share/wayland-sessions/xfce-wayland.desktop
+        restore_backlight_helper
+        restore_os_release
+        ;;
+    abort-upgrade)
+        # The upgrade that added these diversions failed, and the version
+        # left in place does not know them: give xfce4-power-manager its
+        # brightness helper and base-files its os-release back.
+        if dpkg --compare-versions "$2" lt 0.3.0~alpha.2; then
+            restore_backlight_helper
+            restore_os_release
+        fi
+        ;;
+    upgrade)
+        # Going back to a version that does not know these diversions.
+        # base-files gets its os-release back. xfce4-power-manager's helper
+        # cannot stay: the older tabula-base does not ship Tabula's copy, so
+        # dpkg deletes the helper's path as an obsolete file after this
+        # script, whichever file is there by then. Without the diversion,
+        # reinstalling xfce4-power-manager puts its helper back.
+        if dpkg --compare-versions "$2" lt 0.3.0~alpha.2; then
+            restore_os_release
+            if [ "$(dpkg-divert --listpackage /usr/sbin/xfpm-power-backlight-helper)" = tabula-base ]; then
+                restore_backlight_helper
+                if dpkg-query -W -f '${Status}' xfce4-power-manager 2>/dev/null | grep -q ' installed$'; then
+                    echo "tabula-base: para recuperar o controle de brilho do xfce4-power-manager, reinstale-o: sudo apt install --reinstall xfce4-power-manager"
+                fi
+            fi
+        fi
         ;;
 esac
 

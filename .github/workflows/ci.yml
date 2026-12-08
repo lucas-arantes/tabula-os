@@ -98,21 +98,37 @@ jobs:
             options: ""
           - test: tests/laboratorio/veyon.sh
             options: ""
+          - test: tests/laboratorio/restaurar.sh
+            options: ""
           - test: tests/base/aplicativos.sh
             options: ""
           - test: tests/tema/plymouth.sh
             options: ""
           - test: tests/base/sessao.sh
             options: ""
+          - test: tests/base/brilho.sh
+            options: ""
+          - test: tests/base/os-release.sh
+            options: ""
           - test: tests/base/postinst.sh
             options: ""
           - test: tests/base/contas-compartilhadas.sh
+            options: ""
+          - test: tests/base/icones-area-de-trabalho.sh
+            options: ""
+          - test: tests/base/journald.sh
             options: ""
           - test: tests/base/tipos-de-arquivo.sh
             options: ""
           - test: tests/base/traducoes-xfce.sh
             options: ""
           - test: tests/conteudo/conteudo.sh
+            options: ""
+          - test: tests/central/inicializacoes.sh
+            options: ""
+          - test: tests/acessibilidade/onboard.sh
+            options: ""
+          - test: tests/instalador/remover-live.sh
             options: ""
           - test: tests/firefox/travas.sh
             options: ""

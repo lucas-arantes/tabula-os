@@ -1,0 +1,23 @@
+[Unit]
+Description=Tabula: record how the last boots ended, for the problem report
+# The earlier boots are in the persistent journal, under /var.
+After=systemd-journal-flush.service
+RequiresMountsFor=/var/lib/tabula /var/log/journal
+
+[Service]
+# Not oneshot: the boot (multi-user.target, and timekpr after it) does not wait
+# for the journal to be read. A journalctl stuck on a damaged journal file is
+# stopped after RuntimeMaxSec; the record from the boot before stays.
+Type=exec
+ExecStart=/usr/libexec/tabula-central/registrar-inicializacoes
+RuntimeMaxSec=10min
+Nice=10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=7
+PrivateNetwork=yes
+ProtectHome=yes
+ProtectSystem=full
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=multi-user.target

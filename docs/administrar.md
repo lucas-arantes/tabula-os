@@ -22,6 +22,8 @@ Para mudar o modelo de uma conta (por exemplo, para deixar atalhos na área de t
 2. Saia da conta.
 3. Entre na sua conta, abra a Central, vá em **Laboratório** e clique em **Guardar a arrumação atual como modelo** ao lado da conta.
 
+O modelo guarda o Firefox da conta como ele ficou, com o histórico, os favoritos, os sites em que alguém entrou e as senhas salvas. Por isso, ao arrumar a conta, não entre em sites com a sua senha nem salve senhas no Firefox. As abas abertas ou fixadas no Firefox não fazem parte do modelo. Para deixar sites à mão dos alunos, use os favoritos.
+
 Um modelo salvo antes desta versão não tem os atalhos de acessibilidade. Para incluí-los, entre na conta do aluno, abra **Configurações > Teclado**, vá na aba **Atalhos de aplicativos** e clique em **Restaurar padrão**. Isso também apaga os atalhos que você tenha criado nessa conta. Depois, salve o modelo de novo.
 
 ## Filtro de sites
@@ -131,7 +133,7 @@ Mostra se este é o computador do professor, um computador de aluno ou se o Veyo
 
 ## Relatar um problema
 
-Esta página monta um arquivo de texto curto sobre o computador: a versão e as configurações do Tabula (incluindo quantos sites há nas listas do filtro e os limites de tempo de tela), as peças do computador e os serviços com erro. O arquivo não leva documentos, sites visitados, os endereços das listas nem senhas. O texto aparece inteiro na tela antes de você salvar.
+Esta página monta um arquivo de texto curto sobre o computador: a versão e as configurações do Tabula (incluindo quantos sites há nas listas do filtro e os limites de tempo de tela), a imagem usada na instalação, as peças do computador, os serviços com erro e, para cada uma das últimas dez vezes em que o computador foi ligado, se ele foi desligado normalmente e quantos erros o sistema registrou. O arquivo não leva documentos, sites visitados, os endereços das listas, o texto das mensagens de erro nem senhas. O texto aparece inteiro na tela antes de você salvar.
 
 Escolha onde salvar (um pendrive ou a área de trabalho), clique em **Salvar relatório** e entregue o arquivo a quem cuida dos computadores, contando o que aconteceu.
 

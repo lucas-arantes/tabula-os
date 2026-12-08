@@ -56,8 +56,13 @@ fi
 # no tray (there is no panel) and with no way for a child to quit it or open
 # its settings. Its layout has no hide, move or snippet keys, so one click
 # cannot make it go away. The small floating icon brings it back while a game
-# hides it (teclado-durante). These go to this account's own settings, which
-# the lab reset puts back each login.
+# hides it (teclado-durante). Onboard takes these from
+# /etc/xdg/xdg-tabula-infantil/onboard/onboard-defaults.conf (this session's
+# XDG_CONFIG_DIRS) whenever the account has no Onboard settings yet, as after
+# the lab reset: a write below may not reach dconf then (a dconf-service left
+# from the last session still holds the old values). They are also written
+# here for accounts that already have Onboard settings. Keep both lists equal
+# (tests/infantil/teclado-layout.sh).
 if command -v onboard >/dev/null 2>&1; then
     gsettings set org.onboard layout /usr/share/tabula/infantil/onboard/Tabula-Infantil.onboard 2>/dev/null || true
     gsettings set org.onboard show-status-icon false 2>/dev/null || true

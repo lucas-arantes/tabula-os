@@ -8,11 +8,17 @@
 #   --salvar-modelo makes the account's current home the new template (for
 #   example after an administrator arranged its desktop); "Meus Trabalhos"
 #   is never part of the template.
+#
+# The home is the account's alone (0700, as HOME_MODE in login.defs), and the
+# templates are root's alone (0700), so no account opens another's files or
+# changes what the next reset brings back.
 set -eu
 
 MARCAS=/etc/tabula/laboratorio
 MODELOS=/var/lib/tabula/modelos
 TRABALHOS="Meus Trabalhos"
+# The account's daemons that keep the home's settings and metadata open.
+CACHES='dconf-service|xfconfd|gvfsd-metadata'
 
 die() {
     echo "tabula-laboratorio-restaurar: $*" >&2
@@ -41,23 +47,87 @@ esac
 grupo=$(id -gn "$usuario")
 modelo="$MODELOS/$usuario"
 
+# Firefox's lock and saved session belong to one run of Firefox, never to a
+# template. A template saved after Firefox was closed by force (power cut,
+# killed session) or while it was open would make every reset reopen the
+# pages of whoever arranged the account, or open Firefox on "Houve um problema
+# ao restaurar suas páginas". Tabs left open or pinned go with it: bookmarks
+# are the way to leave sites in a template. These rules hide them on the sending side
+# only: the save leaves them out, and the reset neither copies them from a
+# template saved by an earlier version nor keeps the home's own, which
+# --delete removes as it removes everything not in the template.
+set --
+for perfis in .config/mozilla/firefox .mozilla/firefox; do
+    for item in lock .parentlock sessionstore.jsonlz4 sessionstore-backups/; do
+        set -- "$@" --filter="H /$perfis/*/$item"
+    done
+done
+
+# Templates are root's alone: they hold a whole home, and an account that
+# could write to its own template would keep its changes past every reset.
+install -d -o root -g root -m 0700 "$MODELOS"
+
 if [ "$salvar" = sim ]; then
-    install -d -m 0755 "$MODELOS"
     rm -rf "$modelo"
     install -d -m 0700 "$modelo"
-    rsync -a --exclude "/$TRABALHOS/" "$home/" "$modelo/"
+    # Exit 24: files vanished during the copy (a program of the account still
+    # running). The copy is complete otherwise, and the template must still
+    # become root's below.
+    rsync -a "$@" --exclude "/$TRABALHOS/" "$home/" "$modelo/" || [ $? -eq 24 ]
+    # rsync -a keeps the account as the owner and copies the home's own mode
+    # to the template. chown also drops setuid and setgid bits from files.
+    chown -R root:root "$modelo"
+    chmod 0700 "$modelo"
     echo "Modelo de $usuario salvo."
     exit 0
 fi
 
+# The account's user services can outlive its last session: logind keeps its
+# user manager while a closed session still has processes, and about 10 s
+# after, so a quick login again finds them. Its dconf-service, xfconfd and
+# gvfsd-metadata hold the old home's settings and files: dconf-service drops
+# a login's write that equals its old value (the Infantil keyboard comes up
+# floating), gvfsd-metadata writes to files the reset deleted (the Firefox
+# icon stays untrusted), and both write old values back later. With no live
+# session of the account left (State=closing), stop all of it; the new
+# session starts a fresh user manager. A session in use is never stopped. The
+# wait is at most 10 s, so a login is never held longer.
+encerrar_servicos() {
+    [ "$(loginctl show-user "$usuario" -p State --value 2>/dev/null)" = closing ] || return 0
+    loginctl terminate-user "$usuario" 2>/dev/null || true
+    timeout 10 systemctl stop "user@$uid.service" 2>/dev/null || true
+}
+# In any case (a session still open, or no logind), stop those daemons before
+# the copy and again after it, in case one started meanwhile. SIGKILL gives
+# them no chance to write old values back. D-Bus starts them again on demand,
+# reading the restored files.
+parar_caches() {
+    pkill -KILL -u "$uid" -x "$CACHES" 2>/dev/null || true
+    i=0
+    while [ "$i" -lt 20 ] && pgrep -u "$uid" -x "$CACHES" >/dev/null 2>&1; do
+        sleep 0.1
+        i=$((i + 1))
+    done
+}
+encerrar_servicos
+parar_caches
+
 # The first time, the template is a fresh home from /etc/skel.
 if [ ! -d "$modelo" ]; then
-    install -d -m 0755 "$MODELOS"
     install -d -m 0700 "$modelo"
     cp -a /etc/skel/. "$modelo/"
 fi
+# cp -a gives the template /etc/skel's 0755, and the rsync below copies the
+# template's mode to the home. Templates made by earlier versions can be
+# 0755 or belong to the account.
+chown root:root "$modelo"
+chmod 0700 "$modelo"
 
-install -d -o "$usuario" -g "$grupo" -m 0750 "$home"
-rsync -a --delete --exclude "/$TRABALHOS/" "$modelo/" "$home/"
+install -d -o "$usuario" -g "$grupo" -m 0700 "$home"
+rsync -a --delete "$@" --exclude "/$TRABALHOS/" "$modelo/" "$home/"
 chown -R "$usuario:$grupo" "$home"
-install -d -o "$usuario" -g "$grupo" "$home/$TRABALHOS"
+chmod 0700 "$home"
+parar_caches
+# As the account, never as root: "Meus Trabalhos" is the account's to
+# change, and a link put there must not lead root to change another folder.
+/usr/sbin/runuser -u "$usuario" -- mkdir -p -- "$home/$TRABALHOS"

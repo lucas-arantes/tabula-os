@@ -1,7 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
   Shared accounts have no password: no lock when the computer wakes up.
-  Locked outside the sudo group, like the screensaver's lock.
+  Locked outside the sudo group, like the screensaver's lock. The power
+  manager's settings do not grey this checkbox out (they never ask xfconf):
+  a click ticks it for a moment, xfconfd refuses the change, and it goes
+  back to unticked.
 -->
 <channel name="xfce4-power-manager" version="1.0">
   <property name="xfce4-power-manager" type="empty">

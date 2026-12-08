@@ -82,7 +82,14 @@ criar_conta() { # perfil modo
     fi
 
     home=$(getent passwd "$USUARIO" | cut -d: -f6)
-    install -d -o "$USUARIO" -g "$(id -gn "$USUARIO")" "$home/Meus Trabalhos"
+    # A missing home is made as root, which is safe: only root writes in
+    # /home. "Meus Trabalhos" is made as the account, never as root: a link
+    # the account put in its place must not make root hand another folder to
+    # it. An account that cannot reach its own home only gets a warning; the
+    # rest (lab mode, automatic login) must still follow the mode.
+    [ -e "$home" ] || [ -L "$home" ] || install -d -o "$USUARIO" -g "$(id -gn "$USUARIO")" -m 0700 "$home"
+    /usr/sbin/runuser -u "$USUARIO" -- mkdir -p -- "$home/Meus Trabalhos" 2>/dev/null ||
+        echo "tabula-configurar: não foi possível criar a pasta Meus Trabalhos da conta $USUARIO." >&2
 
     # The login screen and AccountsService remember each account's session.
     install -d /var/lib/AccountsService/users

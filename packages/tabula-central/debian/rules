@@ -22,6 +22,9 @@ override_dh_auto_install:
 	install -m 755 tabula-central $(SHARE)/tabula-central
 	install -m 644 data/style.css data/cores-padrao.css $(SHARE)/
 	install -D -m 755 data/ajudante $(PKG)/usr/libexec/tabula-central/ajudante
+	install -D -m 755 data/registrar-inicializacoes $(PKG)/usr/libexec/tabula-central/registrar-inicializacoes
+	install -D -m 644 data/tabula-central-inicializacoes.service \
+		$(PKG)/usr/lib/systemd/system/tabula-central-inicializacoes.service
 	install -D -m 644 data/contato $(PKG)/usr/share/tabula/central/contato
 	install -D -m 644 data/tabula-central.desktop $(PKG)/usr/share/applications/tabula-central.desktop
 	install -D -m 644 data/tabula-central-oferta.desktop $(PKG)/etc/xdg/autostart/tabula-central-oferta.desktop

@@ -119,6 +119,21 @@
   padding: 16px 24px;
 }
 
+/* The volume indicator: the bar on the notice's colors, 16 px thick. */
+.tabula-lancador .volume levelbar trough {
+  min-height: 16px;
+  border: none;
+  background-color: alpha(@core_papel, 0.3);
+}
+
+.tabula-lancador .volume levelbar block.filled {
+  background-color: @core_papel;
+}
+
+.tabula-lancador .volume levelbar block.empty {
+  background-color: transparent;
+}
+
 /* The accessibility dialog (adults): Andika 18 px, 64 px rows. */
 .tabula-acessibilidade {
   font-family: "Andika", sans-serif;

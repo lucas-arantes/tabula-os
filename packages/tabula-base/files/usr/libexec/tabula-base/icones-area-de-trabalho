@@ -5,26 +5,80 @@
 # to their template at every login, so they get it again each time, as the
 # template had it.
 #
+# Xfce (Thunar opens what is clicked on the desktop) trusts a launcher outside
+# /usr/share only when its metadata::xfce-exe-checksum, kept by gvfsd-metadata
+# in ~/.local/share/gvfs-metadata, is the file's SHA-256. Nothing in Xfce reads
+# metadata::trusted. Writing the mark can fail with no error: a gvfsd-metadata
+# left from an earlier session still holds the files of a home that was reset
+# since (lab mode) and loses what it is given. So the mark is read back, and
+# the daemon is stopped (it starts again on demand) until the mark holds. At
+# every login an icon that is there but not trusted gets the system's
+# launcher back and is marked again, so a home where marking failed before
+# mends itself. Only a copy identical to the system's launcher is ever
+# marked: content Tabula did not ship is replaced, never trusted.
+#
 # Runs at login in the Xfce sessions (adult, Médio, Fundamental, the USB
 # stick's), from /etc/xdg/autostart. The Infantil session has no desktop.
 set -u
 marcador=${XDG_CONFIG_HOME:-$HOME/.config}/tabula/icones-area-de-trabalho
-[ -e "$marcador" ] && exit 0
+origem=/usr/share/applications/firefox-esr.desktop
+[ -f "$origem" ] || exit 0
 
 xdg-user-dirs-update >/dev/null 2>&1 || true
 pasta=$(xdg-user-dir DESKTOP)
 [ -n "$pasta" ] && [ "$pasta" != "$HOME" ] || exit 0
-mkdir -p "$pasta"
-
-origem=/usr/share/applications/firefox-esr.desktop
 destino=$pasta/firefox-esr.desktop
-if [ -f "$origem" ] && [ ! -e "$destino" ]; then
+
+soma() { sha256sum "$1" | cut -d' ' -f1; }
+
+# Without gvfs metadata (no gvfs, or no session bus) Xfce trusts any launcher
+# with the execute bit, and there is nothing to mark.
+com_metadados() {
+    gio info -w "$destino" 2>/dev/null | grep -q '^ *metadata '
+}
+
+confiavel() {
+    marca=$(gio info -a metadata::xfce-exe-checksum "$destino" 2>/dev/null |
+        sed -n 's/^ *metadata::xfce-exe-checksum: //p')
+    [ -n "$marca" ] && [ "$marca" = "$(soma "$destino")" ]
+}
+
+marcar() {
+    for tentativa in 1 2 3; do
+        gio set --type=string "$destino" metadata::xfce-exe-checksum \
+            "$(soma "$destino")" 2>/dev/null
+        confiavel && return 0
+        [ "$tentativa" = 3 ] && break
+        # A new gvfsd-metadata starts on demand and opens the files again.
+        systemctl --user stop gvfs-metadata.service >/dev/null 2>&1 || true
+        pkill -u "$(id -u)" -x gvfsd-metadata >/dev/null 2>&1 || true
+        sleep 1
+    done
+    logger -t tabula-base "icones-area-de-trabalho: could not mark $destino as trusted" 2>/dev/null || true
+    return 1
+}
+
+# rm first, so a link put there is not written through.
+colocar() {
+    rm -f "$destino"
     cp "$origem" "$destino"
     chmod +x "$destino"
-    gio set --type=string "$destino" metadata::trusted true 2>/dev/null || true
-    gio set --type=string "$destino" metadata::xfce-exe-checksum \
-        "$(sha256sum "$destino" | cut -d' ' -f1)" 2>/dev/null || true
+}
+
+if [ ! -e "$marcador" ]; then
+    mkdir -p "$pasta"
+    [ -e "$destino" ] || [ -L "$destino" ] || colocar
+    mkdir -p "$(dirname "$marcador")"
+    echo "Ícones da área de trabalho já colocados nesta conta." > "$marcador"
 fi
 
-mkdir -p "$(dirname "$marcador")"
-echo "Ícones da área de trabalho já colocados nesta conta." > "$marcador"
+# The icon is there but not trusted (marking failed before, or the template
+# had it so): put back the system's launcher and mark it. A launcher the
+# account itself marked as trusted, a link, or an icon the account removed is
+# left alone.
+if [ -f "$destino" ] && [ ! -L "$destino" ] && com_metadados && ! confiavel; then
+    cmp -s "$origem" "$destino" || colocar
+    chmod +x "$destino"
+    marcar
+fi
+exit 0

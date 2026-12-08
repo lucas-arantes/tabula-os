@@ -11,3 +11,5 @@
 .tabula-lancador .sair:hover, .tabula-lancador .acessibilidade:hover { background-color: @contrast_hover; }
 .tabula-lancador .sair:focus, .tabula-lancador .acessibilidade:focus { box-shadow: 0 0 0 4px @contrast_focus; }
 .tabula-lancador .aviso { color: @contrast_on_notice; background-color: @contrast_notice; }
+.tabula-lancador .volume levelbar trough { background-color: @contrast_notice; border: 2px solid @contrast_on_notice; }
+.tabula-lancador .volume levelbar block.filled { background-color: @contrast_on_notice; }

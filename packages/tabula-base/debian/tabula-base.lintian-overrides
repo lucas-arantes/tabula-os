@@ -5,3 +5,6 @@ tabula-base: triplet-dir-and-architecture-mismatch is for amd64 instead of all [
 # read, so the login screen stops offering it (it would skip /etc/X11/Xsession
 # and 25tabula-sessao). Removing it is the point: nothing replaces it.
 tabula-base: diversion-for-unknown-file usr/share/wayland-sessions/xfce-wayland.desktop [preinst:*]
+# preinst diverts base-files' os-release to a copy, and the postinst writes
+# Tabula's name into the original from it (usr/libexec/tabula-base/os-release).
+tabula-base: diversion-for-unknown-file usr/lib/os-release [preinst:*]

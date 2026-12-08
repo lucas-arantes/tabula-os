@@ -1,0 +1,3 @@
+# base-files writes Debian's os-release to the name tabula-base diverts it to:
+# the postinst then writes Tabula's /usr/lib/os-release again.
+interest-noawait /usr/lib/os-release.debian

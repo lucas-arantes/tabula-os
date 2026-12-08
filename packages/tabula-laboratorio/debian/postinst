@@ -8,4 +8,48 @@ if [ "$1" = configure ] && [ "$(head -n 1 /etc/tabula/modo 2>/dev/null || true)"
     tabula-veyon desligar || true
 fi
 
+# Up to 0.3.0~alpha.1 the lab reset gave each template /etc/skel's 0755 and
+# copied that mode to the account's home, so every account could open the
+# shared accounts' homes and "Meus Trabalhos"; a template saved from the
+# Central also belonged to its account. Once, on the upgrade: the templates go
+# back to root alone, and the shared accounts' homes still at exactly 0755 (the
+# mode the reset left; adduser makes them 0700) to their account alone. In
+# school mode the reset does this again at every login; in home mode nothing
+# else would. Best effort: a failure is reported and never stops the upgrade.
+MODELOS=/var/lib/tabula/modelos
+fechar_modelos() {
+    if [ ! -d "$MODELOS" ] || [ -L "$MODELOS" ]; then return 0; fi
+    ok=0
+    chown root:root "$MODELOS" && chmod 0700 "$MODELOS" || ok=1
+    for modelo in "$MODELOS"/*; do
+        if [ ! -d "$modelo" ] || [ -L "$modelo" ]; then continue; fi
+        # Shut the account out first, then take back what is inside: chown -R
+        # does not follow links, and it drops setuid and setgid bits.
+        chown root:root "$modelo" && chmod 0700 "$modelo" && chown -R root:root "$modelo" || ok=1
+    done
+    return "$ok"
+}
+fechar_pastas() {
+    sed -n 's/^USUARIO=//p' /usr/share/tabula/perfis/*.conf 2>/dev/null | tr -d '"' | sort -u | while read -r usuario; do
+        entrada=$(getent passwd "$usuario") || continue
+        uid=$(echo "$entrada" | cut -d: -f3)
+        home=$(echo "$entrada" | cut -d: -f6)
+        [ "$uid" -ge 1000 ] 2>/dev/null || continue
+        case "$home" in /home/?*) ;; *) continue ;; esac
+        if [ ! -d "$home" ] || [ -L "$home" ]; then continue; fi
+        [ "$(stat -c '%u %a' "$home")" = "$uid 755" ] || continue
+        if chmod 0700 "$home"; then
+            mensagem="as outras contas podiam abrir a pasta pessoal da conta $usuario. Agora só essa conta tem acesso a ela."
+        else
+            mensagem="não foi possível fechar a pasta pessoal da conta $usuario para as outras contas. Para fechar, rode: sudo chmod 0700 $home"
+        fi
+        echo "tabula-laboratorio: $mensagem"
+        logger -t tabula-laboratorio "$mensagem" 2>/dev/null || true
+    done
+}
+if [ "$1" = configure ] && [ -n "${2:-}" ] && dpkg --compare-versions "$2" lt 0.3.0~alpha.2; then
+    fechar_modelos || echo "tabula-laboratorio: não foi possível deixar os modelos das contas em $MODELOS só para o administrador." >&2
+    fechar_pastas || true
+fi
+
 #DEBHELPER#

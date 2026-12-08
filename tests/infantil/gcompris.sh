@@ -59,10 +59,12 @@ for pasta in "$sem" "$com"; do
 #!/bin/sh
 [ "$ONBOARD" = sim ] && ! [ -e "${PARAR:-/nonexistent}" ]
 EOF
-    # Onboard's D-Bus service: the Visible property is $VISIVEL.
+    # Onboard's D-Bus service, which owns its name: the Visible property is
+    # $VISIVEL. (An Onboard still starting is tested in tuxpaint.sh.)
     falso gdbus "$pasta" <<'EOF'
 #!/bin/sh
 case "$*" in
+    *NameHasOwner*) echo '(true,)' ;;
     *Properties.Get*) printf '(<%s>,)\n' "$VISIVEL" ;;
     *) for metodo; do :; done; echo "gdbus ${metodo##*.}" >>"$REGISTRO" ;;
 esac

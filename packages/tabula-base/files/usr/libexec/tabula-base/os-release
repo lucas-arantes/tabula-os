@@ -1,0 +1,41 @@
+#!/bin/sh
+# Writes /usr/lib/os-release, which /etc/os-release links to: Debian's file
+# (diverted by tabula-base to /usr/lib/os-release.debian) with Tabula's name
+# and version in PRETTY_NAME and VARIANT. ID, NAME, VERSION_ID and
+# VERSION_CODENAME stay Debian's, so apt, unattended-upgrades and programs
+# that look for Debian keep working. BUILD_ID is the build of the image this
+# computer was installed from, read from /etc/tabula/imagem
+# ("VERSAO=0.3.0-alpha.2+git.abc1234", written by tools/build-iso.sh);
+# computers installed before that file existed have none.
+#
+# Run by tabula-base's postinst, by its trigger when base-files updates
+# Debian's file, and by the ISO's 1180 hook. The package build puts its own
+# version in VERSAO.
+set -eu
+DEBIAN=/usr/lib/os-release.debian
+DESTINO=/usr/lib/os-release
+IMAGEM=/etc/tabula/imagem
+VERSAO=@VERSAO@
+
+# Without tabula-base's diversion, /usr/lib/os-release is base-files' own file.
+[ "$(dpkg-divert --truename "$DESTINO")" = "$DEBIAN" ] || exit 0
+[ -r "$DEBIAN" ] || exit 0
+
+debian=$(sed -n 's/^VERSION_ID="\{0,1\}\([0-9A-Za-z._-]*\)"\{0,1\}$/\1/p' "$DEBIAN" | head -n 1)
+build=
+if [ -r "$IMAGEM" ]; then
+    build=$(sed -n 's/^VERSAO="\{0,1\}[^+"]*+\([0-9A-Za-z.-]\{1,\}\)"\{0,1\}$/\1/p' "$IMAGEM" | head -n 1)
+fi
+
+tmp=$(mktemp "$DESTINO.XXXXXX")
+trap 'rm -f "$tmp"' EXIT
+{
+    echo "PRETTY_NAME=\"Tabula $VERSAO (Debian ${debian:-GNU/Linux})\""
+    grep -v -e '^PRETTY_NAME=' -e '^VARIANT=' -e '^VARIANT_ID=' -e '^BUILD_ID=' "$DEBIAN" || true
+    echo "VARIANT=\"Tabula $VERSAO\""
+    echo "VARIANT_ID=tabula"
+    if [ -n "$build" ]; then echo "BUILD_ID=$build"; fi
+} > "$tmp"
+chmod 0644 "$tmp"
+mv -f "$tmp" "$DESTINO"
+trap - EXIT

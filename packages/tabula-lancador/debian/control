@@ -23,9 +23,11 @@ Depends: fonts-sil-andika,
          python3-gi,
          ${misc:Depends},
          ${python3:Depends}
+# wireplumber: wpctl, for the volume keys (volume.py).
 Recommends: gir1.2-keybinder-3.0,
             gir1.2-wnck-3.0,
-            papirus-icon-theme
+            papirus-icon-theme,
+            wireplumber
 Suggests: tabula-acessibilidade
 Description: full-screen app launcher for young children
  The Tabula kid launcher fills the screen with a few big tiles, one per
@@ -37,6 +39,9 @@ Description: full-screen app launcher for young children
  contrast, larger text and a dyslexia-friendly typeface from the
  accessibility button. Super+Alt+S turns the screen reader on and off
  without a password.
+ .
+ The volume keys change the volume, up to 100%, and a bar at the top of
+ the screen shows it, also over a full-screen app.
  .
  The list of apps is read from /etc/tabula/infantil/aplicativos.conf, or
  from the default list in /usr/share/tabula/infantil/aplicativos.conf.

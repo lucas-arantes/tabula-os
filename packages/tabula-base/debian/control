@@ -22,13 +22,18 @@ Architecture: all
 # xinput: slick-greeter-enable-tap-to-click runs it at every login screen (so
 # touchpads take a tap as a click there), but slick-greeter does not depend on it.
 # xfce4-terminal: without it, the image got Zutty as its only terminal.
+# libglib2.0-bin (gio): icones-area-de-trabalho marks Firefox's desktop icon as
+# trusted. procps (pkill): 40tabula-xdg stops an xfconfd left over from an
+# earlier session.
 Depends: fonts-crosextra-caladea,
          fonts-crosextra-carlito,
          fonts-inter,
          fonts-liberation2,
+         libglib2.0-bin,
          lightdm,
          mate-polkit,
          pipewire-audio,
+         procps,
          slick-greeter,
          systemd-zram-generator,
          tabula-repositorio,
@@ -56,6 +61,9 @@ Conflicts: light-locker
 Breaks: tabula-acessibilidade (<< ${binary:Version}),
         tabula-laboratorio (<< ${binary:Version})
 Replaces: tabula-acessibilidade (<< ${binary:Version})
+# powermgmt-base (on_ac_power): unattended-upgrades stops between packages
+# when a notebook goes to battery. Without it, it carries on; the daily run
+# already waits for the charger (ConditionACPower in apt-daily*.service).
 Recommends: atril,
             blueman,
             cups,
@@ -70,6 +78,7 @@ Recommends: atril,
             network-manager-gnome,
             ntfs-3g,
             pavucontrol,
+            powermgmt-base,
             printer-driver-gutenprint,
             ristretto,
             system-config-printer,

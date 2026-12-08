@@ -8,11 +8,32 @@ O Tabula segue o [Versionamento Semântico 2.0.0](https://semver.org/lang/pt-BR/
 
 - Quatro leituras novas na página Extras da Central da Escola, em português e sem precisar de internet depois de instaladas: a Wikipédia com todos os artigos, só com a introdução de cada um (cerca de 1,6 GB); a Vikidia, uma enciclopédia escrita para crianças e adolescentes; o Wikcionário, um dicionário com significados e traduções; e o Wikilivros, com livros didáticos e manuais. A Wikipédia que já existia passa a se chamar "Wikipédia: artigos mais lidos" e, no menu, "Wikipédia (mais lidos)". O Wikilivros não aparece no menu do Fundamental.
 - Botão **Baixar todos** na página Extras. Ele instala, um depois do outro, todos os itens da página que ainda não estão instalados, e a senha é pedida uma vez só. Antes de começar, mostra o tamanho de cada item e o total. Se não houver espaço no disco para tudo, nada é baixado, e a Central sugere liberar espaço ou instalar um item de cada vez. Se um item falhar, os outros continuam, e no fim a Central mostra o que ficou de fora e o motivo.
+- Na sessão Infantil, as teclas de volume aumentam, diminuem e silenciam o som, até 100%. Uma barra no alto da tela mostra o nível, também sobre jogos em tela cheia.
+- O relatório da página **Relatar um problema** informa a imagem exata usada na instalação e, para cada uma das últimas dez vezes em que o computador foi ligado, se ele foi desligado normalmente e quantos erros o sistema registrou. O texto das mensagens não entra no relatório.
+
+### Mudanças
+
+- O arquivo /etc/os-release traz o nome e a versão do Tabula. A identificação do Debian (ID, VERSION_ID e VERSION_CODENAME) continua a mesma, para que programas que dependem dela funcionem como antes.
+- O registro do sistema é gravado no disco a cada 15 segundos, e não mais a cada 5 minutos. Quando o computador é desligado no botão de energia, menos registros se perdem.
+- O Tabula passa a instalar o pacote powermgmt-base. Com ele, as atualizações automáticas param entre um pacote e outro quando o notebook passa a funcionar na bateria.
 
 ### Correções
 
 - Os grupos de programas da página Extras não podiam ser instalados pela Central da Escola: com o sistema em português, a Central sempre dizia que o grupo "ainda não está no repositório do Tabula". Agora eles são instalados normalmente.
 - Depois de uma atualização do Tabula, as leituras dos Extras deixavam de abrir até o computador ser reiniciado. Agora elas continuam abrindo logo depois da atualização.
+- No modo laboratório, a pasta pessoal de cada conta compartilhada, inclusive "Meus Trabalhos", ficava aberta para leitura pelas outras contas do computador. Agora só a própria conta tem acesso. Na atualização, as pastas que ficaram abertas são fechadas, também nos computadores que voltaram para o modo casa.
+- Os modelos das contas de laboratório salvos pela Central da Escola passavam a pertencer à própria conta, que podia alterá-los. Agora eles pertencem ao administrador. Quem salvou um modelo antes desta versão pode salvá-lo de novo a partir de uma área de trabalho organizada.
+- Uma conta compartilhada podia trocar a pasta "Meus Trabalhos" por um atalho e, na troca de modo seguinte feita pela Central, receber a posse da pasta para onde o atalho apontava. Agora a pasta é criada com as permissões da própria conta.
+- Quando uma conta do laboratório entrava de novo logo depois de sair, serviços da sessão anterior desfaziam ajustes da nova entrada: o teclado na tela da Educação Infantil podia abrir pequeno e solto no canto da tela, e o ícone do Firefox na área de trabalho podia pedir confirmação para abrir. Agora esses serviços são encerrados antes da restauração, e um ícone do Firefox que ficou sem confirmação é corrigido na entrada seguinte.
+- Um modelo de laboratório salvo depois que o Firefox foi fechado à força, por queda de energia ou sessão encerrada, ou enquanto ele estava aberto, guardava a sessão do Firefox. A cada entrada, o Firefox reabria as páginas de quem arrumou a conta ou abria em "Houve um problema ao restaurar suas páginas". Agora o modelo não guarda a sessão do Firefox, e um modelo salvo antes desta versão não a traz mais de volta. Com isso, as abas abertas ou fixadas no Firefox deixam de fazer parte do modelo. Para deixar sites à mão dos alunos, use os favoritos.
+- O teclado na tela da Educação Infantil abre sempre encaixado na parte de baixo da tela. Abrir o Tux Paint ou o GCompris logo depois de ligar o teclado deixava o teclado por cima do jogo; agora ele se esconde durante o jogo e volta no final.
+- As teclas de brilho podiam apagar totalmente a luz de fundo da tela, o que parecia um travamento. O brilho mínimo agora é 10% do máximo, também ao ligar o computador.
+- O instalador usava o modo escola quando não recebia a escolha da página "Uso", e o modo escola apaga os arquivos das contas compartilhadas fora de "Meus Trabalhos" a cada entrada. Agora ele usa o modo casa nesse caso, e a página "Resumo" mostra o mesmo uso. Esta correção vale para novas instalações. Num computador instalado com a 0.3.0-alpha.1 para uso em casa, confira em Central da Escola > Contas e modo se o modo é **Casa**.
+- O instalador do pendrive de laboratório deixava pacotes da sessão ao vivo no computador instalado.
+
+### Problemas conhecidos
+
+- O sistema pode parar de responder durante o uso em alguns computadores, e a causa ainda está em investigação. Se acontecer, segure o botão de energia, ligue o computador de novo e salve o relatório da página **Relatar um problema**, que mostra se o computador foi desligado sem encerrar o sistema.
 
 ## [0.3.0-alpha.1] - 2026-12-08
 

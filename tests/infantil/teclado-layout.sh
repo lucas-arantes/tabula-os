@@ -2,7 +2,9 @@
 # Tests the Onboard layout of the Infantil session: the session script picks
 # it, it is Onboard's Compact layout without the keys a child could press by
 # mistake (hide, move, the snippets layer), and it draws the keys from
-# Onboard's own SVG files. Needs no Onboard. Runs in lint.
+# Onboard's own SVG files. Onboard's system defaults for the session hold the
+# same settings the session script writes, and no other onboard-defaults.conf
+# can override them. Needs no Onboard. Runs in lint.
 set -u
 
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
@@ -52,6 +54,46 @@ printf '%s\n' "$svgs" | while read -r svg; do
         exit 1
     }
 done || falhou=1
+
+# Onboard's system defaults for the Infantil session hold the same settings
+# the session script writes for the account: the account may have no Onboard
+# settings at login (after the lab reset), and then the write may not reach
+# dconf, so the defaults file is what docks the keyboard.
+padroes=$files/etc/xdg/xdg-tabula-infantil/onboard/onboard-defaults.conf
+if [ ! -f "$padroes" ]; then
+    falha "falta $padroes"
+else
+    esperado=$(python3 - "$padroes" <<'EOF'
+import configparser
+import sys
+
+p = configparser.ConfigParser()
+p.optionxform = str
+p.read(sys.argv[1], encoding="utf-8")
+for section in p.sections():
+    schema = "org.onboard" if section == "main" else "org.onboard." + section
+    for key, value in p.items(section):
+        print(schema, key, {"True": "true", "False": "false"}.get(value, value))
+EOF
+) || falha "$padroes não é um arquivo INI válido"
+    obtido=$(sed -n 's/^ *gsettings set \(org\.onboard[a-z.-]*\) \([a-z-]*\) \([^ ]*\) .*/\1 \2 \3/p' \
+        "$files/usr/libexec/tabula-infantil/sessao")
+    [ "$(printf '%s\n' "$esperado" | sort)" = "$(printf '%s\n' "$obtido" | sort)" ] ||
+        falha "onboard-defaults.conf e o script da sessão divergem:
+$esperado
+---
+$obtido"
+    for linha in "org.onboard layout $caminho" "org.onboard.window docking-enabled true" \
+        "org.onboard.window docking-edge bottom" "org.onboard.window force-to-top true"; do
+        printf '%s\n' "$esperado" | grep -qxF "$linha" || falha "onboard-defaults.conf não tem '$linha'"
+    done
+fi
+# Onboard reads every onboard-defaults.conf it finds and the last one wins:
+# one in a later XDG_CONFIG_DIRS folder (such as xdg-tabula), in
+# /usr/share/onboard or in /etc/onboard would override the Infantil one.
+outros=$(find "$ROOT/packages" "$ROOT/iso/config" \( -path "$ROOT/packages/*/debian/*/*" -o -path "$ROOT/packages/*/build" \) \
+    -prune -o -name onboard-defaults.conf ! -path "$padroes" -print 2>/dev/null)
+[ -z "$outros" ] || falha "outro onboard-defaults.conf no projeto: $outros"
 
 [ "$falhou" -eq 0 ] && echo "teclado-layout: ok"
 exit "$falhou"

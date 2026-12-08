@@ -289,10 +289,14 @@ else
 fi
 no_alvo update-grub >/dev/null 2>&1
 
-# 8. Remove what only the live system needs.
+# 8. Remove what only the live system needs: the same packages as the
+# installer's calamares/modules/packages.conf. There is no autoremove here,
+# so live-boot-initramfs-tools is named: its hooks (live, kms) would stay in
+# the installed system's initramfs. All of them are installed in the image;
+# one unknown name would make apt-get remove nothing at all.
 msg "Finalizando"
-no_alvo apt-get -y -qq "${apt_pendrive[@]}" purge live-boot live-config live-config-systemd \
-    live-tools tabula-instalador calamares >/dev/null 2>&1 || true
+no_alvo apt-get -y -qq "${apt_pendrive[@]}" purge live-boot live-boot-doc live-boot-initramfs-tools \
+    live-config live-config-doc live-config-systemd live-tools tabula-instalador calamares >/dev/null 2>&1 || true
 rm -f "$ALVO/etc/apt/sources.list.d/tabula-pendrive.list"
 cat > "$ALVO/etc/apt/sources.list" <<'SOURCES'
 # Tabula: Debian's sources are in /etc/apt/sources.list.d/debian.sources.

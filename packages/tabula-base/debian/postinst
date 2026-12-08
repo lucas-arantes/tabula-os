@@ -73,4 +73,15 @@ if [ "$1" = configure ]; then
     fi
 fi
 
+# Tabula's name in os-release, written again when base-files updates Debian's
+# text (debian/triggers). Nothing depends on it, so a failure only warns.
+OS_RELEASE=/usr/libexec/tabula-base/os-release
+case "$1" in
+    configure|triggered)
+        if [ -x "$OS_RELEASE" ] && ! "$OS_RELEASE"; then
+            echo "tabula-base: não foi possível escrever o nome do Tabula em /usr/lib/os-release" >&2
+        fi
+        ;;
+esac
+
 #DEBHELPER#

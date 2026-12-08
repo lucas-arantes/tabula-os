@@ -59,6 +59,14 @@ lb clean --binary >/dev/null 2>&1 || true
 lb clean >/dev/null 2>&1 || true
 rm -rf auto config
 cp -a "$ROOT/iso/auto" "$ROOT/iso/config" .
+# The exact build (e.g. 0.3.0-alpha.2+git.abc1234) goes into the image, and from there into
+# installed systems: the installer (unpackfs) and tabula-instalar-lab (rsync) copy the live
+# system. The Central's problem report and the os-release generator read this one line.
+# Every folder gets its mode explicitly: live-build copies includes.chroot over the
+# chroot's /etc with its permissions, whatever umask this runs under.
+install -d -m 0755 config/includes.chroot config/includes.chroot/etc config/includes.chroot/etc/tabula
+printf 'VERSAO=%s\n' "$TABULA_VERSAO" > config/includes.chroot/etc/tabula/imagem
+chmod 0644 config/includes.chroot/etc/tabula/imagem
 mkdir -p config/packages.chroot
 # live-build installs every package in packages.chroot. The tabula-extras-*
 # groups are optional downloads from Tabula's repository (tabula-conteudo),

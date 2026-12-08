@@ -77,12 +77,14 @@ Rectangle {
         return "O layout do teclado será definido como <strong>" + html(nome) + "</strong>.";
     }
 
+    // Only "escola" means school. tabula-contas (calamares-modules/
+    // tabula-contas/main.py) installs anything else, even a missing or odd
+    // value, in home mode, so the page describes home use and the home
+    // account names then. tests/test_tabula_contas.py runs these functions.
     function textoUso() {
         if (modo === "escola")
             return "O computador vai ser usado <strong>na escola</strong>.";
-        if (modo === "casa")
-            return "O computador vai ser usado <strong>em casa</strong>.";
-        return "";
+        return "O computador vai ser usado <strong>em casa</strong>.";
     }
 
     function textoContas() {
@@ -92,7 +94,7 @@ Rectangle {
         var linhas = [grupos.length === 1 ? "Esta conta sem senha vai ser criada:" : "Estas contas sem senha vão ser criadas:"];
         for (var i = 0; i < grupos.length; i++) {
             var c = contas[grupos[i]];
-            linhas.push("• <strong>" + (modo === "casa" ? c.casa : c.escola) + "</strong>, para " + c.idade);
+            linhas.push("• <strong>" + (modo === "escola" ? c.escola : c.casa) + "</strong>, para " + c.idade);
         }
         linhas.push(grupos.length === 1
             ? "Quando o computador ligar, essa conta entra sozinha."

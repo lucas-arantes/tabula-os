@@ -484,6 +484,64 @@ def test_report_list_counts_agree_in_number(raiz: Path) -> None:
     assert "Listas do filtro: 0 sites bloqueados, 2 liberados\n" in texto
 
 
+def test_image_build(raiz: Path) -> None:
+    assert estado.imagem(raiz) is None
+    escrever(raiz, estado.IMAGEM, "VERSAO=0.3.0-alpha.2+git.abc1234\n")
+    assert estado.imagem(raiz) == "0.3.0-alpha.2+git.abc1234"
+    escrever(raiz, estado.IMAGEM, "VERSAO=\n")
+    assert estado.imagem(raiz) is None
+
+
+def test_boot_endings(raiz: Path) -> None:
+    assert estado.inicializacoes(raiz) is None
+    escrever(raiz, estado.INICIALIZACOES, "")
+    assert estado.inicializacoes(raiz) == []
+    escrever(raiz, estado.INICIALIZACOES, "interrompido 0\nnormal 12\nnormal\nnormal -1\nfim 3\nnormal 1 x\n")
+    assert estado.inicializacoes(raiz) == [
+        estado.Inicializacao(normal=False, erros_kernel=0),
+        estado.Inicializacao(normal=True, erros_kernel=12),
+    ]
+    (raiz / estado.INICIALIZACOES).write_bytes(b"normal \xff\n")
+    assert estado.inicializacoes(raiz) is None
+
+
+def test_report_image_and_boot_endings(raiz: Path) -> None:
+    escrever(raiz, estado.IMAGEM, "VERSAO=0.3.0-alpha.2+git.abc1234\n")
+    escrever(
+        raiz,
+        estado.INICIALIZACOES,
+        "interrompido 0\nnormal 1\nnormal 2\nwlp2s0: deauthenticating from aa:bb:cc:dd:ee:ff\n",
+    )
+    texto = relatorio.gerar(raiz, dt.datetime(2026, 12, 4, 10, 5), comandos=False, usuario_existe=existe())
+    assert "Versão do Tabula: desconhecida\nImagem de instalação: 0.3.0-alpha.2+git.abc1234\n" in texto
+    assert texto.endswith(
+        "\n## Inicializações anteriores (a mais recente primeiro)\n"
+        "- interrompida sem desligamento normal; 0 erros do kernel\n"
+        "- desligamento normal; 1 erro do kernel\n"
+        "- desligamento normal; 2 erros do kernel\n"
+    ), texto
+    assert "aa:bb" not in texto and "wlp2s0" not in texto
+
+
+def test_report_without_image_or_boot_records(raiz: Path) -> None:
+    texto = relatorio.gerar(raiz, comandos=False, usuario_existe=existe())
+    assert "Imagem de instalação: não registrada\n" in texto
+    assert texto.endswith("## Inicializações anteriores (a mais recente primeiro)\nnão registradas\n")
+    escrever(raiz, estado.INICIALIZACOES, "")
+    texto = relatorio.gerar(raiz, comandos=False, usuario_existe=existe())
+    assert texto.endswith("## Inicializações anteriores (a mais recente primeiro)\nnenhuma no registro\n")
+
+
+def test_report_page_follows_the_image_and_boot_records(raiz: Path) -> None:
+    antes = estado.marcas_paginas(raiz)
+    escrever(raiz, estado.INICIALIZACOES, "normal 0\n")
+    depois = estado.marcas_paginas(raiz)
+    assert {n for n in antes if antes[n] != depois[n]} == {"relatorio"}
+    escrever(raiz, estado.IMAGEM, "VERSAO=0.3.0-alpha.2+git.abc1234\n")
+    assert {n for n, m in estado.marcas_paginas(raiz).items() if m != depois[n]} == {"relatorio"}
+    assert {estado.IMAGEM, estado.INICIALIZACOES} <= set(estado.VIGIADOS_ARQUIVOS)
+
+
 def test_report_screen_time_not_installed(raiz: Path) -> None:
     texto = relatorio_com_listas(raiz, "casa")
     assert "Tempo de tela: não instalado" in texto

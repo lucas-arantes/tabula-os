@@ -1,0 +1,38 @@
+#!/bin/sh
+# xfce4-power-manager runs this helper through pkexec to read and set the
+# screen brightness (tabula-base diverts its own copy to
+# xfpm-power-backlight-helper.orig). Version 4.20 lowers the brightness one
+# step per key press all the way to 0, which turns the backlight of many
+# laptops fully off: the screen goes black and the computer looks frozen. Its
+# floor (brightness-slider-min-level) only reaches the panel's slider. This
+# copy never sets less than a tenth of the maximum, the floor the slider
+# already keeps, and the one systemd-backlight restores at boot
+# (/usr/lib/udev/rules.d/70-tabula-brilho.rules).
+#
+# The journal shows the value xfce4-power-manager asked for, not the one set
+# here: pkexec logs "--set-brightness 0" while the screen stays at the floor.
+# Only xfce4-power-manager's polkit backend goes through this helper; on the
+# rare old Intel chips that use X's RandR "Backlight" property it is bypassed.
+# Drop this copy (and its diversion) once Tabula ships an xfce4-power-manager
+# with upstream commit fc2385a1, which applies the slider's floor to the keys.
+set -u
+orig=/usr/sbin/xfpm-power-backlight-helper.orig
+
+# This runs as root: the arguments are checked before any arithmetic, and
+# anything unexpected goes to xfce4-power-manager's helper as it came.
+nivel=
+case "$#:${1:-}" in
+    2:--set-brightness) nivel=$2 ;;
+    1:--set-brightness=*) nivel=${1#--set-brightness=} ;;
+    *) exec "$orig" "$@" ;;
+esac
+case "$nivel" in
+    -[0-9]*) nivel=0 ;;
+    '' | *[!0-9]* | ?????????*) exec "$orig" "$@" ;;
+esac
+maximo=$("$orig" --get-max-brightness) || exec "$orig" "$@"
+case "$maximo" in '' | *[!0-9]* | ?????????*) exec "$orig" "$@" ;; esac
+piso=$((maximo / 10))
+[ "$piso" -ge 1 ] || piso=1
+[ "$nivel" -ge "$piso" ] || nivel=$piso
+exec "$orig" --set-brightness "$nivel"

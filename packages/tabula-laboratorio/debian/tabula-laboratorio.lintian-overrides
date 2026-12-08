@@ -1,0 +1,5 @@
+# postinst takes the lab templates in /var/lib/tabula/modelos back from the
+# accounts that owned them up to 0.3.0~alpha.1. It first makes each template
+# folder root's and 0700, so the account can no longer reach anything inside
+# while chown -R (which does not follow links) runs.
+tabula-laboratorio: recursive-privilege-change * [postinst:*]

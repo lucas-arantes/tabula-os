@@ -1,11 +1,14 @@
 """The problem report: a short text file about this computer, for whoever helps.
 
-It holds the Tabula version and settings, the hardware, the last update and
-the services that failed. It never reads anyone's files, browsing or
-passwords, lists no website of the filter lists (only how many there are),
-records no time spent and names no account that has accessibility features
-on (only how many there are), and the adult sees the whole text before
-saving it.
+It holds the Tabula version, the image it was installed from and its
+settings, the hardware, the last update, the services that failed and, for
+each of the last boots, whether it ended with a normal shutdown and how many
+errors the kernel logged (a count only, never the messages: they can name
+Wi-Fi networks and devices nearby). It never reads anyone's files, browsing
+or passwords, lists no website of the filter lists (only how many there
+are), records no time spent and names no account that has accessibility
+features on (only how many there are), and the adult sees the whole text
+before saving it.
 """
 
 from __future__ import annotations
@@ -94,6 +97,22 @@ def _extras(raiz: Path) -> str:
     return "Extras instalados: " + (", ".join(i.id for i in itens if i.instalado) or "nenhum")
 
 
+def _inicializacoes(raiz: Path) -> list[str]:
+    """How the boots before this one ended, newest first (registrar-inicializacoes records them as
+    root: the adult cannot read the system journal)."""
+    inicios = estado.inicializacoes(raiz)
+    linhas = ["", "## Inicializações anteriores (a mais recente primeiro)"]
+    if inicios is None:
+        return [*linhas, "não registradas"]
+    if not inicios:
+        return [*linhas, "nenhuma no registro"]
+    return linhas + [
+        f"- {'desligamento normal' if i.normal else 'interrompida sem desligamento normal'}; "
+        + _quantos(i.erros_kernel, "erro do kernel", "erros do kernel")
+        for i in inicios
+    ]
+
+
 def gerar(
     raiz: Path = estado.RAIZ,
     agora: dt.datetime | None = None,
@@ -123,6 +142,7 @@ def gerar(
         "",
         "## Sistema",
         f"Versão do Tabula: {estado.versao_tabula(raiz) or 'desconhecida'}",
+        f"Imagem de instalação: {estado.imagem(raiz) or 'não registrada'}",
         f"Linha de correções: {linha.linha or 'nenhuma'}",
         f"Última atualização automática: {f'{ultima:%d/%m/%Y %H:%M}' if ultima else 'nenhuma registrada'}",
         f"Precisa reiniciar: {'sim' if estado.reinicio_pendente(raiz) else 'não'}",
@@ -165,6 +185,7 @@ def gerar(
         falhas = _comando("systemctl", "--failed", "--plain", "--no-legend")
         texto += ["", "## Serviços com falha"]
         texto += [f"- {falha.split()[0]}" for falha in falhas] or ["nenhum"]
+    texto += _inicializacoes(raiz)
     return "\n".join(texto) + "\n"
 
 

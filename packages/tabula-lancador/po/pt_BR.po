@@ -47,6 +47,16 @@ msgstr "Leitor de tela ligado. Para desligar, aperte Super+Alt+S."
 msgid "Screen reader off."
 msgstr "Leitor de tela desligado."
 
+# The volume indicator: the label next to the bar, and what screen readers say.
+msgid "Volume: {percent}%"
+msgstr "Volume: {percent}%"
+
+msgid "Sound off."
+msgstr "Som desligado."
+
+msgid "SOUND OFF"
+msgstr "SEM SOM"
+
 # The accessibility dialog. Titles and details are the School Center's own
 # (tabula-central/po/pt_BR.po): keep both equal.
 

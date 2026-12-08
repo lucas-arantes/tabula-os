@@ -482,8 +482,8 @@ msgstr "O Veyon está desligado neste computador."
 msgid "The lab USB stick sets this up when it installs Tabula. To change it by hand, see the \"Veyon\" guide in Tabula's documentation."
 msgstr "O pendrive de laboratório configura isso quando instala o Tabula. Para mudar à mão, veja o guia \"Veyon\" na documentação do Tabula."
 
-msgid "This saves a short text file about this computer for whoever helps you: Tabula's version and settings, the hardware and recent errors. It does not include anyone's files, websites or passwords. Read it below before saving."
-msgstr "Aqui você salva um arquivo de texto curto sobre este computador, para quem for ajudar: a versão e as configurações do Tabula, as peças do computador e os erros recentes. Ele não inclui arquivos, sites visitados nem senhas de ninguém. Leia o texto abaixo antes de salvar."
+msgid "This saves a short text file about this computer for whoever helps you: Tabula's version and settings, the hardware, the services that failed and, for the last few times it was used, whether it was shut down normally and how many errors the system logged. It does not include anyone's files, websites or passwords. Read it below before saving."
+msgstr "Aqui você salva um arquivo de texto curto sobre este computador, para quem for ajudar: a versão e as configurações do Tabula, as peças do computador, os serviços com falha e, nas últimas vezes em que ele foi usado, se foi desligado normalmente e quantos erros o sistema registrou. Ele não inclui arquivos, sites visitados nem senhas de ninguém. Leia o texto abaixo antes de salvar."
 
 msgid "Desktop"
 msgstr "Área de trabalho"

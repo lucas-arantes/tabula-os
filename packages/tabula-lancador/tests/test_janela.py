@@ -1100,3 +1100,175 @@ def test_screen_reader_key_shows_a_banner(make_window, fake_a11y, monkeypatch):
     assert win._message.get_text() == "Screen reader off."
     # Nothing is saved and no password is asked.
     assert fake_a11y["saved"] == [] and fake_a11y["revoked"] == 0
+
+
+# D7: the volume keys in the kid session.
+class FakeVolumeKeybinder(FakeKeybinder):
+    def __init__(self, refuse=()):
+        super().__init__(works=True)
+        self.refuse = set(refuse)
+        self.handlers = {}
+
+    def bind(self, accelerator, handler):
+        self.bound.append(accelerator)
+        self.handlers[accelerator] = handler
+        return accelerator not in self.refuse
+
+
+def test_volume_keys_are_taken_for_the_whole_screen(make_window, monkeypatch):
+    win = make_window(3)
+    monkeypatch.setattr(window.volume, "available", lambda: True)
+    keybinder = FakeVolumeKeybinder()
+    monkeypatch.setattr(shortcuts, "_keybinder", lambda: keybinder)
+    assert shortcuts.bind_volume(win) == "global"
+    assert sorted(keybinder.bound) == ["XF86AudioLowerVolume", "XF86AudioMute", "XF86AudioRaiseVolume"]
+    # Without Keybinder, or with a key another program took: only in the launcher.
+    monkeypatch.setattr(shortcuts, "_keybinder", lambda: None)
+    assert shortcuts.bind_volume(win) == "window"
+    monkeypatch.setattr(shortcuts, "_keybinder", lambda: FakeVolumeKeybinder(refuse={"XF86AudioMute"}))
+    assert shortcuts.bind_volume(win) == "window"
+    # Without wpctl nothing is bound.
+    monkeypatch.setattr(window.volume, "available", lambda: False)
+    keybinder = FakeVolumeKeybinder()
+    monkeypatch.setattr(shortcuts, "_keybinder", lambda: keybinder)
+    assert shortcuts.bind_volume(win) == "none" and keybinder.bound == []
+
+
+def test_volume_key_shows_the_level_over_another_app(make_window, monkeypatch):
+    """GCompris in front: the volume shows above it, at the top middle of the screen, and goes away."""
+    win = make_window(3)
+    monkeypatch.setattr(win, "in_front", lambda: False)
+    monkeypatch.setattr(window.volume, "available", lambda: True)
+    levels = iter([window.volume.Level(40, False), window.volume.Level(40, True), None])
+    actions = []
+
+    def change(action):
+        actions.append(action)
+        return next(levels)
+
+    monkeypatch.setattr(window.volume, "change", change)
+    keybinder = FakeVolumeKeybinder()
+    monkeypatch.setattr(shortcuts, "_keybinder", lambda: keybinder)
+    shortcuts.bind_volume(win)
+
+    keybinder.handlers["XF86AudioLowerVolume"]("XF86AudioLowerVolume")
+    settle(0.1)
+    indicator = win.volume_indicator
+    assert actions == ["down"]
+    assert indicator.get_visible() and not indicator.get_decorated()
+    assert indicator.get_type_hint() == Gdk.WindowTypeHint.NOTIFICATION
+    assert not indicator.get_accept_focus() and not indicator.get_focus_on_map()
+    assert indicator.bar.get_value() == 40 and indicator.label.get_text() == "40%"
+    accessible = indicator.label.get_accessible()
+    assert accessible.get_role() == Atk.Role.NOTIFICATION
+    assert accessible.get_name() == "Volume: 40%"
+    assert indicator.icon.get_icon_name()[0] == "audio-volume-medium"
+    monitor = window._primary_monitor().get_geometry()
+    x, y = indicator.get_position()
+    width = indicator.get_size()[0]
+    assert x == monitor.x + (monitor.width - width) // 2 and y == monitor.y
+    # The banner is left alone.
+    assert not win._revealer.get_reveal_child() and win.notice is None
+
+    keybinder.handlers["XF86AudioMute"]("XF86AudioMute")
+    assert actions == ["down", "mute"]
+    assert indicator.bar.get_value() == 0 and indicator.label.get_text() == "SOUND OFF"
+    # Same width and place, so the indicator does not jump.
+    settle(0.1)
+    assert indicator.get_size()[0] == width and indicator.get_position() == (x, y)
+    assert accessible.get_name() == "Sound off."
+    assert indicator.icon.get_icon_name()[0] == "audio-volume-muted"
+
+    # No sound server: nothing to show, and nothing breaks.
+    keybinder.handlers["XF86AudioRaiseVolume"]("XF86AudioRaiseVolume")
+    assert actions == ["down", "mute", "up"]
+    assert indicator._timeout
+    indicator._hide()
+    assert not indicator.get_visible()
+    win.destroy()
+    assert win.volume_indicator is None
+
+
+def test_volume_indicator_shrinks_back_after_larger_text(make_window, monkeypatch):
+    """Larger text turned off: the indicator is as narrow as before, still in the middle."""
+    win = make_window(3)
+    level = window.volume.Level(40, False)
+    main.apply_variants(State(large_text=True))
+    win.show_volume(level)
+    settle(0.1)
+    indicator = win.volume_indicator
+    win.show_volume(level)
+    settle(0.1)
+    large = indicator.get_size()[0]
+    main.apply_variants(State())
+    # GTK restyles lazily: the first press after the change may still measure the old font.
+    for _ in range(2):
+        win.show_volume(level)
+        settle(0.1)
+    width = indicator.get_size()[0]
+    assert width < large
+    assert width == indicator.get_preferred_width()[1]
+    monitor = window._primary_monitor().get_geometry()
+    assert indicator.get_position() == (monitor.x + (monitor.width - width) // 2, monitor.y)
+
+
+def test_volume_keys_in_the_launcher_when_the_panel_has_them(make_window, monkeypatch):
+    """The live system's Modo Infantil: inside Xfce the panel already holds the volume
+    keys, so Keybinder cannot take them. They work in the launcher's own window."""
+    win = make_window(3)
+    monkeypatch.setattr(window.volume, "available", lambda: True)
+    actions = []
+    monkeypatch.setattr(window.volume, "change", lambda action: actions.append(action))
+    keybinder = FakeVolumeKeybinder(refuse=shortcuts.VOLUME_KEYS)
+    monkeypatch.setattr(shortcuts, "_keybinder", lambda: keybinder)
+    assert shortcuts.bind_volume(win) == "window"
+    for key in ("XF86AudioLowerVolume", "XF86AudioMute", "XF86AudioRaiseVolume"):
+        keyval, modifiers = Gtk.accelerator_parse(key)
+        assert keyval and Gtk.accel_groups_activate(win, keyval, modifiers)
+    assert actions == ["down", "mute", "up"]
+
+
+def test_bind_all_takes_every_key(make_window, fake_a11y, monkeypatch):
+    win = make_window(3)
+    monkeypatch.setattr(window.volume, "available", lambda: True)
+    keybinder = FakeVolumeKeybinder()
+    monkeypatch.setattr(shortcuts, "_keybinder", lambda: keybinder)
+    assert shortcuts.bind_all(win) == {"leitor": "global", "volume": "global"}
+    assert sorted(keybinder.bound) == ["<Super><Alt>s", *sorted(shortcuts.VOLUME_KEYS)]
+
+
+class OneShotApplication:
+    """Stands in for main.py's Gtk.Application: run() activates it once and
+    returns. The window gets the tests' registered application (a process
+    can register only one)."""
+
+    def __init__(self, application):
+        self._application = application
+        self._on_activate = None
+
+    def connect(self, signal, handler):
+        assert signal == "activate"
+        self._on_activate = handler
+
+    def run(self, argv):
+        self._on_activate(self._application)
+        return 0
+
+
+def test_starting_the_launcher_takes_the_keys(application, fake_a11y, monkeypatch):
+    """D7: main.py takes Super+Alt+S and the volume keys once the window is up."""
+    monkeypatch.setattr(Gtk, "Application", lambda **_kwargs: OneShotApplication(application))
+    monkeypatch.setattr(main.config, "load", lambda override=None: [])
+    monkeypatch.setattr(main.apps, "resolve", lambda entries: make_apps(3))
+    monkeypatch.setattr(window.volume, "available", lambda: True)
+    keybinder = FakeVolumeKeybinder()
+    monkeypatch.setattr(shortcuts, "_keybinder", lambda: keybinder)
+    try:
+        assert main.main(["--windowed"]) == 1
+        assert sorted(keybinder.bound) == ["<Super><Alt>s", *sorted(shortcuts.VOLUME_KEYS)]
+    finally:
+        for top in Gtk.Window.list_toplevels():
+            if isinstance(top, window.LauncherWindow):
+                top.exit_allowed = True
+                top.destroy()
+        settle()

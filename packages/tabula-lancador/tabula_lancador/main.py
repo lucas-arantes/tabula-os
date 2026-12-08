@@ -111,7 +111,7 @@ def main(argv: list[str] | None = None) -> int:
             state["window"] = window
             window.show_all()
             window.focus_first_tile()
-            shortcuts.bind_screen_reader(window)
+            shortcuts.bind_all(window)
         state["window"].present()
 
     application.connect("activate", on_activate)

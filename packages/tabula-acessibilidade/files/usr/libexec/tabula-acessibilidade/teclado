@@ -21,8 +21,20 @@ avisar() {
     (umask 077 && mkdir -p "${AVISO%/*}" && printf '%s\n' "$novo" >"$AVISO") 2>/dev/null || true
 }
 iniciar_onboard() { setsid -f onboard >/dev/null 2>&1 </dev/null; }
+# Whether the running Onboard already owns its D-Bus name (asking the bus
+# starts nothing). Before that, a call to org.onboard.Onboard makes D-Bus start
+# a second Onboard from its service file.
+no_barramento() {
+    case "$(gdbus call --session --dest org.freedesktop.DBus --object-path /org/freedesktop/DBus \
+        --method org.freedesktop.DBus.NameHasOwner org.onboard.Onboard 2>/dev/null)" in
+        *true*) return 0 ;;
+    esac
+    return 1
+}
 # A running Onboard may only be hidden (its own "hide" key): show it again.
+# One that is still starting shows itself.
 mostrar() {
+    no_barramento || return 0
     gdbus call --session --dest org.onboard.Onboard --object-path /org/onboard/Onboard/Keyboard \
         --method org.onboard.Onboard.Keyboard.Show >/dev/null 2>&1 || true
 }

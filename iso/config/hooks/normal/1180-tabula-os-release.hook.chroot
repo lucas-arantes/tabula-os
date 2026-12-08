@@ -1,0 +1,22 @@
+#!/bin/sh
+# Tabula's name in os-release (see /usr/libexec/tabula-base/os-release).
+# tabula-base's postinst wrote it before live-build copied includes.chroot,
+# which brings /etc/tabula/imagem: write it again, now with the image's
+# BUILD_ID.
+#
+# For the live session, live-build replaced the /etc/os-release link with a
+# copy of Debian's file plus IMAGE_ID=live and its own BUILD_ID. Rewrite that
+# copy from Tabula's file and keep IMAGE_ID=live: on an installed system
+# live-boot's postrm puts the link back only when it finds that line.
+set -e
+/usr/libexec/tabula-base/os-release
+if [ -f /etc/os-release ] && [ ! -L /etc/os-release ] && grep -q '^IMAGE_ID=live$' /etc/os-release; then
+    tmp=$(mktemp /etc/os-release.XXXXXX)
+    {
+        cat /usr/lib/os-release
+        echo IMAGE_ID=live
+        grep -q '^BUILD_ID=' /usr/lib/os-release || grep '^BUILD_ID=' /etc/os-release || true
+    } > "$tmp"
+    chmod 0644 "$tmp"
+    mv -f "$tmp" /etc/os-release
+fi

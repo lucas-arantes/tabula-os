@@ -1,10 +1,11 @@
 #!/bin/sh
 set -e
 
-# xfwm4's "not responding" dialog: Tabula's copy brings back the accessibility
-# bridge that xfwm4 itself starts without, then runs xfwm4's own copy.
 case "$1" in
     install|upgrade)
+        # xfwm4's "not responding" dialog: Tabula's copy brings back the
+        # accessibility bridge that xfwm4 itself starts without, then runs
+        # xfwm4's own copy.
         dpkg-divert --quiet --package tabula-base \
             --divert /usr/lib/x86_64-linux-gnu/xfce4/xfwm4/helper-dialog.orig \
             --rename /usr/lib/x86_64-linux-gnu/xfce4/xfwm4/helper-dialog
@@ -14,6 +15,23 @@ case "$1" in
         dpkg-divert --quiet --package tabula-base \
             --divert /usr/share/wayland-sessions/xfce-wayland.desktop.tabula \
             --rename /usr/share/wayland-sessions/xfce-wayland.desktop
+        # xfce4-power-manager's brightness helper: Tabula's copy keeps the
+        # keys from turning the backlight fully off, then runs this one.
+        dpkg-divert --quiet --package tabula-base \
+            --divert /usr/sbin/xfpm-power-backlight-helper.orig \
+            --rename /usr/sbin/xfpm-power-backlight-helper
+        # os-release: the postinst writes Tabula's name into
+        # /usr/lib/os-release from Debian's text, kept at .debian (see
+        # /usr/libexec/tabula-base/os-release). base-files is Essential, so
+        # copy first and divert without renaming: /usr/lib/os-release, and the
+        # /etc/os-release link to it, never go missing.
+        if [ "$(dpkg-divert --listpackage /usr/lib/os-release)" != tabula-base ]; then
+            if [ -e /usr/lib/os-release ]; then
+                cp -p /usr/lib/os-release /usr/lib/os-release.debian
+            fi
+            dpkg-divert --quiet --package tabula-base --no-rename \
+                --divert /usr/lib/os-release.debian --add /usr/lib/os-release
+        fi
         ;;
 esac
 

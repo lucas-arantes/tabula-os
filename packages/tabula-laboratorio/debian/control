@@ -16,6 +16,7 @@ Architecture: all
 Depends: avahi-daemon,
          libnss-mdns,
          lightdm,
+         procps,
          rsync,
          tabula-base (>= ${binary:Version}),
          veyon-plugins,

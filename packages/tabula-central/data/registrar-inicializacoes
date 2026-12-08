@@ -1,0 +1,62 @@
+#!/bin/sh
+# Records how the boots before this one ended, for the Central's problem report:
+# the report runs as the adult, who cannot read the system journal. Runs as root
+# once at every boot (tabula-central-inicializacoes.service).
+#
+# One line per earlier boot, newest first: "normal" (the system shut down) or
+# "interrompido" (no shutdown: a freeze, the power button held, a power cut),
+# then how many errors the kernel logged in that boot. Nothing else: no dates,
+# no names and no message text (kernel messages can name Wi-Fi networks and
+# devices nearby).
+#
+# A boot ended normally when its last entry is journald's "Journal stopped"
+# (journald also writes it when it restarts in the middle of a boot, as on a
+# systemd upgrade, so only the last entry counts), or when it has logind's
+# shutdown message ("System is powering down", "System is rebooting"). The
+# second covers /var on its own partition: there journald moves to /run before
+# the end of the shutdown, and "Journal stopped" never reaches the disk.
+# A freeze after the shutdown began counts as normal.
+#
+# Any program can log a message with those MESSAGE_IDs, so both checks also
+# match a field that only journald sets: _TRANSPORT=driver (journald's own
+# messages) and _SYSTEMD_UNIT=systemd-logind.service.
+set -eu
+
+SAIDA=${TABULA_INICIALIZACOES:-/var/lib/tabula/inicializacoes}
+ATUAL=${TABULA_BOOT_ATUAL:-/proc/sys/kernel/random/boot_id}
+PARADA=d93fb3c9c24d451a97cea615ce59c00b      # systemd-journald: Journal stopped
+DESLIGAMENTO=98268866d1d54a499c4e98921d93bc40 # systemd-logind: System is powering down/rebooting
+QUANTAS=10
+
+mkdir -p "$(dirname "$SAIDA")"
+tmp=$(mktemp "$SAIDA.XXXXXX")
+trap 'rm -f "$tmp"' EXIT
+
+# This boot, by its id (journalctl orders the boots by time, and the clock can
+# go back). Without it, index 0 of the list is this boot.
+atual=$({ tr -d '-' < "$ATUAL"; } 2>/dev/null || true)
+
+# Boot ids, oldest first. A header line, if any, has no id.
+journalctl --list-boots --no-pager -q 2>/dev/null |
+    awk -v atual="$atual" '$2 ~ /^[0-9a-f]+$/ && length($2) == 32 &&
+        (atual == "" ? $1 != "0" : $2 != atual) { print $2 }' |
+    tail -n "$QUANTAS" | tac | while read -r boot; do
+        # The cursor (the first line) of the last entry, and of the last "Journal stopped".
+        ultima=$(journalctl -q --no-pager -b "$boot" -n 1 -o export 2>/dev/null | head -n 1)
+        parada=$(journalctl -q --no-pager -b "$boot" -n 1 -o export \
+            "MESSAGE_ID=$PARADA" _TRANSPORT=driver 2>/dev/null | head -n 1)
+        if { [ -n "$ultima" ] && [ "$ultima" = "$parada" ]; } ||
+            [ -n "$(journalctl -q --no-pager -b "$boot" -n 1 -o export \
+                "MESSAGE_ID=$DESLIGAMENTO" _SYSTEMD_UNIT=systemd-logind.service 2>/dev/null)" ]; then
+            fim=normal
+        else
+            fim=interrompido
+        fi
+        # One JSON line per entry: a message of several lines counts once.
+        erros=$(journalctl -q --no-pager -b "$boot" -k -p err -o json 2>/dev/null | wc -l)
+        echo "$fim $erros"
+    done > "$tmp"
+
+chmod 0644 "$tmp"
+mv "$tmp" "$SAIDA"
+trap - EXIT

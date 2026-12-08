@@ -1,0 +1,6 @@
+# Tabula: at boot systemd-backlight restores the brightness saved at shutdown,
+# but never less than this share of the maximum (systemd's default is 5%).
+# Tabula uses the floor of the brightness keys (/usr/sbin/xfpm-power-backlight-helper).
+# udev reads "%" as the start of a substitution: "%%" stores a literal "%",
+# so the value systemd-backlight gets is 10%.
+SUBSYSTEM=="backlight", ENV{ID_BACKLIGHT_CLAMP}="10%%"

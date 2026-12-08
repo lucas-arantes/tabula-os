@@ -25,7 +25,8 @@ falha() { echo "FALHOU: $*"; falhou=1; }
 
 # Stubs log "name args" and use shell builtins only. pgrep answers from the
 # file $RODANDO (sim/nao); setsid starts the stub Onboard by writing sim there,
-# pkill writes nao. FALHA=<name> makes that stub exit with 1.
+# pkill writes nao. gdbus says Onboard owns its D-Bus name unless DONO=nao (it
+# is still starting). FALHA=<name> makes that stub exit with 1.
 com=$raiz/com-onboard
 sem=$raiz/sem-onboard
 mkdir -p "$com" "$sem"
@@ -43,7 +44,7 @@ stub() {
 stub pgrep 'read -r r <"$RODANDO" 2>/dev/null; [ "${r:-}" = sim ] || exit 1'
 stub setsid 'if [ "$*" = "-f onboard" ]; then echo sim >"$RODANDO"; fi'
 stub pkill 'echo nao >"$RODANDO"'
-stub gdbus ':'
+stub gdbus 'case "$*" in *NameHasOwner*) if [ "${DONO:-sim}" = sim ]; then echo "(true,)"; else echo "(false,)"; fi ;; esac'
 # notify-send prints the id in $ID_AVISO (none when unset), like a server that
 # returns no id.
 stub notify-send 'if [ -n "${ID_AVISO:-}" ]; then echo "$ID_AVISO"; fi'
@@ -116,6 +117,19 @@ chamou "gdbus call --session --dest org.onboard.Onboard --object-path /org/onboa
 quebrado=gdbus
 rodar "$com" ligar
 esperar 0 "ligar quando o Onboard não responde"
+# Onboard still starting (running, no D-Bus name yet): it shows itself, and a
+# call to its name would make D-Bus start a second Onboard. Only the bus is asked.
+limpar sim
+export DONO=nao
+rodar "$com" ligar
+unset DONO
+esperar 0 "ligar com o Onboard iniciando"
+nao_chamou setsid "ligar com o Onboard iniciando"
+chamou "gdbus call --session --dest org.freedesktop.DBus --object-path /org/freedesktop/DBus --method org.freedesktop.DBus.NameHasOwner org.onboard.Onboard" \
+    "ligar pergunta ao barramento se o Onboard já tem o nome"
+if chamadas | grep -q "org\.onboard\.Onboard --object-path"; then
+    falha "ligar com o Onboard iniciando chamou o Onboard ($(chamadas | tr '\n' ';'))"
+fi
 
 # Notifications only in Xfce sessions (Infantil has no notification area).
 limpar nao

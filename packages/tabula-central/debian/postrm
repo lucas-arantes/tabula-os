@@ -1,0 +1,8 @@
+#!/bin/sh
+set -e
+if [ "$1" = purge ]; then
+    # registrar-inicializacoes' record (and a temporary file left by a boot cut short).
+    rm -f /var/lib/tabula/inicializacoes /var/lib/tabula/inicializacoes.*
+    rmdir --ignore-fail-on-non-empty /var/lib/tabula 2>/dev/null || true
+fi
+#DEBHELPER#

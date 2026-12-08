@@ -26,6 +26,12 @@
 # 15. with one or more shared accounts, an autologin-user= in
 #    /etc/lightdm/lightdm.conf (the installer's "log in automatically" box)
 #    is commented out, other lines stay; an adult-only computer keeps it.
+# 16. a link the account put in place of "Meus Trabalhos" does not make root
+#    hand the link's folder to the account; the folder is made again, as the
+#    account's, once the link is gone;
+# 17. an account that cannot reach its home (root's, as a lab reset cut short
+#    leaves it) only gets a warning: the mode change still clears the lab
+#    marks; a missing home is made again, the account's alone.
 set -uo pipefail
 
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
@@ -340,6 +346,43 @@ cp /tmp/contas-salvas /etc/tabula/contas
 rodar --modo escola
 [ "$codigo" -eq 0 ] || falha "15: sem lightdm.conf, saída $codigo ($erro)"
 [ ! -e "$LIGHTDM" ] || falha "15: lightdm.conf criado"
+
+step "16. a link in place of Meus Trabalhos does not hand another folder to the account"
+install -d -m 0755 /alvo
+# shellcheck disable=SC2016 # expanded by the account's shell
+runuser -u criancas -- sh -c 'rm -rf "$HOME/Meus Trabalhos" && ln -s /alvo "$HOME/Meus Trabalhos"'
+rodar --modo casa
+[ "$codigo" -eq 0 ] || falha "16: saída $codigo ($erro)"
+[ "$(stat -c '%U:%G %a' /alvo)" = "root:root 755" ] || falha "16: /alvo ficou $(stat -c '%U:%G %a' /alvo)"
+runuser -u criancas -- rm "/home/criancas/Meus Trabalhos"
+rodar --modo casa
+if [ ! -d "/home/criancas/Meus Trabalhos" ] || [ -L "/home/criancas/Meus Trabalhos" ] ||
+    [ "$(stat -c %U "/home/criancas/Meus Trabalhos")" != criancas ]; then
+    falha "16: Meus Trabalhos não foi recriada pela conta"
+fi
+
+step "17. an unreachable or missing home does not stop the mode change"
+AVISO_TRABALHOS="tabula-configurar: não foi possível criar a pasta Meus Trabalhos da conta criancas."
+rodar --modo escola
+if [ ! -e /etc/tabula/laboratorio/criancas ] || [ ! -e /etc/tabula/laboratorio/alunos-fundamental ]; then
+    falha "17: o modo escola não marcou as contas: $(ls /etc/tabula/laboratorio)"
+fi
+chown root:root /home/criancas
+chmod 0700 /home/criancas
+rodar --modo casa
+[ "$codigo" -eq 0 ] || falha "17: saída $codigo ($erro)"
+[ "$erro" = "$AVISO_TRABALHOS" ] || falha "17: aviso: $erro"
+[ -z "$(ls /etc/tabula/laboratorio)" ] || falha "17: marcas do laboratório ficaram: $(ls /etc/tabula/laboratorio)"
+[ "$(head -n 1 /etc/tabula/modo)" = casa ] || falha "17: modo $(cat /etc/tabula/modo)"
+grep -q '^autologin-user=' "$CONTAS_70" 2>/dev/null && falha "17: login automático com três contas"
+rm -rf /home/criancas
+rodar --modo escola
+[ "$codigo" -eq 0 ] || falha "17: sem a pasta, saída $codigo ($erro)"
+[ -z "$erro" ] || falha "17: sem a pasta, erro: $erro"
+[ "$(stat -c '%a %U:%G' /home/criancas)" = "700 criancas:criancas" ] ||
+    falha "17: a pasta recriada é $(stat -c '%a %U:%G' /home/criancas)"
+[ -d "/home/criancas/Meus Trabalhos" ] || falha "17: sem Meus Trabalhos na pasta recriada"
+[ -e /etc/tabula/laboratorio/criancas ] || falha "17: sem a marca do laboratório de criancas"
 
 if [ "$falhou" -eq 0 ]; then
     echo "PASS: tabula-configurar"

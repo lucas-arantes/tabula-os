@@ -8,12 +8,13 @@ import pwd
 
 from gi.repository import Atk, Gdk, GLib, Gtk, Pango
 
-from . import acessibilidade, session
+from . import acessibilidade, session, volume
 from .apps import App
 from .i18n import _
 from .runner import AppRunner, raise_window_of
 
 MESSAGE_SECONDS = 8
+VOLUME_SECONDS = 2
 TILE_SPACING = 48  # the grid's margins, left and right or top and bottom
 TILE_MARGIN = 24  # the grid's margin on each side (style.css .grade)
 # A tile's size in style.css (.bloco), and the space between its icon and label.
@@ -216,6 +217,94 @@ class Notice(Gtk.Window):
         self.show()
 
 
+class VolumeIndicator(Gtk.Window):
+    """The volume after a volume key: a speaker, a bar and the percentage.
+
+    A small window of its own at the top middle of the screen, like the
+    Notice, so it shows over GCompris and Tux Paint as well as over the
+    launcher, without moving the launcher's banner. Children who cannot read
+    yet see the bar grow and shrink, and the crossed-out speaker when the
+    sound is off. A held key repeats: the window changes in place.
+
+    Not a desktop notification: xfce4-notifyd can draw a level bar too, but
+    it would be one more daemon in a session built to have none, and it would
+    also show other programs' notifications to the children.
+    """
+
+    BAR_WIDTH = 240
+
+    def __init__(self):
+        super().__init__()
+        self.get_style_context().add_class("tabula-lancador")
+        self.set_decorated(False)
+        # xfwm4 keeps notification windows above full-screen ones.
+        self.set_type_hint(Gdk.WindowTypeHint.NOTIFICATION)
+        self.set_keep_above(True)
+        self.set_accept_focus(False)
+        self.set_focus_on_map(False)
+        self.set_skip_taskbar_hint(True)
+        self.set_skip_pager_hint(True)
+        box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=16)
+        box.get_style_context().add_class("aviso")
+        box.get_style_context().add_class("volume")
+        self.icon = Gtk.Image()
+        self.icon.set_pixel_size(48)
+        self.bar = Gtk.LevelBar(min_value=0, max_value=100)
+        for name in (Gtk.LEVEL_BAR_OFFSET_LOW, Gtk.LEVEL_BAR_OFFSET_HIGH, Gtk.LEVEL_BAR_OFFSET_FULL):
+            self.bar.remove_offset_value(name)
+        self.bar.set_size_request(self.BAR_WIDTH, -1)
+        self.bar.set_valign(Gtk.Align.CENTER)
+        self.label = Gtk.Label(xalign=0)
+        # The same role as the banner, so screen readers announce it the same way.
+        self.label.get_accessible().set_role(Atk.Role.NOTIFICATION)
+        box.pack_start(self.icon, False, False, 0)
+        box.pack_start(self.bar, False, False, 0)
+        box.pack_start(self.label, False, False, 0)
+        box.show_all()
+        self.add(box)
+        self._timeout = 0
+        self.connect("destroy", self._on_destroy)
+
+    def show_level(self, level: volume.Level) -> None:
+        if level.muted:
+            text = _("Sound off.")
+            self.label.set_text(_("SOUND OFF"))
+        else:
+            text = _("Volume: {percent}%").format(percent=level.percent)
+            self.label.set_text(f"{level.percent}%")
+        self.label.get_accessible().set_name(text)
+        # As wide for "5%" as for "100%" or the sound-off label, in the
+        # current font (larger text can change it): the window does not jump
+        # while a key is held.
+        widest = max(self.label.create_pango_layout(t).get_pixel_size()[0] for t in ("100%", _("SOUND OFF")))
+        self.label.set_size_request(widest, -1)
+        self.icon.set_from_icon_name(volume.icon_name(level), Gtk.IconSize.DIALOG)
+        self.bar.set_value(0 if level.muted else min(level.percent, 100))
+        monitor = _primary_monitor()
+        area = monitor.get_geometry() if monitor is not None else Gdk.Rectangle()
+        if monitor is None:
+            area.width, area.height = 1024, 768
+        width = self.get_preferred_width()[1]
+        # A window keeps its size unless told otherwise: resized, it also
+        # shrinks back after larger text is turned off, and stays centred.
+        self.resize(width, self.get_preferred_height_for_width(width)[1])
+        self.move(area.x + (area.width - width) // 2, area.y)
+        self.show()
+        if self._timeout:
+            GLib.source_remove(self._timeout)
+        self._timeout = GLib.timeout_add_seconds(VOLUME_SECONDS, self._hide)
+
+    def _hide(self) -> bool:
+        self.hide()
+        self._timeout = 0
+        return GLib.SOURCE_REMOVE
+
+    def _on_destroy(self, *_args) -> None:
+        if self._timeout:
+            GLib.source_remove(self._timeout)
+            self._timeout = 0
+
+
 class LauncherWindow(Gtk.ApplicationWindow):
     def __init__(self, application: Gtk.Application, apps: list[App], windowed: bool = False):
         super().__init__(application=application, title=_("Tabula Kids"))
@@ -240,6 +329,7 @@ class LauncherWindow(Gtk.ApplicationWindow):
         self._runner = AppRunner(on_exit=self._app_exited)
         self._message_timeout = 0
         self.notice: Notice | None = None
+        self.volume_indicator: VolumeIndicator | None = None
         self.exit_allowed = False
 
         if not windowed:
@@ -693,6 +783,11 @@ class LauncherWindow(Gtk.ApplicationWindow):
             GLib.source_remove(self._message_timeout)
         self._message_timeout = GLib.timeout_add_seconds(MESSAGE_SECONDS, self._hide_message)
 
+    def show_volume(self, level: volume.Level) -> None:
+        if self.volume_indicator is None:
+            self.volume_indicator = VolumeIndicator()
+        self.volume_indicator.show_level(level)
+
     def _hide_message(self) -> bool:
         self._revealer.set_reveal_child(False)
         if self.notice is not None:
@@ -710,3 +805,6 @@ class LauncherWindow(Gtk.ApplicationWindow):
         if self.notice is not None:
             self.notice.destroy()
             self.notice = None
+        if self.volume_indicator is not None:
+            self.volume_indicator.destroy()
+            self.volume_indicator = None
