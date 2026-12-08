@@ -1,0 +1,29 @@
+# Tabula's corrections to the Brazilian Portuguese translation of Thunar
+# 4.20.2 (Debian trixie): its file menu said "aplicação", the word from
+# Portugal, where the rest of Thunar and the desktop menu say "aplicativo".
+# Only these messages: gettext takes every other one from Debian's catalogue.
+# "# Debian:" is the text Debian ships (see tools/correcoes-pt-br.py).
+# This file is distributed under the same license as the Thunar package.
+msgid ""
+msgstr ""
+"Project-Id-Version: tabula-base\n"
+"Report-Msgid-Bugs-To: https://github.com/lucas-arantes/tabula-os/issues\n"
+"PO-Revision-Date: 2026-12-07 12:00-0300\n"
+"Last-Translator: Tabula contributors\n"
+"Language-Team: Portuguese (Brazil)\n"
+"Language: pt_BR\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+# Debian: "A_brir com outra aplicação..."
+msgid "Ope_n With Other Application..."
+msgstr "A_brir com outro aplicativo..."
+
+# Debian: "Definir aplicação _padrão..."
+msgid "Set Defa_ult Application..."
+msgstr "Definir aplicativo _padrão..."
+
+# Debian: "Definir aplicação padrão"
+msgid "Set Default Application"
+msgstr "Definir aplicativo padrão"

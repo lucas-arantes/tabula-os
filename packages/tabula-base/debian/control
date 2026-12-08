@@ -2,9 +2,15 @@ Source: tabula-base
 Section: misc
 Priority: optional
 Maintainer: Projeto Tabula <contato@pospor.com>
+# gettext, libexo-2-0, thunar-data, xfdesktop4-data: tools/correcoes-pt-br.py
+# builds Tabula's pt_BR corrections and checks them against Debian's text.
 Build-Depends: debhelper-compat (= 13),
+               gettext,
+               libexo-2-0,
                python3:any,
-               shared-mime-info
+               shared-mime-info,
+               thunar-data,
+               xfdesktop4-data
 Standards-Version: 4.7.2
 Rules-Requires-Root: no
 Homepage: https://github.com/lucas-arantes/tabula-os

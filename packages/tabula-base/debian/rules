@@ -5,19 +5,31 @@
 # them under "pt_BR" (see the script), from the trixie version built against.
 TIPOS := debian/tipos
 
+# Some of xfdesktop's, exo's and Thunar's pt_BR text is in European
+# Portuguese or has typos ("Criar ligação para URL..." in the desktop menu).
+# lang/DOMAIN.po holds Tabula's text for those messages only, built into
+# /usr/share/locale/pt_BR.UTF-8, the session's exact LANG: gettext looks there
+# first, one message at a time, and takes every other message from Debian's
+# pt_BR catalogue. Debian's files are not touched, so Xfce updates stay safe.
+# correcoes-pt-br.py fails the build if Debian's catalogue changed a corrected
+# message (see the script).
+CORRECOES := debian/correcoes
+
 %:
 	dh $@
 
 override_dh_auto_build:
 	mkdir -p $(TIPOS)
 	python3 -I tools/tipos-pt-br.py /usr/share/mime/packages/freedesktop.org.xml $(TIPOS)/tabula-pt-br.xml
+	python3 -I tools/correcoes-pt-br.py --debian /usr/share/locale/pt_BR/LC_MESSAGES --saida $(CORRECOES) lang/*.po
 
 override_dh_auto_install:
 	cp -a files/. debian/tabula-base/
 	install -D -m 644 $(TIPOS)/tabula-pt-br.xml debian/tabula-base/usr/share/mime/packages/tabula-pt-br.xml
+	install -D -m 644 -t debian/tabula-base/usr/share/locale/pt_BR.UTF-8/LC_MESSAGES $(CORRECOES)/*.mo
 
 override_dh_auto_clean:
-	rm -rf $(TIPOS)
+	rm -rf $(TIPOS) $(CORRECOES)
 
 # dh_fixperms makes everything under usr/libexec executable; this one is a
 # script that autoteste runs with python3, so it has no shebang.

@@ -1,0 +1,111 @@
+# Tabula's corrections to the Brazilian Portuguese translation of xfdesktop
+# 4.20.1 (Debian trixie): words from Portugal ("ligação", "aplicação"), typos
+# and wrong text in the desktop menu, its settings and its notifications.
+# Only these messages: gettext takes every other one from Debian's catalogue.
+# "# Debian:" is the text Debian ships (see tools/correcoes-pt-br.py).
+# This file is distributed under the same license as the xfdesktop package.
+msgid ""
+msgstr ""
+"Project-Id-Version: tabula-base\n"
+"Report-Msgid-Bugs-To: https://github.com/lucas-arantes/tabula-os/issues\n"
+"PO-Revision-Date: 2026-12-07 12:00-0300\n"
+"Last-Translator: Tabula contributors\n"
+"Language-Team: Portuguese (Brazil)\n"
+"Language: pt_BR\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+# Desktop menu.
+# Debian: "Criar ligação para _URL..."
+msgid "Create _URL Link..."
+msgstr "Criar link para _URL..."
+
+# Debian: "A_brir com outra aplicação..."
+msgid "Ope_n With Other Application..."
+msgstr "A_brir com outro aplicativo..."
+
+# Debian: "Definir aplicação _padrão..."
+msgid "Set Defa_ult Application..."
+msgstr "Definir aplicativo _padrão..."
+
+# Debian: "Próximo pla_no de fundo "
+msgid "_Next Background"
+msgstr "Próximo pla_no de fundo"
+
+# Menu shown when a file is dropped with the middle button.
+# Debian: "_Ligação aqui"
+msgid "_Link Here"
+msgstr "_Link aqui"
+
+# The Home icon on the desktop, as Thunar and "Abrir pasta pessoal" call it.
+# Debian: "Início"
+msgid "Home"
+msgstr "Pasta pessoal"
+
+# New folder and new document windows.
+# Debian: "Entre com o nome:"
+msgid "Enter the name:"
+msgstr "Digite o nome:"
+
+# Asked before "Posicionar ícones da área de trabalho".
+# Debian: "Isso irá reordenar todos Itens da Área de Trabalho e colocá-los em diferentes posições. \nTem certeza? "
+msgid ""
+"This will reorder all desktop items and place them on different screen "
+"positions.\n"
+"Are you sure?"
+msgstr ""
+"Todos os itens da área de trabalho vão mudar de ordem e de lugar na tela.\n"
+"Tem certeza?"
+
+# Debian: 'Não foi possível executar "exo-desktop-item-edit", que é necessário para criar e editar lançadores e ligações na área de trabalho.'
+msgid ""
+"Unable to launch \"exo-desktop-item-edit\", which is required to create and "
+"edit launchers and links on the desktop."
+msgstr ""
+"Não foi possível executar \"exo-desktop-item-edit\", que é necessário para "
+"criar e editar lançadores e links na área de trabalho."
+
+# Notifications when a USB stick is removed.
+# Debian: "Desmotagem concluída"
+msgid "Unmount Finished"
+msgstr "Desmontagem concluída"
+
+# Debian has an invisible character in the middle of "dispositivo".
+# Debian: "Ejetando o dis\u202dpositivo"
+msgid "Ejecting device"
+msgstr "Ejetando o dispositivo"
+
+# Desktop settings.
+# Debian: "_Icones da área de trabalho"
+msgid "Desktop _Icons"
+msgstr "Í_cones da área de trabalho"
+
+# Debian: 'Os ícones de arquivo/lançador não estão ativados. Você pode ativá-los na aba "Ícones da Área de Trabalho".'
+msgid ""
+"File/Launcher icons are not enabled. You can enable them from the \"Desktop "
+"Icons\" tab."
+msgstr ""
+"Os ícones de arquivo/lançador não estão ativados. Você pode ativá-los na aba "
+"\"Ícones da área de trabalho\"."
+
+# The menu item is "Excluir".
+# Debian: 'Mostrar a opção "Apagar" no menu de contexto do arquivo'
+msgid "Show \"Delete\" option in file context menu"
+msgstr "Mostrar a opção \"Excluir\" no menu de contexto do arquivo"
+
+# Debian: "Especifique como a imagem que será redimensionada para ajustar à imagem."
+msgid "Specify how the image will be resized to fit the screen."
+msgstr "Especifica como a imagem é redimensionada para caber na tela."
+
+# Debian: "Especifica o estilo da cor desenhada atrás da imagem da plano de fundo."
+msgid "Specify the style of the color drawn behind the backdrop image."
+msgstr "Especifica o estilo da cor desenhada atrás da imagem de plano de fundo."
+
+# Debian: "Seleciona aleatoriamente uma outra imagem da mesma pasta quando os planos de parede são alternados."
+msgid ""
+"Randomly selects another image from the same directory when the wallpaper is "
+"to cycle."
+msgstr ""
+"Seleciona aleatoriamente outra imagem da mesma pasta quando o papel de parede "
+"é trocado."

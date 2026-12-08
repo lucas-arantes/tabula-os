@@ -194,5 +194,11 @@ for po in packages/*/po/*.po; do msgfmt --check -o /dev/null "$po" || fail "$po"
 sh packages/tabula-instalador/tests/traducao.sh || fail "tabula-instalador translation"
 python3 packages/tabula-laboratorio/tools/verificar-traducao-veyon.py packages/tabula-laboratorio/lang/veyon_pt_BR.upstream.ts \
     packages/tabula-laboratorio/lang/veyon_pt_BR.tabula.ts || fail "Veyon pt_BR translation"
+# Tabula's corrections to Xfce's pt_BR text. The package build and
+# tests/base/traducoes-xfce.sh also check them against Debian's catalogues.
+correcoes=$(mktemp -d)
+python3 -I packages/tabula-base/tools/correcoes-pt-br.py --saida "$correcoes" packages/tabula-base/lang/*.po ||
+    fail "Xfce pt_BR corrections"
+rm -rf "$correcoes"
 
 exit $failed

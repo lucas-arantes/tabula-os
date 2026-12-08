@@ -110,6 +110,8 @@ jobs:
             options: ""
           - test: tests/base/tipos-de-arquivo.sh
             options: ""
+          - test: tests/base/traducoes-xfce.sh
+            options: ""
           - test: tests/conteudo/conteudo.sh
             options: ""
           - test: tests/firefox/travas.sh
