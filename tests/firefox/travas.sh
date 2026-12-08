@@ -19,10 +19,14 @@
 #    hold, the install starts, and VLibras is there too;
 # 5. a school proxy set in the Proxy policy, as docs/administrar.md says,
 #    still applies to a shared account, which cannot change it;
-# 6. about:addons (rendered, read from its page) shows the shared accounts
-#    no add-ons to install: no search box for addons.mozilla.org, no
-#    recommendations under the extension and theme lists, no Recommendations
-#    pane, while VLibras is in the list. The adult sees all of them.
+# 6. about:addons (rendered, read from its page before the test changes any
+#    pref) shows the shared accounts no add-ons to install: no search box
+#    for addons.mozilla.org, no recommendations under the extension and
+#    theme lists, no Recommendations pane, while VLibras is in the list. The
+#    adult sees all of them;
+# 7. with VLibras blocked in the policy, as docs/acessibilidade.md says to
+#    remove it, the empty extension list has no link to addons.mozilla.org
+#    for a shared account. The adult still sees it.
 #
 # The VLibras add-on is the one pinned in tabula-vlibras's vlibras.lock,
 # checked against its sha256. Set TABULA_VLIBRAS_CACHE to a folder that holds
@@ -166,9 +170,11 @@ return (async () => {
   };
 })();
 """
-# about:addons as someone opens it, after the attempt above: its search box
-# for addons.mozilla.org, the recommendations under the extension and theme
-# lists, the Recommendations pane in the menu, and VLibras in the list.
+# about:addons as someone opens it, before the attempt above changes any pref:
+# its search box for addons.mozilla.org, the recommendations under the
+# extension and theme lists, the Recommendations pane in the menu, VLibras in
+# the list, and the empty list's link to addons.mozilla.org. Then it closes
+# the page and leaves a blank tab, where the attempt opens the add-on file.
 PAGINA = """
 return (async () => {
   const win = await BrowserAddonUI.openAddonsMgr("addons://list/extension");
@@ -183,21 +189,27 @@ return (async () => {
   const r = {};
   for (const tipo of ["extension", "theme"]) {
     win.loadView("addons://list/" + tipo);
-    await esperar(`#main addon-list[type="${tipo}"]`);
+    // The list renders its cards and its empty-list message in one go.
+    const vazia = await esperar(`#main addon-list[type="${tipo}"] #empty-addons-message`);
     r["recomendadas-" + tipo] = ver(doc.querySelector(`recommended-${tipo}s-section`));
     if (tipo == "extension") {
-      r["vlibras-lista"] = (await esperar('addon-card[addon-id="@vlibras-plugin"]')) ? "sim" : "nao";
+      r["vlibras-lista"] = doc.querySelector('addon-card[addon-id="@vlibras-plugin"]') ? "sim" : "nao";
+      r.vazia = ver(vazia);
     }
   }
   r.busca = ver(doc.querySelector("search-addons"));
   r.painel = ver(doc.getElementById("category-discover"));
+  const aba = gBrowser.getTabForBrowser(win.docShell.chromeEventHandler);
+  gBrowser.selectedTab = gBrowser.addTrustedTab("about:blank");
+  gBrowser.removeTab(aba);
   return r;
 })();
 """
 
 
-def firefox(conta: str, perfil: str = "perfil") -> dict:
-    """Starts Firefox as `conta` on the profile `perfil` and reads its locks, proxy, install answer and VLibras."""
+def firefox(conta: str, perfil: str = "perfil", so_pagina: bool = False) -> dict:
+    """Starts Firefox as `conta` on the profile `perfil` and reads VLibras, about:addons, its locks, proxy and
+    install answer. With so_pagina, only about:addons."""
     perfil = f"/home/{conta}/{perfil}"
     subprocess.run(["runuser", "-u", conta, "--", "mkdir", "-p", perfil], check=True)
     cmd = ["runuser", "-u", conta, "--", "env", "-i", f"USER={conta}", f"LOGNAME={conta}", f"HOME=/home/{conta}",
@@ -218,10 +230,11 @@ def firefox(conta: str, perfil: str = "perfil") -> dict:
             m = probe.Marionette(sock)
             m.comando("WebDriver:NewSession", {"capabilities": {}})
             m.comando("Marionette:SetContext", {"value": "chrome"})
-            r = m.comando("WebDriver:ExecuteScript", {"script": probe.SCRIPT_VLIBRAS, "args": []})["value"]
-            r |= m.comando("WebDriver:ExecuteScript", {"script": ESTADO, "args": [TENTATIVA]})["value"]
-            r |= m.comando("WebDriver:ExecuteScript", {"script": ESPERAR, "args": []})["value"]
-            r |= m.comando("WebDriver:ExecuteScript", {"script": PAGINA, "args": []})["value"]
+            scripts = [(PAGINA, [])] if so_pagina else [
+                (probe.SCRIPT_VLIBRAS, []), (PAGINA, []), (ESTADO, [TENTATIVA]), (ESPERAR, [])]
+            r = {}
+            for script, args in scripts:
+                r |= m.comando("WebDriver:ExecuteScript", {"script": script, "args": args})["value"]
             try:
                 m.comando("Marionette:Quit", {"flags": ["eForceQuit"]})
             except ConnectionError:
@@ -250,8 +263,10 @@ for conta in [*COMPARTILHADAS, ADULTO, "alunos-medio"]:
     confere(conta, "vlibras", r["vlibras"], VERSAO)
     confere(conta, "vlibras-barra", r["barra"], "sim")
     confere(conta, "vlibras-lista", r["vlibras-lista"], "sim")
-    # about:addons: nothing to install for the shared accounts, as stock for the adult.
+    # about:addons as shipped: nothing to install for the shared accounts,
+    # as stock for the adult. VLibras is listed, so no empty-list message.
     pagina = "oculta" if conta in COMPARTILHADAS else "visivel"
+    confere(conta, "vazia", r["vazia"], "oculta")
     confere(conta, "busca", r["busca"], pagina)
     confere(conta, "painel", r["painel"], pagina)
     for tipo in ("extension", "theme"):
@@ -285,6 +300,21 @@ print(f"    {r}", flush=True)
 confere("criancas+Proxy", "travadas", r["travadas"], list(TRAVAS))
 confere("criancas+Proxy", "valores", r["vale"],
         TRAVAS | {"network.proxy.type": 1, "network.proxy.http": "10.8.8.8", "network.proxy.ssl": "10.8.8.8"})
+
+# VLibras blocked for every account, as docs/acessibilidade.md says to remove
+# it: the extension list is empty, and its message links to addons.mozilla.org
+# for the adult only.
+del politicas["policies"]["Proxy"]
+politicas["policies"]["ExtensionSettings"]["@vlibras-plugin"]["installation_mode"] = "blocked"
+with open(POLITICAS, "w", encoding="utf-8") as f:
+    json.dump(politicas, f)
+for conta in ["criancas", ADULTO]:
+    print(f"==> {conta}, sem o VLibras", flush=True)
+    r = firefox(conta, "perfil-sem-vlibras", so_pagina=True)
+    print(f"    {r}", flush=True)
+    confere(f"{conta}-VLibras", "vlibras-lista", r["vlibras-lista"], "nao")
+    confere(f"{conta}-VLibras", "vazia", r["vazia"], "oculta" if conta in COMPARTILHADAS else "visivel")
+    confere(f"{conta}-VLibras", "busca", r["busca"], "oculta" if conta in COMPARTILHADAS else "visivel")
 
 for f in falhas:
     print(f"FALHOU: {f}")

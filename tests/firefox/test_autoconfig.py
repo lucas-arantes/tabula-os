@@ -58,9 +58,13 @@ SHARED_LOCKS = {
     "extensions.getAddons.showPane": False,
 }
 HOMEPAGE = "browser.startup.homepage"
-# The user style sheet that hides about:addons's search box for
-# addons.mozilla.org (no pref hides it), as tabula.cfg registers it.
-ADDONS_SHEET = '@-moz-document url-prefix("about:addons") { .main-search { visibility: hidden !important; } }'
+# The user style sheet that hides about:addons's links to addons.mozilla.org
+# (no pref hides them): the search box, and the message an empty list shows.
+# As tabula.cfg registers it.
+ADDONS_SHEET = (
+    '@-moz-document url-prefix("about:addons") '
+    "{ .main-search, #empty-addons-message { visibility: hidden !important; } }"
+)
 USER_SHEET = 1  # nsIStyleSheetService.USER_SHEET
 # Every account, outside the shared-account branch: pages follow GTK's
 # HighContrast theme (0), while staying a user choice (a default, not locked).
