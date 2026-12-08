@@ -164,6 +164,18 @@ def check_locale(report: list[str]) -> list[str]:
     return erros
 
 
+def check_traducao(report: list[str]) -> list[str]:
+    """Tabula's corrections to Xfce's pt_BR text reach the session, from autoteste-traducao.py's line."""
+    lines = [r for r in report if r.startswith("traducao ")]
+    if not lines:
+        return ["no line on Tabula's pt_BR text (traducao)"]
+    fields = dict(kv.split("=", 1) for kv in lines[-1].split()[1:] if "=" in kv)
+    if fields.get("menu") == "link":
+        return []
+    variaveis = " ".join(f"{nome}={fields.get(nome)}" for nome in ("LANGUAGE", "LC_ALL", "LC_MESSAGES"))
+    return [f'the session gets menu={fields.get("menu")}, not Tabula\'s "Criar link" ({variaveis})']
+
+
 def vlibras_version() -> str:
     """The add-on version pinned in tabula-vlibras's vlibras.lock."""
     for line in VLIBRAS_LOCK.read_text(encoding="utf-8").splitlines():
@@ -530,7 +542,7 @@ def run_kernel(args: argparse.Namespace, workdir: Path) -> bool:
     if not any(line.startswith("central modo=") for line in report):
         log("FAIL: the School Center did not report the settings (tabula-central --resumo)")
         return False
-    erros = check_locale(report) + check_filter_and_time_live(report)
+    erros = check_locale(report) + check_traducao(report) + check_filter_and_time_live(report)
     erros += check_acessibilidade(report, args.session, args.acessibilidade)
     for message in erros:
         log(f"FAIL: {message}")

@@ -207,6 +207,9 @@ def checks(report: list[str], session: str, modo: str) -> dict[str, bool]:
         # The installer copies the image as it is, so this catches a build
         # that leaves the system in C.UTF-8 (English everywhere).
         f"system and session in {boot_test.LOCALE}": not boot_test.check_locale(report),
+        # Tabula's corrections to Xfce's pt_BR text need the session's
+        # messages in exactly pt_BR.UTF-8 (no LANGUAGE that skips them).
+        "Tabula's pt_BR text in the session": not boot_test.check_traducao(report),
         # The kid session runs no screen locker; the desktop sessions of a shared
         # account get the settings that turn the lock off.
         "no screen lock for the shared account": session == "infantil"

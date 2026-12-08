@@ -31,7 +31,8 @@ override_dh_auto_install:
 override_dh_auto_clean:
 	rm -rf $(TIPOS) $(CORRECOES)
 
-# dh_fixperms makes everything under usr/libexec executable; this one is a
-# script that autoteste runs with python3, so it has no shebang.
+# dh_fixperms makes everything under usr/libexec executable; these are
+# scripts that autoteste runs with python3, so they have no shebang.
 execute_after_dh_fixperms:
-	chmod 0644 debian/tabula-base/usr/libexec/tabula-base/autoteste-firefox.py
+	chmod 0644 debian/tabula-base/usr/libexec/tabula-base/autoteste-firefox.py \
+		debian/tabula-base/usr/libexec/tabula-base/autoteste-traducao.py

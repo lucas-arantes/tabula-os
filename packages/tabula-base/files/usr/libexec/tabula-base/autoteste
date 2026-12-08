@@ -41,6 +41,12 @@ fi
 # on Debian 13) and the one the session got. Both must be pt_BR.UTF-8.
 lingua=$(sed -n "s/^LANG=[\"']*\([^\"']*\).*/\1/p" /etc/locale.conf /etc/default/locale 2>/dev/null | head -n 1)
 say "locale LANG=${lingua:-nenhum} sessao=${lingua_sessao:-nenhum}"
+# Whether Tabula's corrections to Xfce's pt_BR text reach the session: the
+# desktop menu's "Criar link para URL...", asked of gettext with the session's
+# own LANG, LANGUAGE and LC_* (a LANGUAGE like pt_BR:pt skips them).
+if [ -n "${pid:-}" ] && command -v python3 >/dev/null; then
+    say "$(python3 -I /usr/libexec/tabula-base/autoteste-traducao.py "/proc/$pid/environ")"
+fi
 free -m | awk '/^Mem:/  { print "memoria total=" $2 " usada=" $3 " disponivel=" $7 }
                /^Swap:/ { print "swap total=" $2 " usada=" $3 }' |
     while read -r linha; do say "$linha"; done

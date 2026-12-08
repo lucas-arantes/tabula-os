@@ -31,6 +31,9 @@ def _linha() -> str:
 
 TECLADO = "teclado onboard=sim rodando=nao greeter=/usr/share/onboard/layouts/Compact.onboard"
 VOZ = "repositorio-voz fonte=sim fixacao=sim"
+# What autoteste-traducao.py prints when Tabula's pt_BR corrections reach the session.
+TRADUCAO = "traducao menu=link LANGUAGE=- LC_ALL=- LC_MESSAGES=-"
+TEXTO_TABULA = "Tabula's pt_BR text in the session"
 # What autoteste prints for an Xfce session with no accessibility feature on.
 VISUAL_XFCE = 'acessibilidade-visual tema=Tabula gtk-theme=- dpi=96 cursor=0 xfwm4=Tabula fonte="Inter 10"'
 
@@ -56,6 +59,7 @@ def escola_report() -> list[str]:
         "sessao-ok alvo=tabula-lancador segundos=35",
         "ambiente XDG_CONFIG_DIRS=padrao",
         "locale LANG=pt_BR.UTF-8 sessao=pt_BR.UTF-8",
+        TRADUCAO,
         "memoria total=1967 usada=820 disponivel=1012",
         "swap total=0 usada=0",
         "processo rss-kb=180000 nome=tabula-lancador",
@@ -89,6 +93,7 @@ def casa_report() -> list[str]:
         "sessao-ok alvo=tabula-lancador segundos=35",
         "ambiente XDG_CONFIG_DIRS=padrao",
         "locale LANG=pt_BR.UTF-8 sessao=pt_BR.UTF-8",
+        TRADUCAO,
         "memoria total=1967 usada=880 disponivel=950",
         "swap total=0 usada=0",
         "processo rss-kb=180000 nome=tabula-lancador",
@@ -144,6 +149,11 @@ def common_mutations(modo: str) -> list[tuple[str, str | None, str | None]]:
         ("system and session in pt_BR.UTF-8", "locale ", "locale LANG=pt_BR.UTF-8 sessao=nenhum"),
         ("system and session in pt_BR.UTF-8", "locale ", "locale LANG=nenhum sessao=pt_BR.UTF-8"),
         ("system and session in pt_BR.UTF-8", "locale ", None),
+        # A LANGUAGE (or LANG=pt_BR.utf8) that skips Tabula's corrections.
+        (TEXTO_TABULA, "traducao ", "traducao menu=ligacao LANGUAGE=pt_BR:pt LC_ALL=- LC_MESSAGES=-"),
+        (TEXTO_TABULA, "traducao ", "traducao menu=ingles LANGUAGE=- LC_ALL=C LC_MESSAGES=-"),
+        (TEXTO_TABULA, "traducao ", "traducao menu=sem-locale LANGUAGE=- LC_ALL=- LC_MESSAGES=-"),
+        (TEXTO_TABULA, "traducao ", None),
         ("only one screen locker", "bloqueio-tela", "bloqueio-tela light-locker,xfce4-screensaver,"),
         ("web filter on", "filtro Filtro", "filtro Filtro desligado (para todas as contas)."),
         ("web filter on", "filtro Filtro", "filtro Filtro ligado para as contas: alunos-medio."),
@@ -399,6 +409,7 @@ def live_report() -> list[str]:
         "inicio sessao=adulto alvo=xfce4-panel",
         "sessao-ok alvo=xfce4-panel segundos=30",
         "locale LANG=pt_BR.UTF-8 sessao=pt_BR.UTF-8",
+        TRADUCAO,
         "memoria total=1967 usada=700 disponivel=1100",
         "processo rss-kb=300000 nome=firefox-esr",
         *acessibilidade_lines("nenhum", "nenhum", VISUAL_XFCE),
@@ -421,6 +432,76 @@ def test_live_report_passes():
 
 def test_live_report_in_pt_br():
     assert _modules()[0].check_locale(live_report()) == []
+
+
+def test_live_report_gets_tabula_text():
+    assert _modules()[0].check_traducao(live_report()) == []
+
+
+@pytest.mark.parametrize(
+    "new",
+    [
+        None,
+        "traducao menu=ligacao LANGUAGE=pt_BR:pt LC_ALL=- LC_MESSAGES=-",
+        "traducao menu=outro LANGUAGE=- LC_ALL=- LC_MESSAGES=-",
+        "traducao LANGUAGE=- LC_ALL=- LC_MESSAGES=-",
+    ],
+)
+def test_live_report_traducao_mutation_fails(new):
+    erros = _modules()[0].check_traducao(mutate(live_report(), "traducao ", new))
+    assert len(erros) == 1
+    if new and "pt_BR:pt" in new:
+        assert "LANGUAGE=pt_BR:pt" in erros[0]
+
+
+PROBE_TRADUCAO = ROOT / "packages/tabula-base/files/usr/libexec/tabula-base/autoteste-traducao.py"
+
+
+def probe_traducao(tmp_path: Path, ambiente: dict[str, str] | None, **env: str) -> str:
+    """Runs autoteste-traducao.py on a fake /proc/PID/environ (None: no file), with autoteste's LC_ALL=C."""
+    environ = tmp_path / "environ"
+    if ambiente is not None:
+        environ.write_bytes(b"".join(f"{k}={v}".encode() + b"\0" for k, v in ambiente.items()))
+    proc = subprocess.run(
+        [sys.executable, "-I", str(PROBE_TRADUCAO), str(environ)],
+        capture_output=True,
+        text=True,
+        check=True,
+        env={"PATH": "/usr/bin:/bin", "LC_ALL": "C", **env},
+    )
+    assert proc.stderr == ""
+    return proc.stdout
+
+
+def test_autoteste_runs_the_translation_probe():
+    """autoteste asks with the session's own environment, after the locale line."""
+    texto = AUTOTESTE.read_text(encoding="utf-8")
+    chamada = 'python3 -I /usr/libexec/tabula-base/autoteste-traducao.py "/proc/$pid/environ"'
+    assert chamada in texto
+    assert texto.index('say "locale ') < texto.index(chamada)
+
+
+def test_probe_traducao_reports_the_variables(tmp_path):
+    """The line names what the session set besides LANG; autoteste's own LC_ALL=C does not leak in."""
+    saida = probe_traducao(
+        tmp_path, {"LANG": "pt_BR.UTF-8", "LANGUAGE": "pt_BR:pt", "LC_MESSAGES": "pt_BR.utf8", "HOME": "/x"}
+    )
+    assert saida.endswith(" LANGUAGE=pt_BR:pt LC_ALL=- LC_MESSAGES=pt_BR.utf8\n"), saida
+    assert saida.startswith("traducao menu=")
+
+
+def test_probe_traducao_english_session(tmp_path):
+    """C.UTF-8 exists everywhere: the menu item stays in English."""
+    assert probe_traducao(tmp_path, {"LANG": "C.UTF-8"}) == "traducao menu=ingles LANGUAGE=- LC_ALL=- LC_MESSAGES=-\n"
+
+
+def test_probe_traducao_no_environ(tmp_path):
+    """An unreadable environ gives the C locale's answer, and still one line."""
+    assert probe_traducao(tmp_path, None) == "traducao menu=ingles LANGUAGE=- LC_ALL=- LC_MESSAGES=-\n"
+
+
+def test_probe_traducao_locale_not_installed(tmp_path):
+    assert probe_traducao(tmp_path, {"LANG": "xx_YY.UTF-8"}).startswith("traducao menu=sem-locale ")
 
 
 @pytest.mark.parametrize(

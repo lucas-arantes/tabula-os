@@ -5,12 +5,16 @@
 #
 # 1. the negative control: with Debian's catalogues alone, a pt_BR session
 #    gets "Criar ligação para _URL..." in the desktop menu;
-# 2. the corrections build against the catalogues Debian ships now, into the
-#    folder debian/rules installs them in;
+# 2. tabula-base builds from this checkout, against the catalogues Debian
+#    ships now, its .deb has the corrections in
+#    usr/share/locale/pt_BR.UTF-8/LC_MESSAGES, and they are installed from it;
 # 3. with them, glibc's gettext gives every correction in a pt_BR.UTF-8
 #    session, also when one program asks for all of them (as xfdesktop does),
 #    takes every other message from Debian's catalogue, and leaves English
-#    alone;
+#    alone; a corrected label in the desktop settings window has a shortcut
+#    letter no other label there uses;
+# 3b. the VM probe from the .deb (autoteste-traducao.py) tells a session that
+#    gets the corrections from one whose LANGUAGE, LANG or LC_ALL skips them;
 # 4. the checker fails a correction that Debian's catalogue no longer has,
 #    one whose "# Debian:" text is out of date, and ones that are fuzzy,
 #    lost the mnemonic, have a dash or an invisible character, or no
@@ -45,7 +49,7 @@ step "setup"
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq
 apt-get install -y -qq --no-install-recommends xfdesktop4-data thunar-data libexo-2-0 gettext locales python3 \
-    >/dev/null || { echo "apt-get falhou" >&2; exit 1; }
+    dpkg-dev debhelper >/dev/null || { echo "apt-get falhou" >&2; exit 1; }
 localedef -i pt_BR -f UTF-8 pt_BR.UTF-8 || { echo "localedef falhou" >&2; exit 1; }
 
 # texto língua domínio mensagem: what glibc's gettext gives a session in
@@ -65,12 +69,26 @@ step "1. só com os catálogos do Debian"
 confere pt_BR.UTF-8 xfdesktop "Create _URL Link..." "Criar ligação para _URL..."
 confere pt_BR.UTF-8 exo "Create Link" "Criar ligação"
 
-step "2. compilar as correções"
-python3 -I "$FERRAMENTA" --debian "$DEBIAN" --saida "$tmp/mo" "$BASE"/lang/*.po || falha "correcoes-pt-br.py"
-grep -q "usr/share/locale/pt_BR.UTF-8/LC_MESSAGES" "$BASE/debian/rules" ||
-    falha "debian/rules não instala as correções em $PASTA"
-mkdir -p "$PASTA"
-cp "$tmp"/mo/*.mo "$PASTA"/
+step "2. construir o tabula-base e instalar as correções do .deb"
+# The package as tools/build-packages.sh builds it, from a copy of this
+# checkout. Only the corrections go into the system: the rest of tabula-base
+# needs a whole desktop.
+cp -a "$BASE" "$tmp/tabula-base"
+apt-get build-dep -y -qq "$tmp/tabula-base" >/dev/null || { echo "apt-get build-dep falhou" >&2; exit 1; }
+mkdir "$tmp/raiz"
+if (cd "$tmp/tabula-base" && dpkg-buildpackage -b -us -uc >"$tmp/build.log" 2>&1); then
+    deb=$(echo "$tmp"/tabula-base_*.deb)
+    dpkg-deb -c "$deb" | awk '{print $6}' >"$tmp/conteudo"
+    for dominio in xfdesktop exo thunar; do
+        grep -qxF ".$PASTA/$dominio.mo" "$tmp/conteudo" || falha "o .deb não tem $PASTA/$dominio.mo"
+    done
+    dpkg-deb -x "$deb" "$tmp/raiz"
+    mkdir -p "$PASTA"
+    cp -a "$tmp/raiz$PASTA"/. "$PASTA"/
+else
+    cat "$tmp/build.log"
+    falha "o tabula-base não construiu"
+fi
 
 step "3. com as correções do Tabula"
 confere pt_BR.UTF-8 xfdesktop "Create _URL Link..." "Criar link para _URL..."
@@ -120,6 +138,71 @@ sys.exit(1 if erros else 0)
 PY
 env -u LC_ALL -u LANGUAGE LANG=pt_BR.UTF-8 python3 -I "$tmp/todas.py" "$FERRAMENTA" "$BASE"/lang/*.po ||
     falha "nem todas as correções valem num mesmo programa"
+# The desktop settings window: Alt plus a letter should reach one label. These
+# are the labels with a shortcut in xfdesktop 4.20.1's settings window
+# (settings/*.glade and xfdesktop-icon-settings.c), as the session shows them.
+# Debian's text already repeats some letters; a corrected label must not.
+cat > "$tmp/atalhos.py" <<'PY'
+import collections
+import locale
+import sys
+
+ROTULOS = [
+    "_Close", "St_yle:", "_Folder:", "C_olor:", "Change the _background ", "_Random Order", "_Help",
+    "_Background", "Include applications menu on _desktop right click", "_Button:", "Mo_difier:",
+    "Show _application icons in menu", "_Edit desktop menu", "Show _window list menu on desktop middle click",
+    "B_utton:", "Modi_fier:", "Sh_ow application icons in menu", "List windows on a_ll workspaces",
+    "Show workspace _names in list", "Use _submenus for the windows in each workspace",
+    "Show s_ticky windows only in active workspace",
+    "Show a section listing all _urgent windows on other workspaces",
+    "Show a_dd and remove workspace options in list", "_Menus", "Icon _type:", "Icon _size:", "Fo_nt size:",
+    "Show icon toolt_ips. Size:", "Font co_lor:", "Label bac_kground color:", "Placement _direction:",
+    "Show icons only on _primary display", "Single click to _activate items", "_Underline text on hover",
+    "Show confirmation dialog before arran_ging icons", "Desktop _Icons", "Show t_humbnails",
+    "_Arrange folders before files", "_Keyboard Shortcuts",
+]
+CORRIGIDOS = ["Desktop _Icons"]
+
+
+def letra(rotulo):
+    texto = locale.dgettext("xfdesktop", rotulo)
+    return texto, texto[texto.index("_") + 1].lower() if "_" in texto else None
+
+
+locale.setlocale(locale.LC_ALL, "")
+por_letra = collections.defaultdict(list)
+for rotulo in ROTULOS:
+    por_letra[letra(rotulo)[1]].append(rotulo)
+erros = 0
+for rotulo in CORRIGIDOS:
+    texto, tecla = letra(rotulo)
+    outros = [r for r in por_letra[tecla] if r != rotulo]
+    print(f"{texto}: Alt+{(tecla or '?').upper()}" + (f", também em {outros}" if outros else ""))
+    erros += tecla is None or bool(outros)
+sys.exit(1 if erros else 0)
+PY
+env -u LC_ALL -u LANGUAGE LANG=pt_BR.UTF-8 python3 -I "$tmp/atalhos.py" ||
+    falha "uma correção repete o atalho de outro rótulo nas configurações da área de trabalho"
+
+step "3b. a sonda da VM (autoteste-traducao.py)"
+SONDA=$tmp/raiz/usr/libexec/tabula-base/autoteste-traducao.py
+sonda() { # esperado VAR=valor...: the probe's line for a session with that environment
+    esperado=$1
+    shift
+    printf '%s\0' "$@" >"$tmp/environ"
+    obtido=$(LC_ALL=C python3 -I "$SONDA" "$tmp/environ")
+    echo "$*: $obtido"
+    [ "$obtido" = "traducao $esperado" ] || falha "sonda com $*: \"$obtido\", e não \"traducao $esperado\""
+}
+if [ -f "$SONDA" ]; then
+    sonda "menu=link LANGUAGE=- LC_ALL=- LC_MESSAGES=-" LANG=pt_BR.UTF-8 HOME=/root
+    sonda "menu=ligacao LANGUAGE=pt_BR:pt LC_ALL=- LC_MESSAGES=-" LANG=pt_BR.UTF-8 LANGUAGE=pt_BR:pt
+    sonda "menu=ligacao LANGUAGE=- LC_ALL=- LC_MESSAGES=-" LANG=pt_BR.utf8
+    sonda "menu=link LANGUAGE=- LC_ALL=- LC_MESSAGES=pt_BR.UTF-8" LANG=C.UTF-8 LC_MESSAGES=pt_BR.UTF-8
+    sonda "menu=ingles LANGUAGE=- LC_ALL=C.UTF-8 LC_MESSAGES=-" LANG=pt_BR.UTF-8 LC_ALL=C.UTF-8
+else
+    falha "o .deb não tem /usr/libexec/tabula-base/autoteste-traducao.py"
+fi
 
 step "4. o verificador recusa correções erradas"
 # po nome entrada: a xfdesktop.po with this one entry, in its own folder.
