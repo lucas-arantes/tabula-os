@@ -3,7 +3,8 @@
 # Portugal, where the rest of Thunar and the desktop menu say "aplicativo".
 # Only these messages: gettext takes every other one from Debian's catalogue.
 # "# Debian:" is the text Debian ships (see tools/correcoes-pt-br.py).
-# This file is distributed under the same license as the Thunar package.
+# This file is distributed under the same license as the Thunar package:
+# GNU GPL 2 or later (see debian/copyright).
 msgid ""
 msgstr ""
 "Project-Id-Version: tabula-base\n"

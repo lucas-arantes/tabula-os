@@ -3,7 +3,8 @@
 # and wrong text in the desktop menu, its settings and its notifications.
 # Only these messages: gettext takes every other one from Debian's catalogue.
 # "# Debian:" is the text Debian ships (see tools/correcoes-pt-br.py).
-# This file is distributed under the same license as the xfdesktop package.
+# This file is distributed under the same license as the xfdesktop package:
+# GNU GPL 2 or later (see debian/copyright).
 msgid ""
 msgstr ""
 "Project-Id-Version: tabula-base\n"
@@ -77,9 +78,12 @@ msgid "Ejecting device"
 msgstr "Ejetando o dispositivo"
 
 # Desktop settings.
+# The tab's shortcut is Alt+H: no other label in the settings window uses
+# H. Alt+I is "Est_ilo", Alt+C is "Tamanho do í_cone" and "Mostrar di_cas",
+# and Alt+Í cannot be typed.
 # Debian: "_Icones da área de trabalho"
 msgid "Desktop _Icons"
-msgstr "Í_cones da área de trabalho"
+msgstr "Ícones da área de trabal_ho"
 
 # Debian: 'Os ícones de arquivo/lançador não estão ativados. Você pode ativá-los na aba "Ícones da Área de Trabalho".'
 msgid ""

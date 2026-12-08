@@ -6,6 +6,30 @@ Files: *
 Copyright: 2026 Tabula contributors
 License: GPL-3.0-or-later
 
+Files: lang/xfdesktop.po lang/thunar.po
+Copyright: Xfce authors and translators
+           2026 Tabula contributors
+License: GPL-2.0-or-later
+Comment: Each msgid is an English message of xfdesktop 4.20.1 or Thunar
+ 4.20.2, as Debian 13 ships them, and each "# Debian:" comment quotes their
+ Brazilian Portuguese translation (packages xfdesktop4-data and thunar-data).
+ The msgstr lines are Tabula's corrections to that translation. They are
+ distributed under the same license as xfdesktop and Thunar. The full list
+ of their copyright holders is in /usr/share/doc/xfdesktop4-data/copyright
+ and /usr/share/doc/thunar-data/copyright.
+
+Files: lang/exo.po
+Copyright: 2006 Benedikt Meurer <benny@xfce.org>
+           Xfce translators
+           2026 Tabula contributors
+License: LGPL-2.0-or-later
+Comment: Each msgid is an English message of exo 4.20.0
+ (exo-desktop-item-edit/main.c), as Debian 13 ships it, and each "# Debian:"
+ comment quotes its Brazilian Portuguese translation (package libexo-2-0).
+ The msgstr lines are Tabula's corrections to that translation. They are
+ distributed under the same license as that part of exo. The full list of
+ exo's copyright holders is in /usr/share/doc/libexo-2-0/copyright.
+
 License: GPL-3.0-or-later
  This program is free software: you can redistribute it and/or modify
  it under the terms of the GNU General Public License as published by
@@ -19,3 +43,31 @@ License: GPL-3.0-or-later
  .
  On Debian systems, the complete text of the GNU General Public License
  version 3 can be found in "/usr/share/common-licenses/GPL-3".
+
+License: GPL-2.0-or-later
+ This program is free software; you can redistribute it and/or modify
+ it under the terms of the GNU General Public License as published by
+ the Free Software Foundation; either version 2 of the License, or
+ (at your option) any later version.
+ .
+ This program is distributed in the hope that it will be useful,
+ but WITHOUT ANY WARRANTY; without even the implied warranty of
+ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ GNU General Public License for more details.
+ .
+ On Debian systems, the complete text of the GNU General Public License
+ version 2 can be found in "/usr/share/common-licenses/GPL-2".
+
+License: LGPL-2.0-or-later
+ This library is free software; you can redistribute it and/or
+ modify it under the terms of the GNU Library General Public
+ License as published by the Free Software Foundation; either
+ version 2 of the License, or (at your option) any later version.
+ .
+ This library is distributed in the hope that it will be useful,
+ but WITHOUT ANY WARRANTY; without even the implied warranty of
+ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+ Library General Public License for more details.
+ .
+ On Debian systems, the complete text of the GNU Library General Public
+ License version 2 can be found in "/usr/share/common-licenses/LGPL-2".
