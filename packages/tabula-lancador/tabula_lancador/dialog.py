@@ -3,7 +3,8 @@
 One switch per feature. A change applies now and is saved for the account
 that is logged in, from its next login on (nothing is saved on the USB stick).
 Titles and details are the School Center's own texts, so an adult reads the
-same words in both places.
+same words in both places, except the dyslexia font's detail: in this session
+only the launcher changes its letters (see the Infantil session script).
 """
 
 from __future__ import annotations
@@ -38,7 +39,11 @@ DETAILS = {
     "teclado": lambda: _("A keyboard on the screen, for typing with the mouse or by touch."),
     "contraste": lambda: _("Black text on a white background, with strong outlines."),
     "texto-grande": lambda: _("Larger letters, mouse pointer and window titles."),
-    "dislexia": lambda: _("Menus and windows use the OpenDyslexic font. Web pages and documents keep their own fonts."),
+    # Only the launcher restyles itself: window titles keep Infantil's Andika,
+    # and the games their own fonts.
+    "dislexia": lambda: _(
+        "App names and the other texts on this screen use the OpenDyslexic font. Window titles and games do not change."
+    ),
 }
 # Features the launcher shows by restyling itself; the others are programs.
 STYLE_FEATURES = ("contraste", "texto-grande", "dislexia")

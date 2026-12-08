@@ -83,8 +83,8 @@ msgstr "Letras, cursor do mouse e títulos das janelas maiores."
 msgid "Dyslexia font"
 msgstr "Letra para dislexia"
 
-msgid "Menus and windows use the OpenDyslexic font. Web pages and documents keep their own fonts."
-msgstr "Menus e janelas usam a letra OpenDyslexic. Páginas da internet e documentos continuam com a letra deles."
+msgid "App names and the other texts on this screen use the OpenDyslexic font. Window titles and games do not change."
+msgstr "Os nomes dos aplicativos e os outros textos desta tela usam a letra OpenDyslexic. Os títulos das janelas e os jogos não mudam."
 
 msgid "Not installed on this computer."
 msgstr "Não está instalado neste computador."

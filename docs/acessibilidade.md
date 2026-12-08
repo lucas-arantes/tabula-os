@@ -54,7 +54,7 @@ Na conta das crianças pequenas, o teclado fica preso na parte de baixo da tela 
 
 - O alto contraste usa o tema de alto contraste do próprio sistema, o mesmo da tela de entrada. O Firefox e o LibreOffice seguem esse tema, e as páginas do Firefox também mudam de cor. GCompris e Tux Paint não mudam.
 - O texto maior deixa as letras cerca de 25% maiores, além do cursor do mouse e dos títulos das janelas.
-- A letra para dislexia muda a letra dos menus e das janelas. Páginas da internet e documentos continuam com a letra deles. No GCompris, a letra se escolhe nas configurações do próprio GCompris.
+- A letra para dislexia muda a letra dos menus e das janelas. Páginas da internet e documentos continuam com a letra deles. No GCompris, a letra se escolhe nas configurações do próprio GCompris. Na conta das crianças pequenas, ela muda só a letra da tela com os aplicativos, e os títulos das janelas continuam iguais.
 
 Quando você desliga um desses recursos, a aparência que a conta tinha antes volta.
 
