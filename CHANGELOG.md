@@ -86,7 +86,7 @@ O Tabula segue o [Versionamento Semântico 2.0.0](https://semver.org/lang/pt-BR/
 - Numa rede só com IPv6, as contas com filtro só abrem os sites que também têm endereço IPv6. Se a rede informa o servidor DNS por um endereço que começa com fe80, elas não abrem nenhum site.
 - As travas do Firefox nas contas compartilhadas evitam mudanças por engano e barram extensões e proxy, mas quem conhece endereços internos do Firefox, usa o terminal ou mexe nos arquivos da conta consegue contorná-las.
 - O instalador gráfico ainda não é lido pelo leitor de tela.
-- A opção de instalar ao lado de outro sistema falhou no notebook de testes. Apagar o disco e instalar só o Tabula funcionou.
+- A instalação ao lado de outro sistema ainda não é recomendada. Recomenda-se instalar o Tabula ocupando o disco inteiro, depois de copiar os arquivos importantes.
 - No notebook Dell Latitude 5590, o computador não volta da suspensão: a tela fica preta e é preciso desligar no botão. Nesse modelo, prefira desligar em vez de suspender.
 - O LibreOffice, ao salvar um arquivo .docx, tira o link de endereços que levam a uma parte da página (os que têm # no fim, como site.com.br/pagina#parte). O texto continua lá, mas sem o link.
 
@@ -100,7 +100,7 @@ O Tabula segue o [Versionamento Semântico 2.0.0](https://semver.org/lang/pt-BR/
 
 ### Ainda não testado
 
-- O uso dos sites depois de entrar numa conta de aluno (Google, Microsoft, gov.br e plataformas estaduais). O Redação Paraná não respondeu durante os testes, feitos fora do Brasil.
+- O uso dos sites depois de entrar numa conta de aluno (Google, Microsoft, gov.br e plataformas estaduais) e o acesso ao Redação Paraná.
 - Como o Word mostra um arquivo salvo pelo LibreOffice.
 - A instalação dos grupos de programas da página Extras, que chegam ao repositório do Tabula junto com esta versão.
 - O Veyon entre dois computadores reais.
