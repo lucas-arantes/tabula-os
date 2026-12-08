@@ -14,7 +14,7 @@
  * and the SourceForge mirror, change the selector on the next line from
  * .download-aberto to .download-fechado. Nothing else changes.
  * ------------------------------------------------------------------------ */
-.download-aberto {
+.download-fechado {
   display: none !important;
 }
 
