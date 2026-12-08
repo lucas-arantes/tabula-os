@@ -32,8 +32,9 @@ Description: Tabula's School Center, settings for the adult in charge
  mode and the shared accounts, the lab templates, the website filter with its
  lists of blocked and allowed websites, screen time for the children's
  accounts at home, the accessibility features each account turns on at
- login, optional extras (an offline Wikipédia and groups of programs), updates,
- the classroom (Veyon) role, and a problem report to send to whoever helps.
+ login, optional extras (offline reading such as the Wikipédia and the
+ Wikcionário, and groups of programs), updates, the classroom (Veyon) role,
+ and a problem report to send to whoever helps.
  .
  It changes nothing by itself: changes go through the existing Tabula tools
  (tabula-configurar, tabula-filtro-aplicar, tabula-filtro-listas,

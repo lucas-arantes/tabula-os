@@ -1,0 +1,15 @@
+[Desktop Entry]
+Type=Application
+Name=Vikidia
+Name[pt_BR]=Vikidia
+Comment=Encyclopedia for children and teenagers, without internet
+Comment[pt_BR]=Enciclopédia para crianças e adolescentes, sem internet
+Keywords=vikidia;encyclopedia;children;kiwix;offline;
+Keywords[pt_BR]=vikidia;enciclopédia;crianças;pesquisa;kiwix;sem internet;
+Icon=applications-education
+# tabula-conteudo writes this opener when the Vikidia is installed, so the
+# menu shows the entry only then (TryExec).
+TryExec=/var/lib/tabula/conteudo/abrir/vikidia
+Exec=/var/lib/tabula/conteudo/abrir/vikidia
+Terminal=false
+Categories=Education;

@@ -15,8 +15,11 @@
     <Filename>org.xfce.ristretto.desktop</Filename>
     <Filename>vlc.desktop</Filename>
     <Filename>galculator.desktop</Filename>
-    <!-- Offline Wikipédia (tabula-conteudo), shown once installed (TryExec). -->
+    <!-- Offline reading (tabula-conteudo), each shown once installed (TryExec). -->
     <Filename>tabula-conteudo-wikipedia.desktop</Filename>
+    <Filename>tabula-conteudo-wikipedia-completa.desktop</Filename>
+    <Filename>tabula-conteudo-vikidia.desktop</Filename>
+    <Filename>tabula-conteudo-wikcionario.desktop</Filename>
     <!-- Accessibility (tabula-acessibilidade), shown when installed. -->
     <Filename>tabula-leitor-de-tela.desktop</Filename>
     <Filename>tabula-teclado-virtual.desktop</Filename>

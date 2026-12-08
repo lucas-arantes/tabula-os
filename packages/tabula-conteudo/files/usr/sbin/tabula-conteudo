@@ -2,7 +2,8 @@
 """Installs and removes Tabula's optional content and programs.
 
     tabula-conteudo listar [--json]
-    tabula-conteudo instalar ID [--de ARQUIVO]
+    tabula-conteudo instalar ID [ID ...]
+    tabula-conteudo instalar ID --de ARQUIVO
     tabula-conteudo remover ID
 
 The items are in /usr/share/tabula/conteudo/catalogo.json:
@@ -20,12 +21,22 @@ The items are in /usr/share/tabula/conteudo/catalogo.json:
 The Central da Escola runs this through its helper (pkexec). Progress goes to
 stdout as JSON lines, {"etapa": ..., "feito": n, "total": n}. Exit code 3 means
 nothing changed and the last line on stderr says why, for the adult.
+
+With several IDs (the Central's "Baixar todos"), one run installs them one
+after another: the free space for all of them is checked first, apt-get update
+runs once, and an item that fails is noted and the next one goes on. Their
+progress lines add "item" (the id), "n" (its place, from 1) and "de" (how many
+items this run installs, leaving out those already installed), and the last
+line is {"etapa": "resumo", "instalados": [ids], "falharam": [{"id": ...,
+"motivo": ...}]}. Exit code 3 then means at least one item was not installed
+(the others were), and the last line on stderr says which and why.
 """
 
 from __future__ import annotations
 
 import fcntl
 import hashlib
+import http.client
 import json
 import os
 import re
@@ -56,6 +67,12 @@ MODOS = ["escola", "casa"]
 
 class Recusado(Exception):
     """Nothing changed; the message is for the adult (exit code 3)."""
+
+
+# The item a batch is working on, added to its progress lines ({"item", "n", "de"}).
+_lote: dict = {}
+# Nobody reads stdout any more: the Central was closed in the middle (see escrever_linha).
+_saida_fechada = False
 
 
 # Catalog and state
@@ -156,8 +173,43 @@ def registrar(mensagem: str) -> None:
         pass
 
 
+def escrever_linha(dados: dict) -> None:
+    """One JSON line on stdout for the Central.
+
+    When the Central is closed in the middle, stdout is a broken pipe. The work in hand must still
+    reach a safe end (apt-get must not be left half done), so the lines then go nowhere, and a
+    batch starts no new item (saida_fechada)."""
+    global _saida_fechada
+    if _saida_fechada:
+        return
+    try:
+        print(json.dumps(dados), flush=True)
+    except BrokenPipeError:
+        _saida_fechada = True
+        registrar("ninguém lê mais o andamento: o que está em curso termina, e nada novo começa")
+        # Python flushes stdout again on the way out: point it at /dev/null.
+        try:
+            nulo = os.open(os.devnull, os.O_WRONLY)
+            os.dup2(nulo, sys.stdout.fileno())
+            os.close(nulo)
+        except (OSError, ValueError):
+            pass
+
+
+def saida_fechada() -> bool:
+    return _saida_fechada
+
+
+def dizer(texto: str) -> None:
+    """A line on stderr for the adult; nothing if the Central that reads it was closed."""
+    try:
+        print(texto, file=sys.stderr, flush=True)
+    except (BrokenPipeError, OSError, ValueError):
+        pass
+
+
 def progresso(etapa: str, feito: int = 0, total: int = 0) -> None:
-    print(json.dumps({"etapa": etapa, "feito": feito, "total": total}), flush=True)
+    escrever_linha({"etapa": etapa, "feito": feito, "total": total, **_lote})
 
 
 def espaco_livre(pasta: Path) -> int:
@@ -166,11 +218,34 @@ def espaco_livre(pasta: Path) -> int:
     return shutil.disk_usage(pasta).free
 
 
+def megas(n: int) -> int:
+    return (n + 1024 * 1024 - 1) // (1024 * 1024)
+
+
 def conferir_espaco(precisa: int) -> None:
     livre = espaco_livre(RAIZ)
     if livre < precisa + MARGEM:
-        falta = (precisa + MARGEM - livre + 1024 * 1024 - 1) // (1024 * 1024)
-        raise Recusado(f"Falta espaço no disco: libere mais {falta} MB e tente de novo.")
+        raise Recusado(f"Falta espaço no disco: libere mais {megas(precisa + MARGEM - livre)} MB e tente de novo.")
+
+
+def falta_baixar(i: dict) -> int:
+    """What an item not installed yet still takes on the disk: for a reading, its size less what
+    an interrupted download left; for programs, the catalog's estimate."""
+    if i["tipo"] != "zim":
+        return i["tamanho"]
+    parcial = RAIZ / "baixando" / f"{i['id']}.zim"
+    return max(i["tamanho"] - (parcial.stat().st_size if parcial.is_file() else 0), 0)
+
+
+def conferir_espaco_lote(itens: list[dict]) -> None:
+    """Refuses a batch, before anything starts, when all of it does not fit on the disk."""
+    precisa = sum(falta_baixar(i) for i in itens) + MARGEM
+    livre = espaco_livre(RAIZ)
+    if livre < precisa:
+        raise Recusado(
+            f"Falta espaço no disco para instalar tudo de uma vez: são precisos {megas(precisa)} MB livres, "
+            f"e há {livre // (1024 * 1024)} MB. Libere espaço no disco ou instale um item de cada vez."
+        )
 
 
 # Downloads
@@ -204,13 +279,19 @@ def edicao_atual(i: dict) -> tuple[str, str, str]:
     The catalog's file if Kiwix still has it; otherwise Kiwix's newest edition of
     the same title, with the sha256 Kiwix publishes next to it."""
     pasta = f"{KIWIX}/{i['pasta']}"
-    if existe(f"{pasta}/{i['arquivo']}"):
-        return i["arquivo"], i["sha256"], "catálogo do Tabula"
-    nomes = sorted(set(re.findall(re.escape(i["familia"]) + r"_\d{4}-\d{2}\.zim(?![.\w])", ler_texto(pasta + "/"))))
-    if not nomes:
-        raise Recusado("O servidor do Kiwix não tem mais este conteúdo. Tente de novo mais tarde.")
-    arquivo = nomes[-1]
-    soma = ler_texto(f"{pasta}/{arquivo}.sha256").split()
+    try:
+        if existe(f"{pasta}/{i['arquivo']}"):
+            return i["arquivo"], i["sha256"], "catálogo do Tabula"
+        listagem = ler_texto(pasta + "/")
+        nomes = sorted(set(re.findall(re.escape(i["familia"]) + r"_\d{4}-\d{2}\.zim(?![.\w])", listagem)))
+        if not nomes:
+            raise Recusado("O servidor do Kiwix não tem mais este conteúdo. Tente de novo mais tarde.")
+        arquivo = nomes[-1]
+        soma = ler_texto(f"{pasta}/{arquivo}.sha256").split()
+    except (urllib.error.URLError, OSError, http.client.HTTPException) as e:
+        # No internet, a name that does not resolve, or Kiwix down (5xx): nothing was downloaded.
+        registrar(f"{i['id']}: Kiwix indisponível: {e}")
+        raise Recusado("Não foi possível falar com o servidor do Kiwix. Confira a internet e tente de novo.") from e
     if not soma or not SHA256_VALIDO.match(soma[0]):
         raise Recusado("O servidor do Kiwix não informou a soma de verificação do arquivo.")
     return arquivo, soma[0], "soma publicada pelo Kiwix"
@@ -379,25 +460,37 @@ def apt(argumentos: list[str]) -> None:
         )
 
 
-def instalar_pacote(i: dict) -> None:
-    progresso("preparando")
+def saida_apt(argv: list[str]) -> str:
+    """The output of an apt command this script reads, in English whatever the adult's language.
+
+    pkexec passes LANG on, and apt translates its labels ("Candidato:" in Portuguese)."""
+    ambiente = {c: v for c, v in os.environ.items() if c != "LANGUAGE" and not c.startswith("LC_")}
+    ambiente["LC_ALL"] = "C.UTF-8"
+    return subprocess.run(argv, capture_output=True, text=True, check=False, env=ambiente).stdout
+
+
+def atualizar_lista() -> None:
     try:
         apt(["update"])
     except Recusado as e:
         raise Recusado("Não foi possível consultar a lista de programas. Confira a internet e tente de novo.") from e
-    politica = subprocess.run(["apt-cache", "policy", i["pacote"]], capture_output=True, text=True, check=False)
-    if not re.search(r"^\s*Candidate: (?!\(none\))\S", politica.stdout, re.M):
+
+
+def instalar_pacote(i: dict, atualizar: bool = True) -> None:
+    """atualizar: run apt-get update first (a batch runs it once, for all its program groups)."""
+    progresso("preparando")
+    if atualizar:
+        atualizar_lista()
+    politica = saida_apt(["apt-cache", "policy", i["pacote"]])
+    if not re.search(r"^\s*Candidate: (?!\(none\))\S", politica, re.M):
         raise Recusado(
             "Este grupo de programas ainda não está no repositório do Tabula. "
             "Ele chega com a próxima atualização do Tabula."
         )
-    simulacao = subprocess.run(
-        ["apt-get", "-s", "-o", "Debug::NoLocking=1", "install", "--no-install-recommends", i["pacote"]],
-        capture_output=True,
-        text=True,
-        check=False,
+    simulacao = saida_apt(
+        ["apt-get", "-s", "-o", "Debug::NoLocking=1", "install", "--no-install-recommends", i["pacote"]]
     )
-    conferir_espaco(len(re.findall(r"^Inst ", simulacao.stdout, re.M)) * 2 * 1024 * 1024 + i["tamanho"])
+    conferir_espaco(len(re.findall(r"^Inst ", simulacao, re.M)) * 2 * 1024 * 1024 + i["tamanho"])
     apt(["install", "--no-install-recommends", i["pacote"]])
     registrar(f"{i['id']}: instalado ({i['pacote']})")
 
@@ -414,6 +507,69 @@ def instalar(id_: str, de: Path | None) -> None:
             raise Recusado("Programas só podem ser instalados pela internet.")
         instalar_pacote(i)
     progresso("pronto")
+
+
+def instalar_lote(ids: list[str]) -> None:
+    """Installs several items with one space check and at most one apt-get update (main holds the
+    lock for all of them).
+
+    An item that fails is noted and the next one goes on; the last line on stdout sums it up, and
+    items already installed count as installed. Any failure ends in Recusado, naming each item not
+    installed and why. An unknown id, or all of them not fitting on the disk, refuses the whole
+    batch before anything changes."""
+    global _lote
+    itens = [item(id_) for id_ in ids]
+    pendentes = [i for i in itens if not instalado(i)]
+    if pendentes:
+        conferir_espaco_lote(pendentes)
+    instalados = [i["id"] for i in itens if i not in pendentes]
+    falharam: list[dict] = []
+    lista: Recusado | bool = False  # apt-get update: not run yet, done (True), or how it failed
+    for n, i in enumerate(pendentes, 1):
+        if saida_fechada():
+            motivo = "A instalação parou antes deste item porque a janela que a acompanhava foi fechada. Tente de novo."
+            falharam.append({"id": i["id"], "motivo": motivo})
+            continue
+        _lote = {"item": i["id"], "n": n, "de": len(pendentes)}
+        try:
+            if i["tipo"] == "zim":
+                instalar_zim(i, None)
+            else:
+                if lista is False:
+                    progresso("preparando")
+                    try:
+                        atualizar_lista()
+                        lista = True
+                    except Recusado as e:
+                        lista = e
+                if isinstance(lista, Recusado):
+                    raise lista
+                instalar_pacote(i, atualizar=False)
+            progresso("pronto")
+            instalados.append(i["id"])
+        except (Recusado, OSError, subprocess.CalledProcessError, http.client.HTTPException) as e:
+            # Anything else that goes wrong with one item (kiwix-manage failing, say) must not cost
+            # the others, nor the summary.
+            if isinstance(e, Recusado):
+                motivo = str(e)
+            else:
+                motivo = (
+                    "Não foi possível instalar este item; o registro está em /var/log/tabula/conteudo.log. "
+                    "Tente de novo."
+                )
+            registrar(f"{i['id']}: não instalado: {e}")
+            progresso("falhou")
+            falharam.append({"id": i["id"], "motivo": motivo})
+    _lote = {}
+    escrever_linha({"etapa": "resumo", "instalados": instalados, "falharam": falharam})
+    if falharam:
+        nomes = {i["id"]: i["nome"] for i in itens}
+        motivos = " ".join(f"{nomes[f['id']]}: {f['motivo']}" for f in falharam)
+        if len(falharam) == 1:
+            quantos = f"1 de {len(pendentes)} itens não foi instalado."
+        else:
+            quantos = f"{len(falharam)} de {len(pendentes)} itens não foram instalados."
+        raise Recusado(f"{quantos} {motivos}")
 
 
 def remover(id_: str) -> None:
@@ -453,7 +609,7 @@ def travar():
 
 
 def main(argv: list[str]) -> int:
-    uso = "uso: tabula-conteudo listar [--json] | instalar ID [--de ARQUIVO] | remover ID"
+    uso = "uso: tabula-conteudo listar [--json] | instalar ID [ID ...] | instalar ID --de ARQUIVO | remover ID"
     if not argv:
         print(uso, file=sys.stderr)
         return 1
@@ -466,11 +622,16 @@ def main(argv: list[str]) -> int:
             print(uso, file=sys.stderr)
             return 1
         de = None
-        if acao == "instalar" and len(resto) == 3 and resto[1] == "--de":
-            de = Path(resto[2])
-        elif len(resto) != 1:
+        if acao == "instalar" and "--de" in resto:
+            # A file is for one item only.
+            if len(resto) != 3 or resto[1] != "--de":
+                print(uso, file=sys.stderr)
+                return 1
+            de, resto = Path(resto[2]), resto[:1]
+        if not all(ID_VALIDO.match(r) for r in resto) or (acao == "remover" and len(resto) != 1):
             print(uso, file=sys.stderr)
             return 1
+        ids = list(dict.fromkeys(resto))
         if os.geteuid() != 0:
             print("tabula-conteudo: precisa rodar como administrador", file=sys.stderr)
             return 1
@@ -478,14 +639,16 @@ def main(argv: list[str]) -> int:
         # be group-writable.
         os.umask(0o022)
         with travar():
-            if acao == "instalar":
-                instalar(resto[0], de)
+            if acao == "remover":
+                remover(ids[0])
+            elif len(ids) == 1:
+                instalar(ids[0], de)
             else:
-                remover(resto[0])
+                instalar_lote(ids)
         return 0
     except Recusado as e:
         registrar(f"recusado: {e}")
-        print(str(e), file=sys.stderr)
+        dizer(str(e))
         return 3
 
 

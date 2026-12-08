@@ -620,6 +620,49 @@ msgstr "Instalando…"
 msgid "Done."
 msgstr "Pronto."
 
+msgid "Not installed."
+msgstr "Não foi possível instalar."
+
+#, python-brace-format
+msgid "{nome} ({n} of {de}): {etapa}"
+msgstr "{nome} ({n} de {de}): {etapa}"
+
+#, python-brace-format
+msgid "Installed: {nomes}."
+msgstr "Itens instalados: {nomes}."
+
+#, python-brace-format
+msgid "Not installed: {nome}. {motivo}"
+msgstr "Não foi possível instalar {nome}. {motivo}"
+
+msgid "Download all"
+msgstr "Baixar todos"
+
+msgid "Download all extras not installed yet"
+msgstr "Baixar todos os extras que ainda não estão instalados"
+
+msgid "Installs every item below that is not installed yet, one after another, with one password."
+msgstr "Instala, um depois do outro, todos os itens abaixo que ainda não estão instalados, pedindo a senha uma vez só."
+
+#, python-brace-format
+msgid "There is not enough free space on the disk to download everything at once. The extras take about {total} MB, {folga} MB must stay free for updates, and the disk has {livre} MB free. Free some space on the disk, or install the items one at a time."
+msgstr "Não há espaço livre suficiente no disco para baixar tudo de uma vez. Os extras ocupam cerca de {total} MB, {folga} MB precisam ficar livres para as atualizações, e o disco tem {livre} MB livres. Libere espaço no disco ou instale um item de cada vez."
+
+#, python-brace-format
+msgid "{nome} (about {megas} MB)"
+msgstr "{nome} (cerca de {megas} MB)"
+
+#, python-brace-format
+msgid "Total: about {megas} MB. They are installed one after another, and the administrator password is asked once. If one of them cannot be installed, the others go on."
+msgstr "Total: cerca de {megas} MB. Eles são instalados um depois do outro, e a senha de administrador é pedida uma vez só. Se um deles não puder ser instalado, os outros continuam."
+
+msgid "Download every extra not installed yet?"
+msgstr "Baixar todos os extras que ainda não estão instalados?"
+
+#, python-brace-format
+msgid "Everything was installed: {nomes}."
+msgstr "Instalação concluída: {nomes}."
+
 msgid "Recommended extras"
 msgstr "Extras recomendados"
 

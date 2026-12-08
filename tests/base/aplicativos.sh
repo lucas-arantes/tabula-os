@@ -266,21 +266,31 @@ for id in xfce4-terminal.desktop xfce4-terminal-emulator.desktop zutty.desktop; 
     if cut -f1 /tmp/whisker-fundamental | grep -qx "$id"; then falha "$id aparece no menu de alunos-fundamental"; fi
 done
 
-# Optional content and programs (tabula-conteudo, tabula-extras-*): the offline
-# Wikipédia shows only once installed (its TryExec is the opener
-# tabula-conteudo writes), and the Fundamental menu, which lists only what it
-# names, takes the science apps from the folder tabula-extras-ciencias fills.
-cp "$ROOT/packages/tabula-conteudo/files/usr/share/applications/tabula-conteudo-wikipedia.desktop" /usr/share/applications/
+# Optional content and programs (tabula-conteudo, tabula-extras-*): each
+# offline reading shows only once installed (its TryExec is the opener
+# tabula-conteudo writes), the Fundamental menu, which lists only what it
+# names, has the readings whose perfis include fundamental (not Wikilivros),
+# and takes the science apps from the folder tabula-extras-ciencias fills.
+LEITURAS="wikipedia wikipedia-completa vikidia wikcionario wikilivros"
+LEITURAS_FUNDAMENTAL="wikipedia wikipedia-completa vikidia wikcionario"
+for id in $LEITURAS; do
+    cp "$ROOT/packages/tabula-conteudo/files/usr/share/applications/tabula-conteudo-$id.desktop" /usr/share/applications/
+done
 for conta in alunos-fundamental alunos-medio professor; do
     extra=:
     [ "$conta" = alunos-fundamental ] && extra=$fundamental
-    if menu "$conta" "$extra" whisker 2>/dev/null | cut -f1 | grep -qx tabula-conteudo-wikipedia.desktop; then
-        falha "a Wikipédia aparece no menu de $conta antes de ser instalada"
-    fi
+    antes=$(menu "$conta" "$extra" whisker 2>/dev/null | cut -f1)
+    for id in $LEITURAS; do
+        if grep -qx "tabula-conteudo-$id.desktop" <<<"$antes"; then
+            falha "tabula-conteudo-$id.desktop aparece no menu de $conta antes de ser instalado"
+        fi
+    done
 done
 install -d /var/lib/tabula/conteudo/abrir
-printf '#!/bin/sh\nexit 0\n' > /var/lib/tabula/conteudo/abrir/wikipedia
-chmod 755 /var/lib/tabula/conteudo/abrir/wikipedia
+for id in $LEITURAS; do
+    printf '#!/bin/sh\nexit 0\n' > "/var/lib/tabula/conteudo/abrir/$id"
+    chmod 755 "/var/lib/tabula/conteudo/abrir/$id"
+done
 install -d /usr/share/tabula/menus/fundamental.d
 cp "$ROOT/packages/tabula-extras/files/usr/share/tabula/menus/fundamental.d/ciencias.menu" /usr/share/tabula/menus/fundamental.d/
 for app in org.kde.kbruch org.kde.kalzium org.kde.step; do
@@ -288,16 +298,29 @@ for app in org.kde.kbruch org.kde.kalzium org.kde.step; do
         > "/usr/share/applications/$app.desktop"
 done
 menu alunos-fundamental "$fundamental" whisker > /tmp/whisker-fundamental-extras
-for id in tabula-conteudo-wikipedia.desktop org.kde.kbruch.desktop org.kde.kalzium.desktop org.kde.step.desktop; do
+for id in org.kde.kbruch.desktop org.kde.kalzium.desktop org.kde.step.desktop; do
     cut -f1 /tmp/whisker-fundamental-extras | grep -qx "$id" || falha "$id não aparece no menu de alunos-fundamental"
 done
-for conta in alunos-medio professor; do
-    menu "$conta" : whisker 2>/dev/null | cut -f1 | grep -qx tabula-conteudo-wikipedia.desktop ||
-        falha "a Wikipédia instalada não aparece no menu de $conta"
+for id in $LEITURAS_FUNDAMENTAL; do
+    cut -f1 /tmp/whisker-fundamental-extras | grep -qx "tabula-conteudo-$id.desktop" ||
+        falha "tabula-conteudo-$id.desktop não aparece no menu de alunos-fundamental"
 done
-rm -rf /var/lib/tabula/conteudo /usr/share/tabula/menus /usr/share/applications/tabula-conteudo-wikipedia.desktop \
+if cut -f1 /tmp/whisker-fundamental-extras | grep -qx tabula-conteudo-wikilivros.desktop; then
+    falha "o Wikilivros aparece no menu de alunos-fundamental"
+fi
+for conta in alunos-medio professor; do
+    depois=$(menu "$conta" : whisker 2>/dev/null | cut -f1)
+    for id in $LEITURAS; do
+        grep -qx "tabula-conteudo-$id.desktop" <<<"$depois" ||
+            falha "tabula-conteudo-$id.desktop instalado não aparece no menu de $conta"
+    done
+done
+rm -rf /var/lib/tabula/conteudo /usr/share/tabula/menus \
     /usr/share/applications/org.kde.kbruch.desktop /usr/share/applications/org.kde.kalzium.desktop \
     /usr/share/applications/org.kde.step.desktop
+for id in $LEITURAS; do
+    rm -f "/usr/share/applications/tabula-conteudo-$id.desktop"
+done
 
 # The settings manager: the shared accounts' copy of its menu leaves out the
 # same tools and the Central, and keeps the student's own desktop settings.

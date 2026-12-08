@@ -1,0 +1,15 @@
+[Desktop Entry]
+Type=Application
+Name=Wikipedia (all articles)
+Name[pt_BR]=Wikipédia (todos os artigos)
+Comment=Every Portuguese Wikipedia article, introduction only, without internet
+Comment[pt_BR]=Todos os artigos da Wikipédia em português, só a introdução, sem internet
+Keywords=wikipedia;encyclopedia;kiwix;offline;
+Keywords[pt_BR]=wikipédia;enciclopédia;pesquisa;kiwix;sem internet;
+Icon=accessories-dictionary
+# tabula-conteudo writes this opener when the full Wikipédia is installed, so the
+# menu shows the entry only then (TryExec).
+TryExec=/var/lib/tabula/conteudo/abrir/wikipedia-completa
+Exec=/var/lib/tabula/conteudo/abrir/wikipedia-completa
+Terminal=false
+Categories=Education;

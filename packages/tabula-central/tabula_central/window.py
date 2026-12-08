@@ -48,6 +48,11 @@ def _data(valor: dt.date) -> str:
     return valor.strftime("%d/%m/%Y")
 
 
+def _megas(tamanho: int) -> int:
+    """A size in whole MB, at least 1, as the Extras page shows it."""
+    return max(1, round(tamanho / (1024 * 1024)))
+
+
 def _nome_guardado(p: estado.Perfil) -> str:
     """An account's names in both modes, for choices kept for home mode while in school mode."""
     return _("{nome_casa} ({nome_escola})").format(nome_casa=p.nome("casa"), nome_escola=p.nome("escola"))
@@ -236,6 +241,8 @@ class CentralWindow(Gtk.ApplicationWindow):
         self.set_icon_name("preferences-system")
         self._raiz = raiz
         self._usuario_existe = usuario_existe
+        # The Extras page's "Download all" button, insensitive while an action runs (_ocupado).
+        self._botao_baixar_todos: Gtk.Button | None = None
         self._ocupado = False
         self._relatorio_texto = ""
         # What is typed in each website list's field, by list, so a page rebuild keeps it.
@@ -247,8 +254,10 @@ class CentralWindow(Gtk.ApplicationWindow):
         self._destino_relatorio: str | None = None
         # The Extras page's tab, kept across rebuilds.
         self._aba_extras = "conteudos"
-        # The Extras page's progress bar while something installs.
+        # The Extras page's progress bar while something installs, and the names of the items a
+        # "Download all" run installs, by id, for its text.
         self._progresso: Gtk.ProgressBar | None = None
+        self._nomes_lote: dict[str, str] = {}
         # The memory and free disk readings for the Extras page's warnings (tests pass their own).
         self._memoria = memoria or (lambda: estado.memoria_total(raiz))
         self._espaco_livre = espaco_livre or (lambda: estado.espaco_livre(raiz))
@@ -306,6 +315,17 @@ class CentralWindow(Gtk.ApplicationWindow):
         self.connect("destroy", lambda _janela: self._parar_de_vigiar())
 
     # State and actions
+
+    @property
+    def _ocupado(self) -> bool:
+        """An action of the window is running (one at a time)."""
+        return self._ocupado_agora
+
+    @_ocupado.setter
+    def _ocupado(self, valor: bool) -> None:
+        self._ocupado_agora = valor
+        if self._botao_baixar_todos is not None:
+            self._botao_baixar_todos.set_sensitive(not valor)
 
     def mostrar_pagina(self, nome: str) -> None:
         """Shows a page, if this computer's mode has it (no Veyon page in home mode)."""
@@ -494,8 +514,11 @@ class CentralWindow(Gtk.ApplicationWindow):
                 Gtk.MessageType.ERROR,
             )
 
-    def _executar_com_progresso(self, argumentos: list[str], sucesso: str) -> None:
-        """Like _executar, for tabula-conteudo: its JSON lines on stdout move the progress bar."""
+    def _executar_com_progresso(self, argumentos: list[str], sucesso: str, nomes: dict[str, str] | None = None) -> None:
+        """Like _executar, for tabula-conteudo: its JSON lines on stdout move the progress bar.
+
+        nomes: for several items at once ("Download all"), their names by id. The progress then
+        names the item in hand, and the end reports each item from tabula-conteudo's summary."""
         if self._ocupado:
             return
         self._ocupado = True
@@ -508,10 +531,12 @@ class CentralWindow(Gtk.ApplicationWindow):
             self._ocupado = False
             self._avisar(_("Could not ask for the password: {erro}").format(erro=erro.message), Gtk.MessageType.ERROR)
             return
+        self._nomes_lote = dict(nomes or {})
         self._mostrar_progresso({"etapa": "esperando"})
         linhas = Gio.DataInputStream.new(processo.get_stdout_pipe())
         erros = Gio.DataInputStream.new(processo.get_stderr_pipe())
         texto_erro: list[str] = []
+        resumo: list[dict] = []
 
         def ler_erro(fluxo: Gio.DataInputStream, resultado: Gio.AsyncResult) -> None:
             try:
@@ -531,7 +556,11 @@ class CentralWindow(Gtk.ApplicationWindow):
                 processo.wait_async(None, terminou)
                 return
             try:
-                self._mostrar_progresso(json.loads(linha))
+                passo = json.loads(linha)
+                if passo.get("etapa") == "resumo":
+                    resumo.append(passo)
+                else:
+                    self._mostrar_progresso(passo)
             except (ValueError, TypeError, AttributeError):
                 pass
             fluxo.read_line_async(GLib.PRIORITY_DEFAULT, None, ler)
@@ -544,11 +573,30 @@ class CentralWindow(Gtk.ApplicationWindow):
             self._ocupado = False
             self._progresso = None
             codigo = proc.get_exit_status() if proc.get_if_exited() else -1
-            self._relatar(codigo, "\n".join(texto_erro), sucesso)
+            if resumo and nomes:
+                self._relatar_lote(resumo[-1], sucesso)
+            else:
+                self._relatar(codigo, "\n".join(texto_erro), sucesso)
+            self._nomes_lote = {}
             self.recarregar()
 
         erros.read_line_async(GLib.PRIORITY_DEFAULT, None, ler_erro)
         linhas.read_line_async(GLib.PRIORITY_DEFAULT, None, ler)
+
+    def _relatar_lote(self, resumo: dict, sucesso: str) -> None:
+        """Shows the end of a "Download all" run from tabula-conteudo's summary line: what was
+        installed, and each item that was not, with tabula-conteudo's reason (for the adult)."""
+        falharam = [f for f in resumo.get("falharam", []) if isinstance(f, dict)]
+        if not falharam:
+            self._avisar(sucesso, Gtk.MessageType.INFO)
+            return
+        instalados = [self._nomes_lote.get(i, str(i)) for i in resumo.get("instalados", [])]
+        # "; " between names: some have a colon of their own ("Wikipédia: todos os artigos").
+        partes = [_("Installed: {nomes}.").format(nomes="; ".join(instalados))] if instalados else []
+        for falha in falharam:
+            nome = self._nomes_lote.get(falha.get("id"), str(falha.get("id")))
+            partes.append(_("Not installed: {nome}. {motivo}").format(nome=nome, motivo=falha.get("motivo", "")))
+        self._avisar("\n".join(partes), Gtk.MessageType.WARNING)
 
     def _mostrar_progresso(self, passo: dict) -> None:
         barra = self._progresso
@@ -564,14 +612,22 @@ class CentralWindow(Gtk.ApplicationWindow):
             "conferindo": _("Checking the download…"),
             "instalando": _("Installing…"),
             "pronto": _("Done."),
+            "falhou": _("Not installed."),
         }
+        texto = textos.get(etapa, etapa)
         barra.set_show_text(True)
         if total:
             barra.set_fraction(min(1.0, feito / total))
-            barra.set_text(f"{textos.get(etapa, etapa)} {feito * 100 // total}%")
+            texto = f"{texto} {feito * 100 // total}%"
         else:
             barra.pulse()
-            barra.set_text(textos.get(etapa, etapa))
+        if "item" in passo:
+            # One of several items ("Download all"): which one, and its place.
+            nome = self._nomes_lote.get(passo["item"], str(passo["item"]))
+            texto = _("{nome} ({n} of {de}): {etapa}").format(
+                nome=nome, n=passo.get("n", "?"), de=passo.get("de", "?"), etapa=texto
+            )
+        barra.set_text(texto)
 
     # Pages
 
@@ -1307,6 +1363,7 @@ class CentralWindow(Gtk.ApplicationWindow):
         caixa.pack_start(lista, False, False, 0)
 
     def _pagina_conteudos(self, caixa: Gtk.Box) -> None:
+        self._botao_baixar_todos = None
         itens = estado.conteudos_oferecidos(self._raiz)
         if itens is None:
             caixa.pack_start(_rotulo(_("Extras are not installed on this computer.")), False, False, 0)
@@ -1322,9 +1379,37 @@ class CentralWindow(Gtk.ApplicationWindow):
             False,
             0,
         )
+        # A rebuild while something installs (another page's action, say) keeps the progress
+        # showing: the next lines move the new bar.
+        anterior = self._progresso if self._ocupado else None
         self._progresso = None
-        progresso = Gtk.ProgressBar(no_show_all=True)
+        # Focusable, so the keyboard can rest on it while "Download all" runs (its button is then
+        # insensitive) and a screen reader reads where the run is.
+        progresso = Gtk.ProgressBar(no_show_all=True, can_focus=True)
         progresso.get_accessible().set_name(_("Progress"))
+        if anterior is not None:
+            self._iniciar_progresso(progresso)
+            progresso.set_fraction(anterior.get_fraction())
+            progresso.set_show_text(True)
+            progresso.set_text(anterior.get_text() or "")
+        if any(not i.instalado for i in itens):
+            linha = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+            baixar = Gtk.Button(label=_("Download all"), valign=Gtk.Align.CENTER)
+            baixar.get_accessible().set_name(_("Download all extras not installed yet"))
+            baixar.set_sensitive(not self._ocupado)
+            baixar.connect("clicked", lambda _b: self._baixar_todos(progresso))
+            linha.pack_start(baixar, False, False, 0)
+            linha.pack_start(
+                _rotulo(
+                    _("Installs every item below that is not installed yet, one after another, with one password."),
+                    "detalhe",
+                ),
+                False,
+                False,
+                0,
+            )
+            caixa.pack_start(linha, False, False, 0)
+            self._botao_baixar_todos = baixar
         caixa.pack_start(progresso, False, False, 0)
 
         abas = Gtk.Stack(transition_type=Gtk.StackTransitionType.NONE, homogeneous=False)
@@ -1381,8 +1466,7 @@ class CentralWindow(Gtk.ApplicationWindow):
         linha = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
         linha.pack_start(_rotulo(f"<b>{GLib.markup_escape_text(item.nome)}</b>", markup=True), False, False, 0)
         linha.pack_start(_rotulo(item.descricao), False, False, 0)
-        megas = max(1, round(item.tamanho / (1024 * 1024)))
-        detalhes = [_("About {megas} MB").format(megas=megas)]
+        detalhes = [_("About {megas} MB").format(megas=_megas(item.tamanho))]
         quem = [nomes[p] for p in item.perfis if p in nomes]
         if quem:
             detalhes.append(_("In the menu of: {quem}").format(quem=", ".join(quem)))
@@ -1444,6 +1528,58 @@ class CentralWindow(Gtk.ApplicationWindow):
         self._iniciar_progresso(progresso)
         self._executar_com_progresso(
             ["conteudo", "instalar", item.id, "--de", caminho], _("{nome} is installed.").format(nome=item.nome)
+        )
+
+    def _baixar_todos(self, progresso: Gtk.ProgressBar) -> None:
+        """Installs every item the page offers that is not installed, in one helper run (one
+        password). Nothing starts when all of them do not fit on the disk."""
+        if self._ocupado:
+            return
+        pendentes = estado.conteudos_pendentes(self._raiz) or []
+        if not pendentes:
+            return
+        livre = self._espaco_livre()
+        total = estado.tamanho_total(pendentes, self._raiz)
+        if not estado.cabe_tudo(pendentes, livre, self._raiz):
+            self._avisar(
+                _(
+                    "There is not enough free space on the disk to download everything at once. The extras "
+                    "take about {total} MB, {folga} MB must stay free for updates, and the disk has {livre} MB "
+                    "free. Free some space on the disk, or install the items one at a time."
+                ).format(
+                    total=_megas(total),
+                    folga=estado.FOLGA_DISCO // (1024 * 1024),
+                    livre=(livre or 0) // (1024 * 1024),
+                ),
+                Gtk.MessageType.WARNING,
+            )
+            return
+        memoria = self._memoria()
+        linhas = []
+        for item in pendentes:
+            # What is left of an interrupted download only, as in the total.
+            megas = _megas(estado.falta_baixar(item, self._raiz))
+            linhas.append(_("{nome} (about {megas} MB)").format(nome=item.nome, megas=megas))
+            linhas += [f"    {aviso}" for aviso in self._avisos_conteudo(item, memoria, livre)]
+        detalhe = (
+            "\n".join(linhas)
+            + "\n\n"
+            + _(
+                "Total: about {megas} MB. They are installed one after another, and the administrator password is "
+                "asked once. If one of them cannot be installed, the others go on."
+            ).format(megas=_megas(total))
+        )
+        if not self._confirmar(_("Download every extra not installed yet?"), detalhe, _("Download all")):
+            return
+        nomes = {i.id: i.nome for i in pendentes}
+        self._iniciar_progresso(progresso)
+        # The button goes insensitive while the run lasts: the focus moves to the progress first,
+        # or it would be lost.
+        progresso.grab_focus()
+        self._executar_com_progresso(
+            ["conteudo", "instalar", *nomes],
+            _("Everything was installed: {nomes}.").format(nomes="; ".join(nomes.values())),
+            nomes,
         )
 
     def _remover_conteudo(self, item: estado.Conteudo, progresso: Gtk.ProgressBar) -> None:

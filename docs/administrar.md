@@ -66,7 +66,14 @@ Os atalhos de teclado e o que cada recurso faz estão no [guia de acessibilidade
 
 Leituras e programas que não vêm no Tabula ficam na página **Extras**, que tem duas abas. Nada é instalado até você escolher, e cada item precisa de internet para baixar.
 
-- **Leitura**: a Wikipédia em português sem internet, com os artigos mais lidos em versão resumida (cerca de 150 MB). Depois de instalada, ela aparece no menu como **Wikipédia (sem internet)** nas contas do Fundamental e do Médio e na do adulto, e abre no Firefox. O filtro de sites da conta continua valendo. As crianças pequenas não veem a Wikipédia.
+- **Leitura**: obras de consulta em português que funcionam sem internet. Depois de instalada, cada uma aparece no menu e abre no Firefox. O filtro de sites da conta continua valendo.
+  - **Wikipédia: artigos mais lidos**: os artigos mais lidos da Wikipédia, em versão resumida e com imagens pequenas (cerca de 150 MB). No menu, aparece como **Wikipédia (mais lidos)**.
+  - **Wikipédia: todos os artigos**: todos os artigos da Wikipédia em português, só com a introdução de cada um e com imagens pequenas (cerca de 1,6 GB). No menu, aparece como **Wikipédia (todos os artigos)**.
+  - **Vikidia**: enciclopédia escrita para crianças e adolescentes (cerca de 20 MB). A edição em português ainda tem poucos artigos, cerca de 4.900.
+  - **Wikcionário**: dicionário com significados e traduções, sem imagens (cerca de 350 MB).
+  - **Wikilivros**: livros didáticos e manuais escritos em colaboração (cerca de 160 MB).
+
+  As leituras aparecem no menu das contas do Fundamental e do Médio e na do adulto, menos o Wikilivros, que fica fora do menu do Fundamental. As crianças pequenas não veem nenhuma delas. Juntas, as cinco ocupam cerca de 2,3 GB.
 - **Programas**, em grupos:
   - **Para o professor**: a ajuda do LibreOffice em português, que funciona sem internet, e o Xournal++, para escrever à mão em PDFs. Esse grupo só aparece no modo escola. Num computador em modo casa ele fica fora da lista, a não ser que já esteja instalado: aí ele continua lá, para você poder removê-lo.
   - **Criar**: Audacity para gravar áudio, Drawing para desenhar e MuseScore para partituras.
@@ -75,9 +82,21 @@ Leituras e programas que não vêm no Tabula ficam na página **Extras**, que te
 
 Cada item mostra o tamanho e em quais menus vai aparecer. A barra de andamento acompanha o download. Se a internet cair no meio, o que já veio fica guardado, e clicar em **Instalar** de novo continua de onde parou. **Remover** tira o item do computador, para todas as contas.
 
+O botão **Baixar todos**, acima das abas, instala um depois do outro todos os itens das duas abas que ainda não estão instalados. A senha de administrador é pedida uma vez só. Antes de começar, a Central mostra o tamanho de cada item, o total e os avisos de memória, e pede confirmação. Se o espaço livre no disco for menor que o total mais 1 GB, nada é baixado: a Central mostra quanto espaço é necessário e quanto há livre. Nesse caso, libere espaço no disco ou instale os itens um de cada vez. Se um item não puder ser instalado, por exemplo porque a internet caiu, os outros continuam. No fim, a Central mostra o que foi instalado e, para cada item que ficou de fora, o motivo. Clicar em **Baixar todos** de novo tenta só o que faltou. O botão só aparece enquanto houver algum item para instalar.
+
 Em computadores pequenos, um item pode mostrar um aviso com o motivo, mas continua podendo ser instalado. O aviso de disco aparece quando o espaço livre é menor que o tamanho do item mais 1 GB, uma folga para as bibliotecas que alguns programas trazem e para as atualizações automáticas. O aviso de memória aparece em **Criar** e **Ciências e matemática** quando o computador tem 3 GB de memória ou menos: esses programas trazem bibliotecas grandes (de 400 a 600 MB a mais no disco) e deixam um computador assim mais lento.
 
-A Wikipédia vem dos servidores do Kiwix, e o Tabula confere o arquivo antes de instalar. Numa escola com internet fraca, baixe o arquivo uma vez em outro computador (em [download.kiwix.org](https://download.kiwix.org/zim/wikipedia/), procure o arquivo `wikipedia_pt_top_mini` mais recente) e use **Instalar de um arquivo** em cada computador, a partir de um pendrive. Deixe também no pendrive o arquivo `.sha256` que o Kiwix publica ao lado, para o Tabula conferir o arquivo.
+As leituras vêm dos servidores do Kiwix, e o Tabula confere cada arquivo antes de instalar. Numa escola com internet fraca, baixe os arquivos uma vez em outro computador, em [download.kiwix.org](https://download.kiwix.org/zim/), e use **Instalar de um arquivo** em cada computador, a partir de um pendrive. Procure o arquivo mais recente de cada leitura:
+
+| Leitura | Pasta | Começo do nome do arquivo |
+| --- | --- | --- |
+| Wikipédia: artigos mais lidos | `wikipedia` | `wikipedia_pt_top_mini` |
+| Wikipédia: todos os artigos | `wikipedia` | `wikipedia_pt_all_mini` |
+| Vikidia | `vikidia` | `vikidia_pt_all_maxi` |
+| Wikcionário | `wiktionary` | `wiktionary_pt_all_nopic` |
+| Wikilivros | `wikibooks` | `wikibooks_pt_all_maxi` |
+
+Deixe também no pendrive o arquivo `.sha256` que o Kiwix publica ao lado de cada um, para o Tabula conferir o arquivo.
 
 Na primeira vez que a conta do adulto entra com internet, aparece uma janela **Extras recomendados** com os itens que ainda não estão instalados (no modo casa, sem o grupo Para o professor). Ela só aparece uma vez e não instala nada sozinha.
 
@@ -142,7 +161,8 @@ sudo tabula-acessibilidade-aplicar --tela-de-entrada desligar
 /usr/sbin/tabula-acessibilidade-aplicar --estado
 tabula-central --relatorio > relatorio.txt     # o relatório, sem abrir a janela
 tabula-conteudo listar                         # extras e quais estão instalados
-sudo tabula-conteudo instalar wikipedia        # baixar a Wikipédia sem internet
+sudo tabula-conteudo instalar wikipedia        # baixar a Wikipédia (artigos mais lidos)
+sudo tabula-conteudo instalar vikidia wikcionario wikilivros   # vários, um depois do outro
 sudo tabula-conteudo instalar wikipedia --de /media/pendrive/wikipedia_pt_top_mini_2026-10.zim
 sudo tabula-conteudo remover programas-criar   # tirar um grupo de programas
 ```

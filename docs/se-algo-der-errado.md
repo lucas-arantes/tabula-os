@@ -9,7 +9,7 @@ Clique no ícone de rede, no canto de baixo da tela, perto do relógio. Ele most
 - Teste a internet em outro aparelho, no mesmo lugar. Se também não funcionar, o problema está no roteador ou na operadora.
 - Algumas placas de Wi-Fi antigas da Broadcom precisam de um programa que não vem no Tabula. Veja como saber se é o caso e como instalar em [Depois de instalar](instalar.md#depois-de-instalar).
 
-Mesmo sem internet, o computador continua funcionando: os aplicativos, a pasta "Meus Trabalhos" e a Wikipédia sem internet (se você instalou) não precisam dela.
+Mesmo sem internet, o computador continua funcionando: os aplicativos, a pasta "Meus Trabalhos" e as leituras da página Extras, como a Wikipédia e o Wikcionário (se você instalou), não precisam dela.
 
 ## Um site não abre numa conta de criança ou aluno
 

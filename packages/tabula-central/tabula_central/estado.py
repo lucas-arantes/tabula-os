@@ -50,6 +50,8 @@ VLIBRAS = "usr/share/tabula-vlibras/vlibras.xpi"
 CONTEUDO_CATALOGO = "usr/share/tabula/conteudo/catalogo.json"
 CONTEUDO_ZIM = "var/lib/tabula/conteudo/zim"
 CONTEUDO_ESTADO = "var/lib/tabula/conteudo/estado.json"
+# Where tabula-conteudo keeps a reading while it downloads (an interrupted download stays there).
+CONTEUDO_BAIXANDO = "var/lib/tabula/conteudo/baixando"
 MEMINFO = "proc/meminfo"
 CONTAS_DO_SISTEMA = "etc/passwd"
 # Keep equal to RECURSOS in tabula-acessibilidade-aplicar; also the order the Central shows them.
@@ -483,6 +485,42 @@ def avisos_conteudo(item: Conteudo, memoria: int | None, livre: int | None) -> t
     if item.pesado and memoria is not None and memoria < MEMORIA_POUCA:
         avisos.append("memoria")
     return tuple(avisos)
+
+
+def conteudos_pendentes(raiz: Path = RAIZ) -> list[Conteudo] | None:
+    """What "Download all" installs: the items this mode offers that are not installed yet, the
+    readings first and then the programs, as the Extras page's tabs list them. None without
+    tabula-conteudo."""
+    itens = conteudos_oferecidos(raiz)
+    if itens is None:
+        return None
+    pendentes = [i for i in itens if not i.instalado]
+    return [i for i in pendentes if i.tipo == "zim"] + [i for i in pendentes if i.tipo != "zim"]
+
+
+def falta_baixar(item: Conteudo, raiz: Path = RAIZ) -> int:
+    """The bytes an item not installed yet still takes on the disk, as tabula-conteudo counts them:
+    for a reading, its size less what an interrupted download left (already off the free space);
+    for a program group, the catalog's estimate."""
+    if item.tipo != "zim":
+        return item.tamanho
+    try:
+        parcial = (raiz / CONTEUDO_BAIXANDO / f"{item.id}.zim").stat().st_size
+    except OSError:
+        parcial = 0
+    return max(item.tamanho - parcial, 0)
+
+
+def tamanho_total(itens: Iterable[Conteudo], raiz: Path = RAIZ) -> int:
+    """The bytes these items still take (falta_baixar)."""
+    return sum(falta_baixar(i, raiz) for i in itens)
+
+
+def cabe_tudo(itens: Iterable[Conteudo], livre: int | None, raiz: Path = RAIZ) -> bool:
+    """All of these fit at once, leaving FOLGA_DISCO free, as avisos_conteudo asks of each one.
+    A reading that could not be taken (None) does not hold the adult back: tabula-conteudo checks
+    the disk itself before it starts."""
+    return livre is None or tamanho_total(itens, raiz) + FOLGA_DISCO <= livre
 
 
 # What the Central reads that the command-line tools change while it is open: tabula-configurar,
