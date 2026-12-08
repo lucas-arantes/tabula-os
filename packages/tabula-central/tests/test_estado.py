@@ -769,6 +769,80 @@ def test_extras_warnings(campos: dict, memoria: int | None, livre: int | None, e
     assert estado.avisos_conteudo(conteudo(**campos), memoria, livre) == esperado
 
 
+@pytest.mark.parametrize(
+    ("modo", "instalados", "esperado"),
+    [
+        # School mode: everything not installed, the readings first, as the page's tabs list them.
+        (
+            "escola\n",
+            "",
+            ["wikipedia", "programas-escola", "programas-criar", "programas-programar", "programas-ciencias"],
+        ),
+        # Home mode: no teacher's group, installed or not.
+        ("casa\n", "", ["wikipedia", "programas-criar", "programas-programar", "programas-ciencias"]),
+        (
+            "casa\n",
+            "tabula-extras-escola tabula-extras-criar",
+            ["wikipedia", "programas-programar", "programas-ciencias"],
+        ),
+        (
+            "escola\n",
+            "tabula-extras-escola tabula-extras-criar tabula-extras-programar tabula-extras-ciencias",
+            ["wikipedia"],
+        ),
+    ],
+)
+def test_download_all_takes_what_the_mode_offers_not_installed(
+    raiz: Path, modo: str, instalados: str, esperado: list[str]
+) -> None:
+    catalogo(raiz, instalados)
+    escrever(raiz, estado.MODO, modo)
+    assert [i.id for i in estado.conteudos_pendentes(raiz)] == esperado
+
+
+def test_download_all_readings_first_and_nothing_left(raiz: Path) -> None:
+    dados = {
+        "itens": [
+            {"id": "programas-criar", "tipo": "pacote", "pacote": "tabula-extras-criar", "tamanho": 1},
+            {"id": "wikipedia", "tipo": "zim", "tamanho": 2},
+            {"id": "vikidia", "tipo": "zim", "tamanho": 3},
+        ]
+    }
+    escrever(raiz, estado.CONTEUDO_CATALOGO, json.dumps(dados))
+    assert [i.id for i in estado.conteudos_pendentes(raiz)] == ["wikipedia", "vikidia", "programas-criar"]
+    escrever(raiz, f"{estado.CONTEUDO_ZIM}/wikipedia.zim", "zim")
+    escrever(raiz, f"{estado.CONTEUDO_ZIM}/vikidia.zim", "zim")
+    escrever(raiz, estado.DPKG_STATUS, "Package: tabula-extras-criar\nStatus: install ok installed\nVersion: 1\n")
+    assert estado.conteudos_pendentes(raiz) == []
+    assert estado.conteudos_pendentes(raiz / "sem-tabula-conteudo") is None
+
+
+def test_download_all_total_size_and_room(raiz: Path) -> None:
+    itens = [conteudo(tamanho=600 * 1024**2), conteudo(id="wikipedia", tipo="zim", tamanho=400 * 1024**2)]
+    assert estado.tamanho_total(itens, raiz) == 1000 * 1024**2
+    assert estado.tamanho_total([], raiz) == 0
+    # The total plus 1 GB must fit, as for each item alone.
+    assert estado.cabe_tudo(itens, 1000 * 1024**2 + GB, raiz)
+    assert not estado.cabe_tudo(itens, 1000 * 1024**2 + GB - 1, raiz)
+    assert estado.cabe_tudo(itens, None, raiz), "a free space that could not be read does not block"
+
+
+def test_download_all_counts_only_what_an_interrupted_download_left(raiz: Path) -> None:
+    """The part already downloaded is off the free space already: only the rest is counted, as
+    tabula-conteudo does, so clicking "Download all" again after the internet dropped still fits."""
+    leitura = conteudo(id="wikipedia", tipo="zim", tamanho=400 * 1024**2)
+    programas = conteudo(id="programas-criar", tamanho=600 * 1024**2)
+    escrever(raiz, f"{estado.CONTEUDO_BAIXANDO}/wikipedia.zim", "")
+    os.truncate(raiz / estado.CONTEUDO_BAIXANDO / "wikipedia.zim", 300 * 1024**2)
+    assert estado.falta_baixar(leitura, raiz) == 100 * 1024**2
+    assert estado.falta_baixar(programas, raiz) == 600 * 1024**2
+    assert estado.tamanho_total([leitura, programas], raiz) == 700 * 1024**2
+    assert estado.cabe_tudo([leitura, programas], 700 * 1024**2 + GB, raiz)
+    # A partial file larger than the catalog says (a newer edition) leaves nothing to count.
+    os.truncate(raiz / estado.CONTEUDO_BAIXANDO / "wikipedia.zim", 500 * 1024**2)
+    assert estado.falta_baixar(leitura, raiz) == 0
+
+
 def mudaram(antes: dict, depois: dict) -> set[str]:
     return {nome for nome in antes if antes[nome] != depois[nome]}
 

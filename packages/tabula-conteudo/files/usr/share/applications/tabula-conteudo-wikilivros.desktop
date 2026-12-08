@@ -1,0 +1,15 @@
+[Desktop Entry]
+Type=Application
+Name=Wikibooks
+Name[pt_BR]=Wikilivros
+Comment=Free textbooks and manuals in Portuguese, without internet
+Comment[pt_BR]=Livros didáticos e manuais livres em português, sem internet
+Keywords=wikibooks;textbook;manual;kiwix;offline;
+Keywords[pt_BR]=wikilivros;livro;livro didático;manual;kiwix;sem internet;
+Icon=x-office-document
+# tabula-conteudo writes this opener when the Wikilivros is installed, so the
+# menu shows the entry only then (TryExec).
+TryExec=/var/lib/tabula/conteudo/abrir/wikilivros
+Exec=/var/lib/tabula/conteudo/abrir/wikilivros
+Terminal=false
+Categories=Education;

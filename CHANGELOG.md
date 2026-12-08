@@ -2,6 +2,18 @@
 
 O Tabula segue o [Versionamento Semântico 2.0.0](https://semver.org/lang/pt-BR/), e este arquivo segue o formato [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 
+## [Não publicado]
+
+### Novidades
+
+- Quatro leituras novas na página Extras da Central da Escola, em português e sem precisar de internet depois de instaladas: a Wikipédia com todos os artigos, só com a introdução de cada um (cerca de 1,6 GB); a Vikidia, uma enciclopédia escrita para crianças e adolescentes; o Wikcionário, um dicionário com significados e traduções; e o Wikilivros, com livros didáticos e manuais. A Wikipédia que já existia passa a se chamar "Wikipédia: artigos mais lidos" e, no menu, "Wikipédia (mais lidos)". O Wikilivros não aparece no menu do Fundamental.
+- Botão **Baixar todos** na página Extras. Ele instala, um depois do outro, todos os itens da página que ainda não estão instalados, e a senha é pedida uma vez só. Antes de começar, mostra o tamanho de cada item e o total. Se não houver espaço no disco para tudo, nada é baixado, e a Central sugere liberar espaço ou instalar um item de cada vez. Se um item falhar, os outros continuam, e no fim a Central mostra o que ficou de fora e o motivo.
+
+### Correções
+
+- Os grupos de programas da página Extras não podiam ser instalados pela Central da Escola: com o sistema em português, a Central sempre dizia que o grupo "ainda não está no repositório do Tabula". Agora eles são instalados normalmente.
+- Depois de uma atualização do Tabula, as leituras dos Extras deixavam de abrir até o computador ser reiniciado. Agora elas continuam abrindo logo depois da atualização.
+
 ## [0.3.0-alpha.1] - 2026-12-08
 
 Segunda versão de testes. Serve para experimentar em computadores e laboratórios de teste, ainda não para uso diário nas escolas.
@@ -142,5 +154,6 @@ Primeira versão de testes. Serve para experimentar em computadores e laboratór
 - Algumas tarefas de administração ainda precisam do Terminal. Veja os [guias](docs/README.md).
 - O aplicativo de escritório padrão ainda não foi escolhido; por enquanto é o LibreOffice.
 
+[Não publicado]: https://github.com/lucas-arantes/tabula-os/compare/v0.3.0-alpha.1...HEAD
 [0.3.0-alpha.1]: https://github.com/lucas-arantes/tabula-os/compare/v0.2.0-alpha.1...v0.3.0-alpha.1
 [0.2.0-alpha.1]: https://github.com/lucas-arantes/tabula-os/releases/tag/v0.2.0-alpha.1

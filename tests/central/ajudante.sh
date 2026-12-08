@@ -268,10 +268,26 @@ set -e
 chamadas=$(cat /tmp/chamadas)
 espera_erro "sem root" 1 "precisa rodar como administrador"
 
-# Optional content and programs (tabula-conteudo): ids only, and a file only
-# with a full path, for "instalar".
+# Optional content and programs (tabula-conteudo): ids only, several only for
+# "instalar", and a file only with one id and a full path.
 rodar conteudo instalar wikipedia
 espera "conteudo instalar" 0 "tabula-conteudo [instalar] [wikipedia]"
+rodar conteudo instalar wikipedia wikcionario programas-criar
+espera "conteudo instalar vários" 0 "tabula-conteudo [instalar] [wikipedia] [wikcionario] [programas-criar]"
+rodar conteudo instalar wikipedia "../etc"
+espera_erro "conteudo vários, um com barra" 1 "nome de conteúdo inválido: ../etc"
+rodar conteudo instalar wikipedia ""
+espera_erro "conteudo vários, um vazio" 1 "nome de conteúdo inválido"
+rodar conteudo instalar wikipedia -x
+espera_erro "conteudo vários, um com hífen na frente" 1 "nome de conteúdo inválido: -x"
+rodar conteudo instalar wikipedia 'wiki*'
+espera_erro "conteudo vários, um com asterisco" 1 "nome de conteúdo inválido: wiki*"
+rodar conteudo instalar wikipedia wikcionario --de /media/pendrive/x.zim
+espera_erro "conteudo --de com vários" 1 "vale para um conteúdo só"
+rodar conteudo instalar wikipedia --de /media/pendrive/x.zim wikcionario
+espera_erro "conteudo --de no meio" 1 "vale para um conteúdo só"
+rodar conteudo remover wikipedia wikcionario
+espera_erro "conteudo remover vários" 1 "uso: conteudo"
 rodar conteudo remover programas-criar
 espera "conteudo remover" 0 "tabula-conteudo [remover] [programas-criar]"
 rodar conteudo instalar wikipedia --de "/media/pendrive/wikipedia pt.zim"

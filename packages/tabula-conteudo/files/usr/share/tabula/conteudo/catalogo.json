@@ -1,10 +1,10 @@
 {
- "comentario": "Tabula's optional content and programs (tabula-conteudo). zim: Kiwix file pinned with its sha256 from download.kiwix.org; when Kiwix drops it, tabula-conteudo takes the newest edition of the same familia with Kiwix's own sha256. Refresh with tools/atualizar-conteudo.py. pacote: a tabula-extras-* metapackage. tamanho: bytes (download for zim, estimate of the installed size for pacote). perfis: who sees it in the menu. modos (optional): the modes whose Central and first-login offer list it, all when absent; once installed it is listed in every mode, to be removed. pesado (optional): pulls in Qt and KDE libraries, so the Central warns on a PC with little memory.",
+ "comentario": "Tabula's optional content and programs (tabula-conteudo). zim: Kiwix file pinned with its sha256 from download.kiwix.org; when Kiwix drops it, tabula-conteudo takes the newest edition of the same familia with Kiwix's own sha256. The pins are refreshed by hand from download.kiwix.org: the file name and size from the folder listing, the sha256 from the .sha256 file Kiwix publishes next to it. pacote: a tabula-extras-* metapackage. tamanho: bytes (download for zim, estimate of the installed size for pacote). perfis: who sees it in the menu. modos (optional): the modes whose Central and first-login offer list it, all when absent; once installed it is listed in every mode, to be removed. pesado (optional): pulls in Qt and KDE libraries, so the Central warns on a PC with little memory.",
  "itens": [
   {
    "id": "wikipedia",
    "tipo": "zim",
-   "nome": "Wikipédia (sem internet)",
+   "nome": "Wikipédia: artigos mais lidos",
    "descricao": "Os artigos mais lidos da Wikipédia em português, em versão resumida e com imagens pequenas.",
    "familia": "wikipedia_pt_top_mini",
    "pasta": "wikipedia",
@@ -13,6 +13,58 @@
    "tamanho": 152962448,
    "licenca": "CC BY-SA 4.0 (Wikipédia), empacotada pelo Kiwix",
    "perfis": ["fundamental", "medio", "adulto"]
+  },
+  {
+   "id": "wikipedia-completa",
+   "tipo": "zim",
+   "nome": "Wikipédia: todos os artigos",
+   "descricao": "Todos os artigos da Wikipédia em português, cada um só com a introdução e com imagens pequenas.",
+   "familia": "wikipedia_pt_all_mini",
+   "pasta": "wikipedia",
+   "arquivo": "wikipedia_pt_all_mini_2026-05.zim",
+   "sha256": "4bc657b2a4b37ea2f3739a51101fd9d02bc1c50674350f786affea3f3ad81d7e",
+   "tamanho": 1703536110,
+   "licenca": "CC BY-SA 4.0 (Wikipédia), empacotada pelo Kiwix",
+   "perfis": ["fundamental", "medio", "adulto"]
+  },
+  {
+   "id": "vikidia",
+   "tipo": "zim",
+   "nome": "Vikidia",
+   "descricao": "Enciclopédia em português escrita para crianças e adolescentes. A edição em português ainda tem poucos artigos, cerca de 4.900.",
+   "familia": "vikidia_pt_all_maxi",
+   "pasta": "vikidia",
+   "arquivo": "vikidia_pt_all_maxi_2026-09.zim",
+   "sha256": "7c8b57c580be9ae4b819312cb36f32bc22ec047f55ad7263863b8dbd344e0d24",
+   "tamanho": 19210629,
+   "licenca": "CC BY-SA 3.0 (Vikidia), empacotada pelo Kiwix",
+   "perfis": ["fundamental", "medio", "adulto"]
+  },
+  {
+   "id": "wikcionario",
+   "tipo": "zim",
+   "nome": "Wikcionário",
+   "descricao": "O dicionário livre em português dos projetos da Wikimedia, com significados e traduções, sem imagens.",
+   "familia": "wiktionary_pt_all_nopic",
+   "pasta": "wiktionary",
+   "arquivo": "wiktionary_pt_all_nopic_2026-09.zim",
+   "sha256": "d5e2f31bdb2fa846f25b65b82f15de0109a50972886a2c1d7cd1c1b3bb75982e",
+   "tamanho": 370108841,
+   "licenca": "CC BY-SA 4.0 (Wikcionário), empacotado pelo Kiwix",
+   "perfis": ["fundamental", "medio", "adulto"]
+  },
+  {
+   "id": "wikilivros",
+   "tipo": "zim",
+   "nome": "Wikilivros",
+   "descricao": "Livros didáticos e manuais livres em português, escritos em colaboração.",
+   "familia": "wikibooks_pt_all_maxi",
+   "pasta": "wikibooks",
+   "arquivo": "wikibooks_pt_all_maxi_2026-10.zim",
+   "sha256": "593c562922149d05ba8b08a42265c66ea647f2b507f6ff3f1366923b8947c731",
+   "tamanho": 169410254,
+   "licenca": "CC BY-SA 4.0 (Wikilivros), empacotado pelo Kiwix",
+   "perfis": ["medio", "adulto"]
   },
   {
    "id": "programas-escola",

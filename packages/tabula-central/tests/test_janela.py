@@ -64,7 +64,7 @@ def registro(monkeypatch: pytest.MonkeyPatch) -> dict:
         feito["confirmacoes"].append((pergunta, detalhe, botao))
         return True
 
-    def executar_com_progresso(self, argumentos, sucesso):
+    def executar_com_progresso(self, argumentos, sucesso, nomes=None):
         feito["chamadas"].append(list(argumentos))
 
     monkeypatch.setattr(CentralWindow, "_executar", executar)
@@ -1068,6 +1068,225 @@ def test_extras_no_warning_on_a_roomy_computer_or_once_installed(app, registro, 
     j = janela(app, montar_extras(tmp_path / "pequeno", wikipedia=True, criar=True), memoria=2 * GB, livre=10 * MB)
     # Only the teacher's group, not installed, is left to warn about.
     assert len(alertas(j)) == 1 and alertas(j)[0].startswith("Little free space on the disk (10 MB)")
+    j.destroy()
+
+
+def test_download_all_shown_only_with_something_to_install(app, registro, tmp_path: Path) -> None:
+    j = janela(app, montar_extras(tmp_path))
+    baixar = Pagina(j, "conteudos").botao("Download all")
+    assert nome_acessivel(baixar) == "Download all extras not installed yet"
+    assert baixar.get_can_focus() and baixar.get_sensitive()
+    # Above the tabs.
+    todos = Pagina(j, "conteudos").todos
+    assert todos.index(baixar) < todos.index(aba_extras(j))
+    j.destroy()
+    # Everything installed: nothing to download.
+    j = janela(app, montar_extras(tmp_path / "tudo", wikipedia=True, criar=True, professor=True))
+    assert not Pagina(j, "conteudos").botoes("Download all")
+    j.destroy()
+    # At home the teacher's group is not offered: the rest installed is everything.
+    j = janela(app, montar_extras(tmp_path / "casa", wikipedia=True, criar=True, modo="casa"))
+    assert not Pagina(j, "conteudos").botoes("Download all")
+    j.destroy()
+
+
+def test_download_all_insensitive_while_busy(app, registro, tmp_path: Path) -> None:
+    j = janela(app, montar_extras(tmp_path))
+    j._ocupado = True
+    assert not Pagina(j, "conteudos").botao("Download all").get_sensitive()
+    # A rebuild during the action keeps it so.
+    j.recarregar()
+    baixar = Pagina(j, "conteudos").botao("Download all")
+    assert not baixar.get_sensitive()
+    baixar.clicked()
+    assert registro["chamadas"] == [] and registro["confirmacoes"] == []
+    j._ocupado = False
+    assert Pagina(j, "conteudos").botao("Download all").get_sensitive()
+    j.destroy()
+
+
+def test_download_all_without_room_for_everything_starts_nothing(app, registro, tmp_path: Path) -> None:
+    """Each item fits alone (no warning on it), not all of them: a message, and no password asked."""
+    j = janela(app, montar_extras(tmp_path), livre=1200 * MB)
+    assert alertas(j) == []
+    Pagina(j, "conteudos").botao("Download all").clicked()
+    assert registro["chamadas"] == [] and registro["confirmacoes"] == []
+    assert j._aviso_texto.get_text() == (
+        "There is not enough free space on the disk to download everything at once. The extras take about 251 MB, "
+        "1024 MB must stay free for updates, and the disk has 1200 MB free. Free some space on the disk, or install "
+        "the items one at a time."
+    )
+    assert j._aviso.get_message_type() == Gtk.MessageType.WARNING
+    j.destroy()
+
+
+@pytest.mark.parametrize(
+    ("modo", "instalados", "ids"),
+    [
+        ("escola", {}, ["wikipedia", "programas-criar", "programas-escola"]),
+        ("casa", {}, ["wikipedia", "programas-criar"]),
+        ("escola", {"wikipedia": True}, ["programas-criar", "programas-escola"]),
+    ],
+)
+def test_download_all_asks_then_runs_once_with_every_pending_item(
+    app, registro, tmp_path: Path, modo: str, instalados: dict, ids: list[str]
+) -> None:
+    j = janela(app, montar_extras(tmp_path, modo=modo, **instalados))
+    Pagina(j, "conteudos").botao("Download all").clicked()
+    assert registro["chamadas"] == [["conteudo", "instalar", *ids]]
+    ((pergunta, detalhe, botao),) = registro["confirmacoes"]
+    assert (pergunta, botao) == ("Download every extra not installed yet?", "Download all")
+    assert ("Wikipédia (sem internet) (about 146 MB)" in detalhe) == ("wikipedia" in ids)
+    assert "Criar (about 60 MB)" in detalhe
+    assert ("Para o professor (about 45 MB)" in detalhe) == ("programas-escola" in ids)
+    assert "\n\nTotal: about " in detalhe and "the administrator password is asked once" in detalhe
+    j.destroy()
+
+
+def test_download_all_lists_the_memory_warning_and_can_be_cancelled(
+    app, registro, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    j = janela(app, montar_extras(tmp_path), memoria=2 * GB)
+    Pagina(j, "conteudos").botao("Download all").clicked()
+    ((_pergunta, detalhe, _botao),) = registro["confirmacoes"]
+    linhas = detalhe.splitlines()
+    criar = linhas.index("Criar (about 60 MB)")
+    assert linhas[criar + 1] == (
+        "    This computer has little memory (2 GB), and these programs may make it slow. You can install them anyway."
+    )
+    assert linhas[criar + 2] == "Para o professor (about 45 MB)", "only the heavy group warns"
+    assert linhas[-1] == (
+        "Total: about 251 MB. They are installed one after another, and the administrator password is asked once. "
+        "If one of them cannot be installed, the others go on."
+    )
+    registro["chamadas"].clear()
+    monkeypatch.setattr(CentralWindow, "_confirmar", lambda *_a: False)
+    Pagina(j, "conteudos").botao("Download all").clicked()
+    assert registro["chamadas"] == []
+    j.destroy()
+
+
+def test_download_all_progress_names_the_item_and_its_place(app, registro, tmp_path: Path) -> None:
+    j = janela(app, montar_extras(tmp_path))
+    barra = Gtk.ProgressBar()
+    j._progresso = barra
+    j._nomes_lote = {"wikipedia": "Wikipédia: artigos mais lidos", "wikcionario": "Wikcionário"}
+    j._mostrar_progresso({"etapa": "baixando", "feito": 40, "total": 100, "item": "wikcionario", "n": 2, "de": 5})
+    assert barra.get_text() == "Wikcionário (2 of 5): Downloading… 40%"
+    assert barra.get_fraction() == pytest.approx(0.4)
+    j._mostrar_progresso({"etapa": "falhou", "feito": 0, "total": 0, "item": "wikipedia", "n": 1, "de": 5})
+    assert barra.get_text() == "Wikipédia: artigos mais lidos (1 of 5): Not installed."
+    # One item alone: as before.
+    j._mostrar_progresso({"etapa": "baixando", "feito": 1, "total": 4})
+    assert barra.get_text() == "Downloading… 25%"
+    j.destroy()
+
+
+@pytest.mark.parametrize(
+    ("codigo", "saida", "erro", "aviso", "tipo"),
+    [
+        (
+            0,
+            '{"etapa": "pronto", "feito": 0, "total": 0, "item": "programas-escola", "n": 3, "de": 3}\n'
+            '{"etapa": "resumo", "instalados": ["wikipedia", "programas-criar", "programas-escola"], "falharam": []}\n',
+            "",
+            "Everything was installed: Wikipédia (sem internet); Criar; Para o professor.",
+            Gtk.MessageType.INFO,
+        ),
+        (
+            3,
+            '{"etapa": "resumo", "instalados": ["wikipedia"], "falharam": ['
+            '{"id": "programas-criar", "motivo": "Ainda n\\u00e3o est\\u00e1 no reposit\\u00f3rio."},'
+            ' {"id": "programas-escola", "motivo": "Tente de novo."}]}\n',
+            "2 de 3 itens não foram instalados.",
+            "Installed: Wikipédia (sem internet).\n"
+            "Not installed: Criar. Ainda não está no repositório.\n"
+            "Not installed: Para o professor. Tente de novo.",
+            Gtk.MessageType.WARNING,
+        ),
+        # Refused before anything started: no summary, the reason from stderr.
+        (
+            3,
+            "",
+            "Falta espaço no disco para instalar tudo de uma vez.",
+            "Nothing changed: Falta espaço no disco para instalar tudo de uma vez.",
+            Gtk.MessageType.WARNING,
+        ),
+        (126, "", "", "Nothing changed: the administrator password was not typed.", Gtk.MessageType.WARNING),
+    ],
+)
+def test_download_all_reports_each_item(
+    app, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, codigo: int, saida: str, erro: str, aviso: str, tipo
+) -> None:
+    pasta = tmp_path / "bin"
+    pasta.mkdir()
+    (tmp_path / "saida").write_text(saida, encoding="utf-8")
+    (tmp_path / "erro").write_text(erro, encoding="utf-8")
+    pkexec = pasta / "pkexec"
+    pkexec.write_text(
+        f'#!/bin/sh\necho "$@" >> {tmp_path}/chamadas\ncat {tmp_path}/saida\ncat {tmp_path}/erro >&2\nexit {codigo}\n',
+        encoding="utf-8",
+    )
+    pkexec.chmod(0o755)
+    monkeypatch.setenv("PATH", f"{pasta}:{os.environ.get('PATH', '/usr/bin:/bin')}")
+    monkeypatch.setattr(CentralWindow, "_confirmar", lambda *_a: True)
+    j = janela(app, montar_extras(tmp_path / "raiz"))
+    Pagina(j, "conteudos").botao("Download all").clicked()
+    assert not Pagina(j, "conteudos").botao("Download all").get_sensitive()
+    esperar(j)
+    assert (tmp_path / "chamadas").read_text().splitlines() == [
+        "/usr/libexec/tabula-central/ajudante conteudo instalar wikipedia programas-criar programas-escola"
+    ]
+    assert j._aviso_texto.get_text() == aviso
+    assert j._aviso.get_message_type() == tipo
+    assert j._nomes_lote == {}
+    j.destroy()
+
+
+def test_download_all_keeps_the_focus_and_the_progress_through_a_rebuild(
+    app, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The focused button goes insensitive: the focus moves to the progress, not nowhere. A rebuild
+    during the long run (another page's action) keeps the progress showing and moving."""
+    pasta = tmp_path / "bin"
+    pasta.mkdir()
+    passo = '{"etapa": "baixando", "feito": %d, "total": 4, "item": "wikipedia", "n": 1, "de": 3}'
+    esperar_arquivo = "n=0; while [ ! -e {arquivo} ] && [ $n -lt 400 ]; do sleep 0.05; n=$((n+1)); done\n"
+    pkexec = pasta / "pkexec"
+    pkexec.write_text(
+        "#!/bin/sh\n"
+        f"echo '{passo % 1}'\n"
+        + esperar_arquivo.format(arquivo=tmp_path / "seguir")
+        + f"echo '{passo % 3}'\n"
+        + esperar_arquivo.format(arquivo=tmp_path / "fim"),
+        encoding="utf-8",
+    )
+    pkexec.chmod(0o755)
+    monkeypatch.setenv("PATH", f"{pasta}:{os.environ.get('PATH', '/usr/bin:/bin')}")
+    monkeypatch.setattr(CentralWindow, "_confirmar", lambda *_a: True)
+    j = janela(app, montar_extras(tmp_path / "raiz"))
+    j._pilha.set_transition_type(Gtk.StackTransitionType.NONE)
+    j.show_all()
+    j.mostrar_pagina("conteudos")
+    desenhar(j)
+    baixar = Pagina(j, "conteudos").botao("Download all")
+    baixar.grab_focus()
+    assert j.get_focus() == baixar
+    baixar.clicked()
+    assert j._ocupado and not baixar.get_sensitive()
+    barra = j._progresso
+    assert barra is not None and j.get_focus() == barra
+    assert esperar_que(lambda: barra.get_text() == "Wikipédia (sem internet) (1 of 3): Downloading… 25%")
+    j.recarregar()
+    nova = j._progresso
+    assert nova is not None and nova is not barra
+    assert nova.get_visible() and nova.get_text() == "Wikipédia (sem internet) (1 of 3): Downloading… 25%"
+    assert nova.get_fraction() == pytest.approx(0.25)
+    (tmp_path / "seguir").touch()
+    assert esperar_que(lambda: nova.get_text() == "Wikipédia (sem internet) (1 of 3): Downloading… 75%")
+    (tmp_path / "fim").touch()
+    esperar(j)
+    assert j._progresso is None
     j.destroy()
 
 

@@ -14,6 +14,9 @@ override_dh_auto_install:
 	cp -a files/. $(PKG)/
 	find $(PKG) -name __pycache__ -prune -exec rm -rf {} +
 
-# tabula-conteudo enables the service itself once a title is installed.
+# tabula-conteudo enables the service itself once a title is installed. An upgrade
+# restarts it (deb-systemd-invoke starts only enabled units), so the readings
+# open again right after an update: with --no-start, the preinst stopped it and
+# nothing started it until the next boot.
 override_dh_installsystemd:
-	dh_installsystemd --no-enable --no-start
+	dh_installsystemd --no-enable

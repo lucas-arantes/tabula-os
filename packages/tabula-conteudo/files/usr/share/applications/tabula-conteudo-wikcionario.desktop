@@ -1,0 +1,15 @@
+[Desktop Entry]
+Type=Application
+Name=Wiktionary
+Name[pt_BR]=Wikcionário
+Comment=Free Portuguese dictionary, without internet
+Comment[pt_BR]=Dicionário livre em português, sem internet
+Keywords=wiktionary;dictionary;kiwix;offline;
+Keywords[pt_BR]=wikcionário;dicionário;significado;tradução;kiwix;sem internet;
+Icon=accessories-dictionary
+# tabula-conteudo writes this opener when the Wikcionário is installed, so the
+# menu shows the entry only then (TryExec).
+TryExec=/var/lib/tabula/conteudo/abrir/wikcionario
+Exec=/var/lib/tabula/conteudo/abrir/wikcionario
+Terminal=false
+Categories=Education;
