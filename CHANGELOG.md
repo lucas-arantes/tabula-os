@@ -2,19 +2,21 @@
 
 O Tabula segue o [Versionamento Semântico 2.0.0](https://semver.org/lang/pt-BR/), e este arquivo segue o formato [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 
-## [Não publicado]
+## [0.3.0-alpha.2] - 2026-12-08
+
+Terceira versão de testes, com correções da 0.3.0-alpha.1 e novas leituras na página Extras. Serve para experimentar em computadores e laboratórios de teste, ainda não para uso diário nas escolas. Os computadores com a 0.3.0-alpha.1 recebem esta versão pelas atualizações automáticas.
 
 ### Novidades
 
 - Quatro leituras novas na página Extras da Central da Escola, em português e sem precisar de internet depois de instaladas: a Wikipédia com todos os artigos, só com a introdução de cada um (cerca de 1,6 GB); a Vikidia, uma enciclopédia escrita para crianças e adolescentes; o Wikcionário, um dicionário com significados e traduções; e o Wikilivros, com livros didáticos e manuais. A Wikipédia que já existia passa a se chamar "Wikipédia: artigos mais lidos" e, no menu, "Wikipédia (mais lidos)". O Wikilivros não aparece no menu do Fundamental.
 - Botão **Baixar todos** na página Extras. Ele instala, um depois do outro, todos os itens da página que ainda não estão instalados, e a senha é pedida uma vez só. Antes de começar, mostra o tamanho de cada item e o total. Se não houver espaço no disco para tudo, nada é baixado, e a Central sugere liberar espaço ou instalar um item de cada vez. Se um item falhar, os outros continuam, e no fim a Central mostra o que ficou de fora e o motivo.
 - Na sessão Infantil, as teclas de volume aumentam, diminuem e silenciam o som, até 100%. Uma barra no alto da tela mostra o nível, também sobre jogos em tela cheia.
-- O relatório da página **Relatar um problema** informa a imagem exata usada na instalação e, para cada uma das últimas dez vezes em que o computador foi ligado, se ele foi desligado normalmente e quantos erros o sistema registrou. O texto das mensagens não entra no relatório.
+- O relatório da página **Relatar um problema** informa, para cada uma das últimas dez vezes em que o computador foi ligado, se ele foi desligado normalmente e quantos erros do kernel foram registrados. O texto das mensagens não entra no relatório. Nos computadores instalados a partir desta versão, o relatório informa também a imagem exata usada na instalação.
 
 ### Mudanças
 
 - O arquivo /etc/os-release traz o nome e a versão do Tabula. A identificação do Debian (ID, VERSION_ID e VERSION_CODENAME) continua a mesma, para que programas que dependem dela funcionem como antes.
-- O registro do sistema é gravado no disco a cada 15 segundos, e não mais a cada 5 minutos. Quando o computador é desligado no botão de energia, menos registros se perdem.
+- O sistema passa a forçar a gravação do registro no disco a cada 15 segundos. Quando o computador é desligado no botão de energia, menos registros se perdem.
 - O Tabula passa a instalar o pacote powermgmt-base. Com ele, as atualizações automáticas param entre um pacote e outro quando o notebook passa a funcionar na bateria.
 
 ### Correções
@@ -24,16 +26,31 @@ O Tabula segue o [Versionamento Semântico 2.0.0](https://semver.org/lang/pt-BR/
 - No modo laboratório, a pasta pessoal de cada conta compartilhada, inclusive "Meus Trabalhos", ficava aberta para leitura pelas outras contas do computador. Agora só a própria conta tem acesso. Na atualização, as pastas que ficaram abertas são fechadas, também nos computadores que voltaram para o modo casa.
 - Os modelos das contas de laboratório salvos pela Central da Escola passavam a pertencer à própria conta, que podia alterá-los. Agora eles pertencem ao administrador. Quem salvou um modelo antes desta versão pode salvá-lo de novo a partir de uma área de trabalho organizada.
 - Uma conta compartilhada podia trocar a pasta "Meus Trabalhos" por um atalho e, na troca de modo seguinte feita pela Central, receber a posse da pasta para onde o atalho apontava. Agora a pasta é criada com as permissões da própria conta.
-- Quando uma conta do laboratório entrava de novo logo depois de sair, serviços da sessão anterior desfaziam ajustes da nova entrada: o teclado na tela da Educação Infantil podia abrir pequeno e solto no canto da tela, e o ícone do Firefox na área de trabalho podia pedir confirmação para abrir. Agora esses serviços são encerrados antes da restauração, e um ícone do Firefox que ficou sem confirmação é corrigido na entrada seguinte.
+- Quando uma conta do laboratório entrava de novo logo depois de sair, serviços da sessão anterior desfaziam ajustes da nova entrada: o teclado na tela da Educação Infantil podia abrir pequeno e solto no canto da tela, e o ícone do Firefox na área de trabalho podia pedir confirmação para abrir. Agora esses serviços são encerrados antes da restauração, e um ícone do Firefox que ficou pedindo confirmação é corrigido na entrada seguinte.
 - Um modelo de laboratório salvo depois que o Firefox foi fechado à força, por queda de energia ou sessão encerrada, ou enquanto ele estava aberto, guardava a sessão do Firefox. A cada entrada, o Firefox reabria as páginas de quem arrumou a conta ou abria em "Houve um problema ao restaurar suas páginas". Agora o modelo não guarda a sessão do Firefox, e um modelo salvo antes desta versão não a traz mais de volta. Com isso, as abas abertas ou fixadas no Firefox deixam de fazer parte do modelo. Para deixar sites à mão dos alunos, use os favoritos.
 - O teclado na tela da Educação Infantil abre sempre encaixado na parte de baixo da tela. Abrir o Tux Paint ou o GCompris logo depois de ligar o teclado deixava o teclado por cima do jogo; agora ele se esconde durante o jogo e volta no final.
 - As teclas de brilho podiam apagar totalmente a luz de fundo da tela, o que parecia um travamento. O brilho mínimo agora é 10% do máximo, também ao ligar o computador.
 - O instalador usava o modo escola quando não recebia a escolha da página "Uso", e o modo escola apaga os arquivos das contas compartilhadas fora de "Meus Trabalhos" a cada entrada. Agora ele usa o modo casa nesse caso, e a página "Resumo" mostra o mesmo uso. Esta correção vale para novas instalações. Num computador instalado com a 0.3.0-alpha.1 para uso em casa, confira em Central da Escola > Contas e modo se o modo é **Casa**.
-- O instalador do pendrive de laboratório deixava pacotes da sessão ao vivo no computador instalado.
+- O instalador do pendrive de laboratório deixava pacotes da sessão ao vivo no computador instalado. Esta correção vale para novas instalações. Num computador instalado pelo pendrive de laboratório da 0.3.0-alpha.1, esses pacotes podem ser removidos no Terminal com `sudo apt purge live-boot-initramfs-tools live-boot-doc live-config-doc`.
+
+### Testado
+
+- Em máquinas virtuais com a 0.3.0-alpha.1 instalada, nos modos escola e casa: a atualização para esta versão pelas atualizações automáticas, o fechamento das pastas e dos modelos das contas do laboratório, a restauração do laboratório numa entrada feita logo depois de sair, o teclado na tela e as teclas de volume da sessão Infantil e o registro das inicializações no relatório.
+- Em máquinas virtuais: a instalação pelo instalador gráfico no modo casa, com as três faixas de idade, e pelo pendrive de laboratório, nos modos escola e casa.
+- Em máquinas virtuais: o botão **Baixar todos** e a instalação dos grupos de programas da página Extras.
+
+### Ainda não testado
+
+- As novidades e as correções desta versão em computadores reais, como o brilho mínimo, as teclas de volume da sessão Infantil e o registro das inicializações.
+- O uso dos sites depois de entrar numa conta de aluno (Google, Microsoft, gov.br e plataformas estaduais) e o acesso ao Redação Paraná.
+- Como o Word mostra um arquivo salvo pelo LibreOffice.
+- O Veyon entre dois computadores reais.
+- Computadores antigos de escola e computadores com 4 GB de memória e disco rígido.
 
 ### Problemas conhecidos
 
 - O sistema pode parar de responder durante o uso em alguns computadores, e a causa ainda está em investigação. Se acontecer, segure o botão de energia, ligue o computador de novo e salve o relatório da página **Relatar um problema**, que mostra se o computador foi desligado sem encerrar o sistema.
+- Os demais problemas conhecidos da 0.3.0-alpha.1 continuam valendo.
 
 ## [0.3.0-alpha.1] - 2026-12-08
 
@@ -175,6 +192,6 @@ Primeira versão de testes. Serve para experimentar em computadores e laboratór
 - Algumas tarefas de administração ainda precisam do Terminal. Veja os [guias](docs/README.md).
 - O aplicativo de escritório padrão ainda não foi escolhido; por enquanto é o LibreOffice.
 
-[Não publicado]: https://github.com/lucas-arantes/tabula-os/compare/v0.3.0-alpha.1...HEAD
+[0.3.0-alpha.2]: https://github.com/lucas-arantes/tabula-os/compare/v0.3.0-alpha.1...v0.3.0-alpha.2
 [0.3.0-alpha.1]: https://github.com/lucas-arantes/tabula-os/compare/v0.2.0-alpha.1...v0.3.0-alpha.1
 [0.2.0-alpha.1]: https://github.com/lucas-arantes/tabula-os/releases/tag/v0.2.0-alpha.1

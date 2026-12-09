@@ -1689,7 +1689,7 @@ class CentralWindow(Gtk.ApplicationWindow):
                 _(
                     "This saves a short text file about this computer for whoever helps you: Tabula's version "
                     "and settings, the hardware, the services that failed and, for the last few times it was "
-                    "used, whether it was shut down normally and how many errors the system logged. It does not "
+                    "used, whether it was shut down normally and how many kernel errors were logged. It does not "
                     "include anyone's files, websites or passwords. Read it below before saving."
                 )
             ),

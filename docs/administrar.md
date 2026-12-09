@@ -133,7 +133,7 @@ Mostra se este é o computador do professor, um computador de aluno ou se o Veyo
 
 ## Relatar um problema
 
-Esta página monta um arquivo de texto curto sobre o computador: a versão e as configurações do Tabula (incluindo quantos sites há nas listas do filtro e os limites de tempo de tela), a imagem usada na instalação, as peças do computador, os serviços com erro e, para cada uma das últimas dez vezes em que o computador foi ligado, se ele foi desligado normalmente e quantos erros o sistema registrou. O arquivo não leva documentos, sites visitados, os endereços das listas, o texto das mensagens de erro nem senhas. O texto aparece inteiro na tela antes de você salvar.
+Esta página monta um arquivo de texto curto sobre o computador: a versão e as configurações do Tabula (incluindo quantos sites há nas listas do filtro e os limites de tempo de tela), a imagem usada na instalação, as peças do computador, os serviços com erro e, para cada uma das últimas dez vezes em que o computador foi ligado, se ele foi desligado normalmente e quantos erros do kernel foram registrados. O arquivo não leva documentos, sites visitados, os endereços das listas, o texto das mensagens de erro nem senhas. O texto aparece inteiro na tela antes de você salvar.
 
 Escolha onde salvar (um pendrive ou a área de trabalho), clique em **Salvar relatório** e entregue o arquivo a quem cuida dos computadores, contando o que aconteceu.
 

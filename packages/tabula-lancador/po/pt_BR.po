@@ -3,7 +3,7 @@
 # This file is distributed under the same license as the tabula-lancador package.
 msgid ""
 msgstr ""
-"Project-Id-Version: tabula-lancador 0.3.0-alpha.1\n"
+"Project-Id-Version: tabula-lancador 0.3.0-alpha.2\n"
 "Report-Msgid-Bugs-To: https://github.com/lucas-arantes/tabula-os/issues\n"
 "PO-Revision-Date: 2026-12-03 16:30-0300\n"
 "Last-Translator: Tabula contributors\n"

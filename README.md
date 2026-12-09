@@ -2,7 +2,7 @@
 
 O Tabula é um sistema operacional gratuito para computadores escolares e domésticos. É distribuído em português do Brasil, com aplicativos educativos pré-instalados, e funciona bem em computadores antigos, inclusive nos que não atendem aos requisitos oficiais do Windows 11.
 
-> **Situação atual:** em desenvolvimento. A versão de testes mais recente é a 0.3.0-alpha.1. Os arquivos de instalação ficam na [seção de download do site](https://tabula-os.org/#baixar).
+> **Situação atual:** em desenvolvimento. A versão de testes mais recente é a 0.3.0-alpha.2. Os arquivos de instalação ficam na [seção de download do site](https://tabula-os.org/#baixar).
 > Ela se destina a testes em computadores e laboratórios, e ainda não ao uso diário nas escolas.
 > As mudanças de cada versão estão em [CHANGELOG.md](CHANGELOG.md), e as instruções de instalação, nos [guias](docs/README.md).
 

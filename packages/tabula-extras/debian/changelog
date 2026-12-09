@@ -1,4 +1,4 @@
-tabula-extras (0.3.0~alpha.1) trixie; urgency=medium
+tabula-extras (0.3.0~alpha.2) trixie; urgency=medium
 
   * Initial version: optional groups of programs (teacher, creating,
     programming, science), installed from the Central da Escola.
